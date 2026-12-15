@@ -81,7 +81,8 @@ impl LanguageExtensionsDialog {
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter installed"));
+        let filter =
+            cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Filter installed")));
         cx.observe(&filter, |_, _, cx| cx.notify()).detach();
         let initial_query = match &focus {
             Some(ExtensionsFocus::Suffix(suffix)) => format!(".{}", suffix.trim_start_matches('.')),
@@ -89,7 +90,7 @@ impl LanguageExtensionsDialog {
         };
         let query = cx.new(|cx| {
             let mut s = InputState::new(window, cx)
-                .placeholder("Search by name, or by file suffix like .nix");
+                .placeholder(crate::tr("Search by name, or by file suffix like .nix"));
             if !initial_query.is_empty() {
                 s = s.default_value(initial_query.clone());
             }
@@ -167,7 +168,7 @@ impl LanguageExtensionsDialog {
             files: true,
             directories: true,
             multiple: true,
-            prompt: Some("Add".into()),
+            prompt: Some(crate::tr("Add").into()),
         });
         cx.spawn_in(window, async move |_, cx| {
             if let Ok(Ok(Some(paths))) = receiver.await {
@@ -187,7 +188,9 @@ impl LanguageExtensionsDialog {
         self.add_error = None;
         let placeholder = match mode {
             AddMode::Url => "https://… (a .vsix, .zip, .tar.gz or grammar file)",
-            AddMode::GitHub => "owner/repository, owner/repository@branch, or a github.com link",
+            AddMode::GitHub => {
+                crate::tr("owner/repository, owner/repository@branch, or a github.com link")
+            }
         };
         self.add_input.update(cx, |s, cx| {
             s.set_placeholder(placeholder, window, cx);
@@ -207,7 +210,8 @@ impl LanguageExtensionsDialog {
         let source = match mode {
             AddMode::Url => {
                 if !text.starts_with("https://") {
-                    self.add_error = Some("Only https:// addresses are downloaded.".to_string());
+                    self.add_error =
+                        Some(crate::tr("Only https:// addresses are downloaded.").to_string());
                     cx.notify();
                     return;
                 }
@@ -280,13 +284,17 @@ impl LanguageExtensionsDialog {
             if !file_types.is_empty() {
                 file_types.push_str("  ·  ");
             }
-            file_types.push_str(&format!("File icons: {}", icon_themes.join(", ")));
+            file_types.push_str(&crate::tr_format!(
+                "File icons: {}",
+                "文件图标为 {}",
+                icon_themes.join(", ")
+            ));
         }
         if file_types.is_empty() {
-            file_types = "no file types".to_string();
+            file_types = crate::tr("no file types").to_string();
         }
         let kind = if md.grammars.is_empty() && !icon_themes.is_empty() {
-            "icon theme"
+            crate::tr("icon theme")
         } else {
             grammar_kind_label(installed)
         };
@@ -380,14 +388,13 @@ impl LanguageExtensionsDialog {
                         let (build_id, build_grammar) = (id.clone(), grammar.clone());
                         small_button(
                             SharedString::from(format!("lang-ext-build-{}", md.id)),
-                            if needs_build.len() == 1 { "Build Grammar…".to_string() } else { format!("Build {} Grammars…", needs_build.len()) },
+                            if needs_build.len() == 1 { crate::tr("Build Grammar…").to_string() } else { crate::tr_format!("Build {} Grammars…", "构建 {} 个语法…", needs_build.len()) },
                             cx,
                         )
                         .on_click(move |_, _, cx| Dispatcher::request_grammar_build(&build_id, &build_grammar, cx))
                     }))
                     .children(update.map(|candidate| {
-                        let label = format!(
-                            "Update to {}",
+                        let label = crate::tr_format!("Update to {}", "更新到 {}",
                             candidate.version.clone().unwrap_or_default()
                         );
                         small_button(SharedString::from(format!("lang-ext-update-{}", md.id)), label, cx)
@@ -423,7 +430,7 @@ impl LanguageExtensionsDialog {
                                 move |on, _, cx| Dispatcher::set_extension_enabled(&enabled_id, on, cx),
                                 cx,
                             ))
-                            .child(div().text_size(FONT_SIZE_SM()).child("Enabled")),
+                            .child(div().text_size(FONT_SIZE_SM()).child(crate::tr("Enabled"))),
                     )
                     // `117-file-icons`: nothing to prefer without a grammar
                     .when(!md.grammars.is_empty(), |d| d.child(
@@ -443,7 +450,7 @@ impl LanguageExtensionsDialog {
                             .child(
                                 div()
                                     .text_size(FONT_SIZE_SM())
-                                    .child("Prefer over built-in highlighting"),
+                                    .child(crate::tr("Prefer over built-in highlighting")),
                             )
                             .on_click(move |_, _, cx| {
                                 Dispatcher::set_extension_preferred(&prefer_id, !prefer_now, cx)
@@ -451,7 +458,7 @@ impl LanguageExtensionsDialog {
                     ))
                     .child(div().flex_1())
                     .child(
-                        link_button(SharedString::from(format!("lang-ext-remove-{}", md.id)), "Remove", cx)
+                        link_button(SharedString::from(format!("lang-ext-remove-{}", md.id)), crate::tr("Remove"), cx)
                             .text_size(FONT_SIZE_SM())
                             .on_click(move |_, _, cx| Dispatcher::remove_extension(&remove_id, cx)),
                     ),
@@ -475,7 +482,7 @@ impl LanguageExtensionsDialog {
                         .text_size(FONT_SIZE_SM())
                         .text_color(t.color_modified)
                         .whitespace_normal()
-                        .child("Its tree-sitter grammar is not bundled with Corvene; the flag build-grammars-from-source offers to compile it."),
+                        .child(crate::tr("Its tree-sitter grammar is not bundled with Corvene; the flag build-grammars-from-source offers to compile it.")),
                 )
             })
             .into_any_element()
@@ -500,8 +507,9 @@ impl LanguageExtensionsDialog {
         let remember = self.remember_consent;
         let can_build = consent.compiler.is_ok();
         let compiler_line = match &consent.compiler {
-            Ok(compiler) => line(format!(
+            Ok(compiler) => line(crate::tr_format!(
                 "It will compile the parser with the compiler on this Mac: {} ({}).",
+                "将使用此 Mac 上的编译器 {}（{}）编译解析器。",
                 compiler.cc.display(),
                 compiler.version
             )),
@@ -526,21 +534,19 @@ impl LanguageExtensionsDialog {
                     .items_center()
                     .gap(SPACING_HALF())
                     .child(octicon(Octicon::Alert, t.color_modified).size(zpx(16.)))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(format!("Build the {} grammar from source?", consent.grammar))),
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(crate::tr_format!("Build the {} grammar from source?", "从源码构建 {} 语法？", consent.grammar))),
             )
-            .child(line(format!(
-                "Corvene will download the grammar's source code from {} at commit {} ({}).",
+            .child(line(crate::tr_format!("Corvene will download the grammar's source code from {} at commit {} ({}).", "Corvene 将从 {} 下载语法源码，使用提交 {}（{}）。",
                 plan.repository,
                 plan.short_rev(),
                 plan.tarball_url
             )))
             .child(compiler_line)
-            .child(line(format!(
-                "The built library is kept in {} and loaded into Corvene the next time a diff needs it.",
+            .child(line(crate::tr_format!("The built library is kept in {} and loaded into Corvene the next time a diff needs it.", "构建的库将保存在 {}，下次显示差异需要时会加载到 Corvene 中。",
                 plan.library_path().parent().map(|p| p.display().to_string()).unwrap_or_default()
             )))
             .child(
-                line("A grammar's code runs inside Corvene; a bug in it can crash the app. Only build grammars from sources you trust.".to_string())
+                line(crate::tr("A grammar's code runs inside Corvene; a bug in it can crash the app. Only build grammars from sources you trust.").to_string())
                     .text_color(t.text_secondary),
             )
             .child(
@@ -552,7 +558,7 @@ impl LanguageExtensionsDialog {
                     .gap(SPACING_HALF())
                     .cursor_pointer()
                     .child(checkbox("lang-ext-consent-remember", remember, !can_build, cx))
-                    .child(div().text_size(FONT_SIZE_SM()).child("Remember for this grammar version"))
+                    .child(div().text_size(FONT_SIZE_SM()).child(crate::tr("Remember for this grammar version")))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.remember_consent = !this.remember_consent;
                         cx.notify();
@@ -565,11 +571,11 @@ impl LanguageExtensionsDialog {
                     .justify_end()
                     .gap(SPACING())
                     .child(
-                        button("lang-ext-consent-cancel", "Cancel", cx)
+                        button("lang-ext-consent-cancel", crate::tr("Cancel"), cx)
                             .on_click(|_, _, cx| Dispatcher::respond_to_build_consent(false, false, cx)),
                     )
                     .child(
-                        primary_button("lang-ext-consent-build", "Download and Build", !can_build, cx).on_click(
+                        primary_button("lang-ext-consent-build", crate::tr("Download and Build"), !can_build, cx).on_click(
                             cx.listener(|this, _, _, cx| {
                                 let remember = this.remember_consent;
                                 this.remember_consent = false;
@@ -613,7 +619,7 @@ impl LanguageExtensionsDialog {
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(format!("Installing {what}…")),
+                    .child(crate::tr_format!("Installing {what}…", "正在安装{what}…")),
             )
             .child(
                 div()
@@ -632,12 +638,14 @@ impl LanguageExtensionsDialog {
             .and_then(|id| extensions.get(id))
         else {
             let text = if extensions.installed.is_empty() {
-                "Add an extension to highlight more languages: a .vsix or .zip from VS Code or \
+                crate::tr(
+                    "Add an extension to highlight more languages: a .vsix or .zip from VS Code or \
                  Open VSX, a Zed or Pulsar extension, a Sublime Text package, a TextMate bundle \
                  or a single grammar file. Find searches the registries; Import takes grammars \
-                 from the editors on this Mac."
+                 from the editors on this Mac.",
+                )
             } else {
-                "Select an extension to see what it provides."
+                crate::tr("Select an extension to see what it provides.")
             };
             return div()
                 .p(SPACING())
@@ -691,7 +699,7 @@ impl LanguageExtensionsDialog {
                     .whitespace_normal()
                     .child(d)
             }))
-            .child(heading("Source"))
+            .child(heading(crate::tr("Source")))
             .child(
                 div()
                     .text_size(FONT_SIZE_SM())
@@ -700,9 +708,21 @@ impl LanguageExtensionsDialog {
                     .truncate()
                     .child(source),
             )
-            .children(md.version.clone().map(|v| line(format!("Version {v}"))))
-            .children(md.publisher.clone().map(|p| line(format!("By {p}"))))
-            .children(md.license.clone().map(|l| line(format!("License {l}"))))
+            .children(
+                md.version
+                    .clone()
+                    .map(|v| line(crate::tr_format!("Version {v}", "版本 {v}"))),
+            )
+            .children(
+                md.publisher
+                    .clone()
+                    .map(|p| line(crate::tr_format!("By {p}", "由 {p} 提供"))),
+            )
+            .children(
+                md.license
+                    .clone()
+                    .map(|l| line(crate::tr_format!("License {l}", "许可证为 {l}"))),
+            )
             .children(repository.map(|url| {
                 let shown = url.trim_start_matches("https://").to_string();
                 link_button("lang-ext-repository", shown, cx)
@@ -711,9 +731,10 @@ impl LanguageExtensionsDialog {
                     .truncate()
                     .on_click(move |_, _, cx| Dispatcher::open_url(&url, cx))
             }))
-            .child(heading("Languages"));
+            .child(heading(crate::tr("Languages")));
         if md.languages.is_empty() {
-            panel = panel.child(line("None declared.".to_string()).text_color(t.text_secondary));
+            panel = panel
+                .child(line(crate::tr("None declared.").to_string()).text_color(t.text_secondary));
         }
         if !md.languages.is_empty() {
             panel = panel.child(
@@ -721,7 +742,9 @@ impl LanguageExtensionsDialog {
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
                     .whitespace_normal()
-                    .child("Ticked languages win over the built-in highlighting for their files."),
+                    .child(crate::tr(
+                        "Ticked languages win over the built-in highlighting for their files.",
+                    )),
             );
         }
         for language in &md.languages {
@@ -758,13 +781,13 @@ impl LanguageExtensionsDialog {
         }
         // `117-file-icons`
         if !md.icon_themes.is_empty() {
-            panel = panel.child(heading("File icon themes"));
+            panel = panel.child(heading(crate::tr("File icon themes")));
             for theme in &md.icon_themes {
                 panel = panel.child(line(theme.label.clone()));
             }
         }
         if !md.grammars.is_empty() || md.icon_themes.is_empty() {
-            panel = panel.child(heading("Grammars"));
+            panel = panel.child(heading(crate::tr("Grammars")));
         }
         for grammar in &md.grammars {
             let kind = match grammar.kind {
@@ -774,21 +797,30 @@ impl LanguageExtensionsDialog {
             };
             let status = match (grammar.kind, grammar.status, &grammar.resolution) {
                 (GrammarKind::TreeSitter, _, Resolution::Bundled { name }) => {
-                    format!("uses Corvene's {name} grammar")
+                    crate::tr_format!(
+                        "uses Corvene's {name} grammar",
+                        "使用 Corvene 的 {name} 语法"
+                    )
                 }
                 (GrammarKind::TreeSitter, _, Resolution::Built { .. }) => {
-                    "built from source".to_string()
+                    crate::tr("built from source").to_string()
                 }
                 (GrammarKind::TreeSitter, _, Resolution::NeedsBuild) => {
-                    "parser not available: needs a build from source".to_string()
+                    crate::tr("parser not available: needs a build from source").to_string()
                 }
                 (GrammarKind::TreeSitter, _, Resolution::Failed { error }) => error.clone(),
-                (GrammarKind::TreeSitter, _, Resolution::Unresolved) => "not resolved".to_string(),
+                (GrammarKind::TreeSitter, _, Resolution::Unresolved) => {
+                    crate::tr("not resolved").to_string()
+                }
                 (_, Status::Ok, _) if grammar.dropped > 0 => {
-                    format!("ok, {} rule(s) dropped", grammar.dropped)
+                    crate::tr_format!(
+                        "ok, {} rule(s) dropped",
+                        "已完成，跳过 {} 条规则",
+                        grammar.dropped
+                    )
                 }
                 (_, Status::Ok, _) => "ok".to_string(),
-                (_, Status::Slow, _) => "slow grammar".to_string(),
+                (_, Status::Slow, _) => crate::tr("slow grammar").to_string(),
                 (_, Status::Rejected, _) => grammar
                     .error
                     .clone()
@@ -818,7 +850,7 @@ impl LanguageExtensionsDialog {
             div().mt(SPACING()).child(
                 link_button(
                     "lang-ext-reveal",
-                    crate::context_menu::labels::REVEAL_IN_FILE_MANAGER,
+                    crate::tr(crate::context_menu::labels::REVEAL_IN_FILE_MANAGER),
                     cx,
                 )
                 .text_size(FONT_SIZE_SM())
@@ -867,9 +899,9 @@ impl LanguageExtensionsDialog {
                 .text_size(FONT_SIZE_SM())
                 .text_color(t.text_secondary)
                 .child(if count == 0 {
-                    "Nothing installed yet. Add a file or folder below, or use Find and Import."
+                    crate::tr("Nothing installed yet. Add a file or folder below, or use Find and Import.")
                 } else {
-                    "No extension matches the filter."
+                    crate::tr("No extension matches the filter.")
                 })
                 .into_any_element()
         } else {
@@ -883,7 +915,7 @@ impl LanguageExtensionsDialog {
         let add_row = self.add_mode.map(|mode| {
             let label = match mode {
                 AddMode::Url => "URL",
-                AddMode::GitHub => "GitHub repository",
+                AddMode::GitHub => crate::tr("GitHub repository"),
             };
             div()
                 .flex()
@@ -908,11 +940,11 @@ impl LanguageExtensionsDialog {
                             cx,
                         )))
                         .child(
-                            small_button("lang-ext-add-submit", "Install", cx)
+                            small_button("lang-ext-add-submit", crate::tr("Install"), cx)
                                 .on_click(cx.listener(|this, _, _, cx| this.submit_add(cx))),
                         )
                         .child(
-                            link_button("lang-ext-add-cancel", "Cancel", cx)
+                            link_button("lang-ext-add-cancel", crate::tr("Cancel"), cx)
                                 .text_size(FONT_SIZE_SM())
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.add_mode = None;
@@ -1004,16 +1036,17 @@ impl LanguageExtensionsDialog {
             meta.push(version.clone());
         }
         if candidate.downloads > 0 {
-            meta.push(format!(
+            meta.push(crate::tr_format!(
                 "{} downloads",
+                "{} 次下载",
                 group_thousands(candidate.downloads)
             ));
         }
         let files = if candidate.icon_themes && candidate.suffixes.is_empty() {
             // `117-file-icons`
-            "File icon theme".to_string()
+            crate::tr("File icon theme").to_string()
         } else if candidate.suffixes.is_empty() {
-            "File types: not listed by the registry (known once installed)".to_string()
+            crate::tr("File types: not listed by the registry (known once installed)").to_string()
         } else {
             let mut shown: Vec<String> = candidate
                 .suffixes
@@ -1028,30 +1061,30 @@ impl LanguageExtensionsDialog {
                 .collect();
             shown.sort();
             shown.dedup();
-            format!("File types: {}", shown.join(" "))
+            crate::tr_format!("File types: {}", "文件类型为 {}", shown.join(" "))
         };
         let note = match candidate.grammar {
-            GrammarHint::TreeSitter => Some(
+            GrammarHint::TreeSitter => Some(crate::tr(
                 "tree-sitter grammar: works with a grammar Corvene bundles, else needs a build from source",
-            ),
+            )),
             GrammarHint::TextMate | GrammarHint::Unknown => None,
         };
         let action: AnyElement = match (installed, installing) {
             (_, true) => div()
                 .text_size(FONT_SIZE_SM())
                 .text_color(t.text_secondary)
-                .child("Installing…")
+                .child(crate::tr("Installing…"))
                 .into_any_element(),
             (Some(version), _) if version == candidate.version => div()
                 .text_size(FONT_SIZE_SM())
                 .text_color(t.text_secondary)
-                .child("Installed")
+                .child(crate::tr("Installed"))
                 .into_any_element(),
             (Some(_), _) => {
                 let c = candidate.clone();
                 small_button(
                     SharedString::from(format!("lang-ext-install-{id}")),
-                    "Update",
+                    crate::tr("Update"),
                     cx,
                 )
                 .on_click(move |_, _, cx| {
@@ -1063,7 +1096,7 @@ impl LanguageExtensionsDialog {
                 let c = candidate.clone();
                 small_button(
                     SharedString::from(format!("lang-ext-install-{id}")),
-                    "Install",
+                    crate::tr("Install"),
                     cx,
                 )
                 .on_click(move |_, _, cx| {
@@ -1151,8 +1184,9 @@ impl LanguageExtensionsDialog {
         let search = &extensions.search;
         let mut status: Vec<String> = Vec::new();
         if !search.in_flight.is_empty() {
-            status.push(format!(
+            status.push(crate::tr_format!(
                 "Searching {}…",
+                "正在搜索 {}…",
                 search
                     .in_flight
                     .iter()
@@ -1172,18 +1206,22 @@ impl LanguageExtensionsDialog {
                 .text_size(FONT_SIZE_SM())
                 .text_color(t.text_secondary)
                 .whitespace_normal()
-                .child(
+                .child(crate::tr(
                     "Search Open VSX (VS Code extensions), Zed's and Pulsar's registries by name, \
                      or type a file suffix such as .nix to find extensions for that kind of file. \
                      Press Return to search.",
-                )
+                ))
                 .into_any_element()
         } else if search.results.is_empty() && search.in_flight.is_empty() {
             div()
                 .p(SPACING())
                 .text_size(FONT_SIZE_SM())
                 .text_color(t.text_secondary)
-                .child(format!("Nothing found for {:?}.", search.query))
+                .child(crate::tr_format!(
+                    "Nothing found for {:?}.",
+                    "没有找到与 {:?} 相关的内容。",
+                    search.query
+                ))
                 .into_any_element()
         } else {
             div()
@@ -1217,14 +1255,12 @@ impl LanguageExtensionsDialog {
                         window,
                         cx,
                     )))
-                    .child(
-                        button("lang-ext-search", "Search", cx).on_click(cx.listener(
-                            |this, _, _, cx| {
-                                let text = this.query.read(cx).value().to_string();
-                                this.search(text, cx);
-                            },
-                        )),
-                    )
+                    .child(button("lang-ext-search", crate::tr("Search"), cx).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            let text = this.query.read(cx).value().to_string();
+                            this.search(text, cx);
+                        }),
+                    ))
                     // `117-file-icons`
                     .child({
                         let on = search.icon_themes;
@@ -1245,7 +1281,7 @@ impl LanguageExtensionsDialog {
                                 false,
                                 cx,
                             ))
-                            .child("File icon themes")
+                            .child(crate::tr("File icon themes"))
                     }),
             )
             .children(status.into_iter().map(|s| {
@@ -1279,9 +1315,9 @@ impl LanguageExtensionsDialog {
                 .text_size(FONT_SIZE_SM())
                 .text_color(t.text_secondary)
                 .child(if extensions.import_scanning {
-                    "Looking for editors…"
+                    crate::tr("Looking for editors…")
                 } else {
-                    "Not scanned yet."
+                    crate::tr("Not scanned yet.")
                 })
                 .into_any_element(),
             Some(candidates) if candidates.is_empty() => div()
@@ -1289,10 +1325,10 @@ impl LanguageExtensionsDialog {
                 .text_size(FONT_SIZE_SM())
                 .text_color(t.text_secondary)
                 .whitespace_normal()
-                .child(
+                .child(crate::tr(
                     "No grammar extensions found in VS Code, Cursor, VSCodium, Zed, Pulsar, Atom, \
                      Sublime Text or JetBrains folders on this Mac.",
-                )
+                ))
                 .into_any_element(),
             Some(candidates) => {
                 let mut sections = div().flex().flex_col();
@@ -1365,7 +1401,11 @@ impl LanguageExtensionsDialog {
         }
         // `117-file-icons`
         if !candidate.icon_themes.is_empty() {
-            meta.push(format!("File icons: {}", candidate.icon_themes.join(", ")));
+            meta.push(crate::tr_format!(
+                "File icons: {}",
+                "文件图标为 {}",
+                candidate.icon_themes.join(", ")
+            ));
         }
         let row_id = SharedString::from(format!(
             "lang-ext-import-row-{}",
@@ -1376,9 +1416,9 @@ impl LanguageExtensionsDialog {
             install::slug(&candidate.path.to_string_lossy())
         ));
         let state_text = if installing {
-            Some("Importing…")
+            Some(crate::tr("Importing…"))
         } else if installed {
-            Some("Imported")
+            Some(crate::tr("Imported"))
         } else {
             None
         };
@@ -1469,14 +1509,17 @@ fn group_thousands(n: u64) -> String {
 fn extension_state(installed: &Installed, extensions: &ExtensionsState) -> (Hsla, String) {
     let md = &installed.metadata;
     let (dot, text) = if extensions.progress.contains_key(&md.id) {
-        (hsla(0.12, 0.8, 0.5, 1.), "Updating…".to_string())
+        (hsla(0.12, 0.8, 0.5, 1.), crate::tr("Updating…").to_string())
     } else if !md.enabled {
-        (hsla(0., 0., 0.6, 1.), "Disabled".to_string())
+        (hsla(0., 0., 0.6, 1.), crate::tr("Disabled").to_string())
     } else if md.grammars.is_empty() && !md.icon_themes.is_empty() {
         // `117-file-icons`: an icon theme alone has no grammar to use
-        (hsla(0.33, 0.6, 0.45, 1.), "Enabled".to_string())
+        (hsla(0.33, 0.6, 0.45, 1.), crate::tr("Enabled").to_string())
     } else if !md.usable() {
-        (hsla(0., 0.7, 0.5, 1.), "No usable grammar".to_string())
+        (
+            hsla(0., 0.7, 0.5, 1.),
+            crate::tr("No usable grammar").to_string(),
+        )
     } else if md.grammars.iter().any(|g| {
         g.status == Status::Rejected
             || matches!(
@@ -1484,11 +1527,14 @@ fn extension_state(installed: &Installed, extensions: &ExtensionsState) -> (Hsla
                 Resolution::NeedsBuild | Resolution::Failed { .. }
             )
     }) {
-        (hsla(0.12, 0.8, 0.5, 1.), "Partly working".to_string())
+        (
+            hsla(0.12, 0.8, 0.5, 1.),
+            crate::tr("Partly working").to_string(),
+        )
     } else if extensions.rebuilding {
-        (hsla(0.33, 0.6, 0.45, 1.), "Loading…".to_string())
+        (hsla(0.33, 0.6, 0.45, 1.), crate::tr("Loading…").to_string())
     } else {
-        (hsla(0.33, 0.6, 0.45, 1.), "Enabled".to_string())
+        (hsla(0.33, 0.6, 0.45, 1.), crate::tr("Enabled").to_string())
     };
     (dot, text)
 }
@@ -1515,19 +1561,19 @@ impl Render for LanguageExtensionsDialog {
         let tabs = vec![
             TabModel {
                 id: "lang-ext-tab-installed",
-                label: "Installed".into(),
+                label: crate::tr("Installed").into(),
                 count: (count > 0).then(|| count.to_string().into()),
                 dot: false,
             },
             TabModel {
                 id: "lang-ext-tab-find",
-                label: "Find".into(),
+                label: crate::tr("Find").into(),
                 count: None,
                 dot: false,
             },
             TabModel {
                 id: "lang-ext-tab-import",
-                label: "Import from Editors".into(),
+                label: crate::tr("Import from Editors").into(),
                 count: None,
                 dot: false,
             },
@@ -1588,9 +1634,9 @@ impl Render for LanguageExtensionsDialog {
             )
             .children(consent);
         let summary = match count {
-            0 => "No extensions installed.".to_string(),
-            1 => "1 extension installed.".to_string(),
-            n => format!("{n} extensions installed."),
+            0 => crate::tr("No extensions installed.").to_string(),
+            1 => crate::tr("1 extension installed.").to_string(),
+            n => crate::tr_format!("{n} extensions installed.", "已安装 {n} 个扩展。"),
         };
         let mut footer = div()
             .flex()
@@ -1604,35 +1650,35 @@ impl Render for LanguageExtensionsDialog {
         footer = match self.tab {
             Tab::Installed => footer
                 .child(
-                    button("lang-ext-add", "Add File or Folder…", cx)
+                    button("lang-ext-add", crate::tr("Add File or Folder…"), cx)
                         .on_click(cx.listener(|this, _, window, cx| this.choose(window, cx))),
                 )
                 .child(
-                    button("lang-ext-add-url", "From URL…", cx)
+                    button("lang-ext-add-url", crate::tr("From URL…"), cx)
                         .on_click(cx.listener(|this, _, window, cx| this.open_add(AddMode::Url, window, cx))),
                 )
                 .child(
-                    button("lang-ext-add-github", "From GitHub…", cx)
+                    button("lang-ext-add-github", crate::tr("From GitHub…"), cx)
                         .on_click(cx.listener(|this, _, window, cx| this.open_add(AddMode::GitHub, window, cx))),
                 )
                 .child(settings_description(cx).mt(zpx(0.)).child(summary)),
             Tab::Find => footer.child(settings_description(cx).mt(zpx(0.)).child(
-                "Only open registries are searched; Corvene never contacts the Visual Studio Marketplace.",
+                crate::tr("Only open registries are searched; Corvene never contacts the Visual Studio Marketplace."),
             )),
             Tab::Import => {
                 let checked = self.import_checked.len();
                 footer
                     .child(
-                        button("lang-ext-rescan", "Rescan", cx)
+                        button("lang-ext-rescan", crate::tr("Rescan"), cx)
                             .on_click(|_, _, cx| Dispatcher::scan_installed_editors(cx)),
                     )
                     .child(
                         button(
                             "lang-ext-import-selected",
                             if checked == 0 {
-                                "Import Selected".to_string()
+                                crate::tr("Import Selected").to_string()
                             } else {
-                                format!("Import Selected ({checked})")
+                                crate::tr_format!("Import Selected ({checked})", "导入所选项（{checked}）")
                             },
                             cx,
                         )
@@ -1640,17 +1686,17 @@ impl Render for LanguageExtensionsDialog {
                         .on_click(cx.listener(|this, _, _, cx| this.import_selected(cx))),
                     )
                     .child(settings_description(cx).mt(zpx(0.)).child(
-                        "Copies the extension into Corvene; the editor's copy is untouched.",
+                        crate::tr("Copies the extension into Corvene; the editor's copy is untouched."),
                     ))
             }
         };
         footer = footer.child(div().flex_1()).child(
-            primary_button("lang-ext-close", "Close", false, cx)
+            primary_button("lang-ext-close", crate::tr("Close"), false, cx)
                 .on_click(|_, _, cx| Dispatcher::close_language_extensions(cx)),
         );
         dialog_with_frame(
             "language-extensions",
-            "Language Extensions",
+            crate::tr("Language Extensions"),
             content,
             Vec::new(),
             DialogFrame {

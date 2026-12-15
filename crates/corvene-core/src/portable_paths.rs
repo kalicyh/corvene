@@ -16,10 +16,12 @@ fn component_reason(name: &str) -> Option<&'static str> {
         .chars()
         .any(|c| c < ' ' || matches!(c, '<' | '>' | ':' | '"' | '\\' | '|' | '?' | '*'))
     {
-        return Some("contains a character Windows does not allow");
+        return Some(crate::i18n::tr(
+            "contains a character Windows does not allow",
+        ));
     }
     if name.ends_with(' ') || name.ends_with('.') {
-        return Some("ends with a space or a dot");
+        return Some(crate::i18n::tr("ends with a space or a dot"));
     }
     // `CON`, `nul.txt`, `COM1.tar.gz`: the part before the first dot, spaces
     // trimmed, is what Windows compares
@@ -34,7 +36,7 @@ fn component_reason(name: &str) -> Option<&'static str> {
             && stem.len() == 4
             && stem.as_bytes()[3].is_ascii_digit()
             && stem.as_bytes()[3] != b'0');
-    reserved.then_some("is a name Windows reserves")
+    reserved.then_some(crate::i18n::tr("is a name Windows reserves"))
 }
 
 #[cfg(test)]

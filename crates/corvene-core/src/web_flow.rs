@@ -35,8 +35,9 @@ fn use_loopback() -> bool {
 
 /// Why an OAuth sign-in cannot start on `endpoint`.
 pub(crate) fn no_oauth_app_message(endpoint: &corvene_github::Endpoint) -> String {
-    format!(
+    crate::tr_format!(
         "No OAuth app is set up for {}. Register one there, enter its client ID, or sign in with a personal access token.",
+        "{} 未设置 OAuth 应用。请在那里注册应用并输入客户端 ID，或使用个人访问令牌登录。",
         endpoint.host()
     )
 }
@@ -172,7 +173,7 @@ impl Dispatcher {
             // "This is likely due to a browser reloading the callback URL."
             Self::set_sign_in_step(
                 AuthenticationStep::Error(
-                    "The sign-in response did not match this sign-in attempt. Start again from Corvene."
+                    crate::i18n::tr("The sign-in response did not match this sign-in attempt. Start again from Corvene.")
                         .into(),
                 ),
                 cx,
@@ -209,9 +210,13 @@ impl Dispatcher {
                     let hint = if had_secret {
                         ""
                     } else if endpoint.is_dotcom() {
-                        " (this build has no client secret; the OAuth app must allow PKCE, or use the device flow)"
+                        crate::i18n::tr(
+                            " (this build has no client secret; the OAuth app must allow PKCE, or use the device flow)",
+                        )
                     } else {
-                        " (no client secret is set for this OAuth app; enter it, or use the device flow)"
+                        crate::i18n::tr(
+                            " (no client secret is set for this OAuth app; enter it, or use the device flow)",
+                        )
                     };
                     Self::set_sign_in_step(AuthenticationStep::Error(format!("{err}{hint}")), cx);
                 }

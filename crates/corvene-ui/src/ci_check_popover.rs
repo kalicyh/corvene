@@ -232,18 +232,21 @@ impl CiCheckPopover {
             && !some_pending_no_failures
             && !checks.iter().any(|c| c.conclusion.is_none() || !failing(c));
         let (title, title_color): (&'static str, Hsla) = if loading {
-            ("Checks Summary", t.text)
+            (crate::tr("Checks Summary"), t.text)
         } else if some_pending_no_failures {
             (
-                "Some checks haven't completed yet",
+                crate::tr("Some checks haven't completed yet"),
                 c(primer::YELLOW_700_DARKEN_10),
             )
         } else if all_failure {
-            ("All checks have failed", c(primer::RED_500))
+            (crate::tr("All checks have failed"), c(primer::RED_500))
         } else if all_success {
-            ("All checks have passed", t.text)
+            (crate::tr("All checks have passed"), t.text)
         } else {
-            ("Some checks were not successful", c(primer::RED_500))
+            (
+                crate::tr("Some checks were not successful"),
+                c(primer::RED_500),
+            )
         };
         let summary = if checks.is_empty() {
             String::new()
@@ -343,8 +346,9 @@ impl CiCheckPopover {
                                             let kind = corvene_core::HostKind::of_api_base(
                                                 &snap.github.endpoint,
                                             );
-                                            format!(
+                                            crate::tr_format!(
                                                 "Open {}{number} on {}",
+                                                "在 {1} 上打开 {0}{number}",
                                                 kind.number_prefix(),
                                                 kind.site_name(&snap.github.endpoint)
                                             )
@@ -459,11 +463,11 @@ pub(crate) fn rerun_button(
                 .flex_row()
                 .items_center()
                 .gap(zpx(2.))
-                .child("Re-run")
+                .child(crate::tr("Re-run"))
                 .child(octicon(Octicon::TriangleDown, t.secondary_button_text))
                 .into_any_element()
         } else {
-            div().child("Re-run Checks").into_any_element()
+            div().child(crate::tr("Re-run Checks")).into_any_element()
         })
         .on_click(move |ev, window, cx| {
             if disabled {
@@ -621,7 +625,7 @@ pub(crate) fn check_run_steps(
                                 icon_button(
                                     "check-rerun-job",
                                     Octicon::SyncClockwise,
-                                    format!("Re-run {}", check.name),
+                                    crate::tr_format!("Re-run {}", "重新运行 {0}", check.name),
                                     cx,
                                 )
                                 .on_click(move |_, _, cx| rerun(cx)),
@@ -632,7 +636,11 @@ pub(crate) fn check_run_steps(
                                 icon_button(
                                     "check-view-log",
                                     Octicon::Terminal,
-                                    format!("View log of {}", check.name),
+                                    crate::tr_format!(
+                                        "View log of {}",
+                                        "查看 {} 的日志",
+                                        check.name
+                                    ),
                                     cx,
                                 )
                                 .on_click(move |_, _, cx| open(None, cx)),
@@ -642,7 +650,11 @@ pub(crate) fn check_run_steps(
                             icon_button(
                                 "check-view-external",
                                 Octicon::LinkExternal,
-                                format!("View {} on GitHub", check.name),
+                                crate::tr_format!(
+                                    "View {} on GitHub",
+                                    "在 GitHub 上查看 {0}",
+                                    check.name
+                                ),
                                 cx,
                             )
                             .on_click(move |_, _, cx| {
@@ -674,7 +686,10 @@ pub(crate) fn check_run_steps(
                             d.cursor_pointer()
                                 .rounded(BORDER_RADIUS())
                                 .hover(move |s| s.bg(hover_bg))
-                                .icon_button_label(format!("View the log of {step_name}"))
+                                .icon_button_label(crate::tr_format!(
+                                    "View the log of {step_name}",
+                                    "查看 {step_name} 的日志"
+                                ))
                                 .on_click(move |_, _, cx| open(Some(step_name.clone()), cx))
                         })
                         .child(
@@ -709,7 +724,11 @@ pub(crate) fn check_run_steps(
                             icon_button(
                                 SharedString::from(format!("step-{}-{}", check.id, step.number)),
                                 Octicon::LinkExternal,
-                                format!("View {} on GitHub", step.name),
+                                crate::tr_format!(
+                                    "View {} on GitHub",
+                                    "在 GitHub 上查看 {0}",
+                                    step.name
+                                ),
                                 cx,
                             )
                             .on_click(move |_, _, cx| {
@@ -772,7 +791,7 @@ pub(crate) fn check_run_steps(
                                                     Octicon::Terminal,
                                                     t.secondary_button_text,
                                                 ))
-                                                .child("View job log")
+                                                .child(crate::tr("View job log"))
                                                 .on_click(move |_, _, cx| open(None, cx)),
                                         )
                                     })
@@ -785,7 +804,7 @@ pub(crate) fn check_run_steps(
                                                     Octicon::SyncClockwise,
                                                     t.secondary_button_text,
                                                 ))
-                                                .child("Re-run job")
+                                                .child(crate::tr("Re-run job"))
                                                 .on_click(move |_, _, cx| rerun(cx)),
                                         )
                                     }),
@@ -830,9 +849,9 @@ pub struct CheckRunNoStepContent {
 /// GHD `CICheckRunNoStepItem`.
 pub fn ci_check_run_no_step_item() -> CheckRunNoStepContent {
     CheckRunNoStepContent {
-        text: "There are no steps to display for this check.".into(),
+        text: crate::tr("There are no steps to display for this check.").into(),
         button: (
-            "View check details".into(),
+            crate::tr("View check details").into(),
             CheckRunNoStepAction::ViewCheckExternally,
         ),
         image_alt: Some(String::new()),
@@ -945,11 +964,15 @@ impl Render for CiCheckPopover {
                 .child(
                     crate::widgets::blankslate_image("empty-no-pull-requests.svg", cx).w(zpx(240.)),
                 )
-                .child(div().font_weight(FontWeight::SEMIBOLD).child("Stand By"))
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(crate::tr("Stand By")),
+                )
                 .child(
                     div()
                         .text_size(FONT_SIZE_SM())
-                        .child("Check runs incoming!"),
+                        .child(crate::tr("Check runs incoming!")),
                 )
                 .into_any_element()
         } else {

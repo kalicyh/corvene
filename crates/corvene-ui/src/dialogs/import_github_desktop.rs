@@ -64,10 +64,12 @@ impl Render for ImportGitHubDesktopDialog {
             div()
                 .max_w(zpx(400.))
                 .child(if self.installed {
-                    "Every repository in GitHub Desktop's list is already in Corvene, or its \
-                     folder is gone."
+                    crate::tr(
+                        "Every repository in GitHub Desktop's list is already in Corvene, or its \
+                     folder is gone.",
+                    )
                 } else {
-                    "GitHub Desktop's data wasn't found on this Mac."
+                    crate::tr("GitHub Desktop's data wasn't found on this Mac.")
                 })
                 .into_any_element()
         } else {
@@ -78,7 +80,9 @@ impl Render for ImportGitHubDesktopDialog {
                 .flex()
                 .flex_col()
                 .gap(SPACING())
-                .child("Choose the repositories to add. Aliases set in GitHub Desktop come along.")
+                .child(crate::tr(
+                    "Choose the repositories to add. Aliases set in GitHub Desktop come along.",
+                ))
                 .child(
                     div()
                         .id("import-ghd-list")
@@ -135,9 +139,9 @@ impl Render for ImportGitHubDesktopDialog {
         let mut buttons = vec![DialogButton {
             id: "import-ghd-cancel",
             label: if found.is_empty() && self.found.is_some() {
-                "Close".into()
+                crate::tr("Close").into()
             } else {
-                "Cancel".into()
+                crate::tr("Cancel").into()
             },
             primary: found.is_empty() && self.found.is_some(),
             disabled: false,
@@ -148,8 +152,8 @@ impl Render for ImportGitHubDesktopDialog {
             buttons.push(DialogButton {
                 id: "import-ghd-add",
                 label: match count {
-                    1 => "Add 1 Repository".into(),
-                    n => format!("Add {n} Repositories").into(),
+                    1 => crate::tr("Add 1 Repository").into(),
+                    n => crate::tr_format!("Add {n} Repositories", "添加 {n} 个仓库").into(),
                 },
                 primary: true,
                 disabled: count == 0,
@@ -164,7 +168,7 @@ impl Render for ImportGitHubDesktopDialog {
         }
         dialog_loading(
             "dialog-import-github-desktop",
-            "Import from GitHub Desktop",
+            crate::tr("Import from GitHub Desktop"),
             self.found.is_none(),
             content,
             buttons,

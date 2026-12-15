@@ -52,18 +52,18 @@ impl Render for CreateTutorialRepositoryDialog {
             .flex()
             .flex_col()
             .child(paragraph(vec![
-                "This will create a repository on your local machine, and push it to your account "
+                crate::tr("This will create a repository on your local machine, and push it to your account ")
                     .into(),
                 Inline::Element(
                     code_ref(format!("@{}", self.account.login), cx).into_any_element(),
                 ),
-                " on ".into(),
+                crate::tr(" on ").into(),
                 Inline::Element(
                     link_button("tutorial-endpoint", friendly, cx)
                         .on_click(move |_, _, cx| Dispatcher::open_url(&site, cx))
                         .into_any_element(),
                 ),
-                ". This repository will only be visible to you, and not visible publicly.".into(),
+                crate::tr(". This repository will only be visible to you, and not visible publicly.").into(),
             ]))
             .children(self.progress.clone().map(|(title, value, detail)| {
                 // `.progress-container`
@@ -101,20 +101,20 @@ impl Render for CreateTutorialRepositoryDialog {
         let account = self.account.clone();
         dialog_loading(
             "create-tutorial-repository-dialog",
-            "Start tutorial",
+            crate::tr("Start tutorial"),
             loading,
             content,
             OkCancelButtonGroup {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "tutorial-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: loading,
                     on_click: Box::new(|_, cx| Dispatcher::close_popup(cx)),
                 },
                 ok: GroupButtonSpec {
                     id: "tutorial-continue",
-                    label: "Continue".into(),
+                    label: crate::tr("Continue").into(),
                     disabled: loading,
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::create_tutorial_repository(account.clone(), cx)
@@ -138,15 +138,15 @@ impl Render for ConfirmExitTutorialDialog {
         dialog(
             "confirm-exit-tutorial",
             mac_or("Exit Tutorial", "Exit tutorial"),
-            div().w(zpx(360.)).child(
+            div().w(zpx(360.)).child(crate::tr(
                 "Are you sure you want to leave the tutorial? This will bring you back to the \
                  home screen.",
-            ),
+            )),
             OkCancelButtonGroup {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "exit-tutorial-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(|_, cx| Dispatcher::close_popup(cx)),
                 },

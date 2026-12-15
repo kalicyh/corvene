@@ -49,11 +49,11 @@ impl Render for CreateStackedPullRequestsDialog {
                 .flex_wrap()
                 .gap(SPACING_HALF())
                 .child(code_ref(branch.name.clone(), cx))
-                .child(
-                    div()
-                        .text_color(t.text_secondary)
-                        .child(format!("into {}", branch.base)),
-                )
+                .child(div().text_color(t.text_secondary).child(crate::tr_format!(
+                    "into {}",
+                    "合并到 {}",
+                    branch.base
+                )))
                 .when_some(branch.pull_request, |d, number| {
                     d.child(
                         div()
@@ -66,10 +66,10 @@ impl Render for CreateStackedPullRequestsDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(
+            .child(crate::tr(
                 "Each branch is published and gets a pull request on the branch below it. A \
                  pull request that already exists keeps its title and gets this base.",
-            )
+            ))
             .child(
                 div()
                     .flex()
@@ -95,7 +95,7 @@ impl Render for CreateStackedPullRequestsDialog {
                         false,
                         cx,
                     ))
-                    .child("Create as drafts"),
+                    .child(crate::tr("Create as drafts")),
             );
         let this = cx.entity().downgrade();
         dialog_with_kind(
@@ -110,14 +110,14 @@ impl Render for CreateStackedPullRequestsDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "stacked-pull-requests-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: working,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "stacked-pull-requests-create",
                     label: if working {
-                        "Creating…".into()
+                        crate::tr("Creating…").into()
                     } else {
                         mac_or("Create Pull Requests", "Create pull requests").into()
                     },

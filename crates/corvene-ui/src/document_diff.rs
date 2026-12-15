@@ -221,22 +221,24 @@ impl DocumentDiff {
                 new.map_or(empty, |s| &s.notes),
             );
             if !old_notes.is_empty() || !new_notes.is_empty() {
-                rows.push(Row::Label("Speaker notes".into()));
+                rows.push(Row::Label(crate::tr("Speaker notes").into()));
                 add(&mut rows, old_notes, new_notes, true);
             }
         }
         if rows.is_empty() {
             rows.push(Row::Label(
-                "This part of the document has no text or pictures.".into(),
+                crate::tr("This part of the document has no text or pictures.").into(),
             ));
         }
         if self.sections.iter().all(|s| s.status == Status::Same) {
             rows.insert(
                 0,
                 Row::Label(
-                    "The text and pictures did not change; only the formatting or other parts \
-                     of the file did."
-                        .into(),
+                    crate::tr(
+                        "The text and pictures did not change; only the formatting or other parts \
+                     of the file did.",
+                    )
+                    .into(),
                 ),
             );
         }
@@ -334,9 +336,9 @@ impl DocumentDiff {
             let selected = ix == self.section;
             let (mark, tip) = match pair.status {
                 Status::Same => (None, None),
-                Status::Added => (Some(t.color_new), Some("Added")),
-                Status::Deleted => (Some(t.color_deleted), Some("Removed")),
-                Status::Modified => (Some(t.color_modified), Some("Changed")),
+                Status::Added => (Some(t.color_new), Some(crate::tr("Added"))),
+                Status::Deleted => (Some(t.color_deleted), Some(crate::tr("Removed"))),
+                Status::Modified => (Some(t.color_modified), Some(crate::tr("Changed"))),
             };
             let hover = t.box_hover_background;
             div()
@@ -429,7 +431,7 @@ impl DocumentDiff {
         }
         let focused = self.strip_focus.contains_focused(window, cx);
         let list = if rows.is_empty() {
-            page_strip::empty_note("No chapters changed.", &t)
+            page_strip::empty_note(crate::tr("No chapters changed."), &t)
         } else {
             uniform_list(
                 "document-chapter-rows",
@@ -464,12 +466,18 @@ impl DocumentDiff {
             .with_scrollbar_handle(&self.strip_scroll)
             .into_any_element()
         };
-        page_strip::frame("document-chapters", "Chapters", &self.strip_focus, list, cx)
-            .on_action(cx.listener(|this, _: &SelectNextFile, _, cx| this.chapter_step(1, cx)))
-            .on_action(cx.listener(|this, _: &SelectPreviousFile, _, cx| this.chapter_step(-1, cx)))
-            .on_action(cx.listener(|this, _: &SelectFirstFile, _, cx| this.chapter_edge(false, cx)))
-            .on_action(cx.listener(|this, _: &SelectLastFile, _, cx| this.chapter_edge(true, cx)))
-            .into_any_element()
+        page_strip::frame(
+            "document-chapters",
+            crate::tr("Chapters"),
+            &self.strip_focus,
+            list,
+            cx,
+        )
+        .on_action(cx.listener(|this, _: &SelectNextFile, _, cx| this.chapter_step(1, cx)))
+        .on_action(cx.listener(|this, _: &SelectPreviousFile, _, cx| this.chapter_step(-1, cx)))
+        .on_action(cx.listener(|this, _: &SelectFirstFile, _, cx| this.chapter_edge(false, cx)))
+        .on_action(cx.listener(|this, _: &SelectLastFile, _, cx| this.chapter_edge(true, cx)))
+        .into_any_element()
     }
 
     /// What changed, and the change buttons.
@@ -500,18 +508,19 @@ impl DocumentDiff {
         };
         let mut parts: Vec<String> = Vec::new();
         if let Some((one, many)) = unit {
-            parts.push(format!(
+            parts.push(crate::tr_format!(
                 "{changed_sections} of {} {} changed",
+                "共 {} 个{}，其中 {changed_sections} 个已更改",
                 self.sections.len(),
                 if self.sections.len() == 1 { one } else { many }
             ));
         }
         let blocks = |n: usize, what: &str| format!("{n} {what}");
         if added > 0 {
-            parts.push(blocks(added, "added"));
+            parts.push(blocks(added, crate::tr("added")));
         }
         if deleted > 0 {
-            parts.push(blocks(deleted, "removed"));
+            parts.push(blocks(deleted, crate::tr("removed")));
         }
         if edited > 0 {
             parts.push(blocks(edited, "edited"));
@@ -559,26 +568,36 @@ impl DocumentDiff {
             .text_color(t.text_secondary)
             .child(div().flex_1().min_w_0().truncate().child(parts.join(" · ")))
             .when(truncated, |d| {
-                d.child(div().flex_none().text_color(t.file_warning).child(format!(
-                    "Only the first {} blocks are shown",
-                    corvene_git::document_file::MAX_BLOCKS
-                )))
+                d.child(
+                    div()
+                        .flex_none()
+                        .text_color(t.file_warning)
+                        .child(crate::tr_format!(
+                            "Only the first {} blocks are shown",
+                            "仅显示前 {} 个区块",
+                            corvene_git::document_file::MAX_BLOCKS
+                        )),
+                )
             })
             .child(
                 button(
                     "document-previous-change",
                     Octicon::ChevronUp,
-                    "Previous Change",
+                    crate::tr("Previous Change"),
                 )
                 .when(any_change, |d| {
                     d.on_click(cx.listener(|this, _, _, cx| this.step_change(false, cx)))
                 }),
             )
             .child(
-                button("document-next-change", Octicon::ChevronDown, "Next Change")
-                    .when(any_change, |d| {
-                        d.on_click(cx.listener(|this, _, _, cx| this.step_change(true, cx)))
-                    }),
+                button(
+                    "document-next-change",
+                    Octicon::ChevronDown,
+                    crate::tr("Next Change"),
+                )
+                .when(any_change, |d| {
+                    d.on_click(cx.listener(|this, _, _, cx| this.step_change(true, cx)))
+                }),
             )
             .into_any_element()
     }
@@ -856,7 +875,7 @@ impl Draw<'_> {
                         .text_color(t.text_secondary)
                         .child(octicon(Octicon::Image, t.text_secondary))
                         .child(if alt.is_empty() {
-                            SharedString::from("Picture")
+                            SharedString::from(crate::tr("Picture"))
                         } else {
                             SharedString::from(alt.clone())
                         })
@@ -888,7 +907,7 @@ impl Draw<'_> {
                 .text_size(FONT_SIZE_XS())
                 .text_color(t.text_secondary)
                 .child(div().flex_1().h(px(1.)).bg(t.md_border_default))
-                .child("Page break")
+                .child(crate::tr("Page break"))
                 .child(div().flex_1().h(px(1.)).bg(t.md_border_default))
                 .into_any_element(),
         }

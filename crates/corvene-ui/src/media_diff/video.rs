@@ -113,7 +113,11 @@ impl MediaDiffView {
                         .bg(gpui_kit::black().opacity(0.7))
                         .text_color(gpui_kit::white())
                         .text_size(FONT_SIZE_SM())
-                        .child(format!("Ended at {}", format_time(end))),
+                        .child(crate::tr_format!(
+                            "Ended at {}",
+                            "结束于 {}",
+                            format_time(end)
+                        )),
                 )
             })
             .into_any_element()
@@ -248,15 +252,15 @@ pub(super) fn stage(
         if single {
             let (side, title, color) =
                 if view.diff.current.is_some() && view.status != FileStatusKind::Deleted {
-                    (Side::New, "Added", t.color_new)
+                    (Side::New, crate::tr("Added"), t.color_new)
                 } else {
-                    (Side::Old, "Deleted", t.color_deleted)
+                    (Side::Old, crate::tr("Deleted"), t.color_deleted)
                 };
             row = row.child(column(side, title, color, cx));
         } else {
             row = row
-                .child(column(Side::Old, "Old", t.color_deleted, cx))
-                .child(column(Side::New, "New", t.color_new, cx));
+                .child(column(Side::Old, crate::tr("Old"), t.color_deleted, cx))
+                .child(column(Side::New, crate::tr("New"), t.color_new, cx));
         }
         row.into_any_element()
     } else {
@@ -360,24 +364,24 @@ pub(super) fn stage(
                 .flex()
                 .flex_row()
                 .gap(SPACING())
-                .child(label("Old", t.color_deleted))
+                .child(label(crate::tr("Old"), t.color_deleted))
                 .child(
                     div()
                         .text_color(t.text_secondary)
-                        .child("drag across the picture"),
+                        .child(crate::tr("drag across the picture")),
                 )
-                .child(label("New", t.color_new))
+                .child(label(crate::tr("New"), t.color_new))
                 .into_any_element(),
             VideoDiffMode::OnionSkin => div()
                 .flex()
                 .flex_row()
                 .gap(SPACING())
-                .child(label("Old", t.color_deleted))
+                .child(label(crate::tr("Old"), t.color_deleted))
                 .child(div().text_color(t.text_secondary).child(format!(
                     "drag across to fade \u{00b7} {}% new",
                     (view.onion * 100.).round()
                 )))
-                .child(label("New", t.color_new))
+                .child(label(crate::tr("New"), t.color_new))
                 .into_any_element(),
             _ => div()
                 .flex()
@@ -387,7 +391,7 @@ pub(super) fn stage(
                 .child(
                     div()
                         .text_color(t.text_secondary)
-                        .child("Black where the pictures are the same"),
+                        .child(crate::tr("Black where the pictures are the same")),
                 )
                 .child(
                     div()
@@ -400,7 +404,7 @@ pub(super) fn stage(
                         .text_color(if view.amplify { t.accent } else { t.text })
                         .cursor_pointer()
                         .hover(|d| d.bg(t.box_hover_background))
-                        .ghd_tooltip("Brighten small differences four times")
+                        .ghd_tooltip(crate::tr("Brighten small differences four times"))
                         .child("Amplify \u{00d7}4")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.amplify = !this.amplify;

@@ -82,16 +82,19 @@ fn classify(path: &str, bytes: Vec<u8>, worktree: bool) -> BrowseContent {
         })
         .collect();
     let edit = if !worktree {
-        Err("Choose Working Tree to edit this file.".to_string())
+        Err(crate::i18n::tr("Choose Working Tree to edit this file.").to_string())
     } else if bytes.len() > MAX_EDIT_BYTES {
-        Err("This file is too large to edit here.".to_string())
+        Err(crate::i18n::tr("This file is too large to edit here.").to_string())
     } else {
         match file_browser::editable_text(&bytes) {
             Ok(editable) => Ok(Arc::new(editable)),
-            Err(NotEditable::NotUtf8) => Err("This file is not UTF-8 text.".to_string()),
-            Err(NotEditable::MixedLineEndings) => {
-                Err("This file mixes line endings, so saving could change them.".to_string())
+            Err(NotEditable::NotUtf8) => {
+                Err(crate::i18n::tr("This file is not UTF-8 text.").to_string())
             }
+            Err(NotEditable::MixedLineEndings) => Err(crate::i18n::tr(
+                "This file mixes line endings, so saving could change them.",
+            )
+            .to_string()),
         }
     };
     BrowseContent::Text {
@@ -144,7 +147,7 @@ impl Dispatcher {
                     )
                 });
                 if let Err(err) = &result {
-                    Self::show_error("Could not list the files", err, cx);
+                    Self::show_error(crate::i18n::tr("Could not list the files"), err, cx);
                 }
                 match reread {
                     Some(Some(path)) => Self::select_browse_file(id, path, cx),
@@ -286,7 +289,11 @@ impl Dispatcher {
                     Self::select_browse_file(id, path, cx);
                     Self::refresh_repository(id, cx);
                 }
-                Err(err) => Self::show_error("Could not save the file", err.to_string(), cx),
+                Err(err) => Self::show_error(
+                    crate::i18n::tr("Could not save the file"),
+                    err.to_string(),
+                    cx,
+                ),
             });
         })
         .detach();
@@ -319,7 +326,11 @@ impl Dispatcher {
             let result = task.await;
             cx.update(|cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not edit the line", err.to_string(), cx);
+                    Self::show_error(
+                        crate::i18n::tr("Could not edit the line"),
+                        err.to_string(),
+                        cx,
+                    );
                 }
                 Self::refresh_repository(id, cx);
             });

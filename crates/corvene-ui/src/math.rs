@@ -127,7 +127,7 @@ fn request(job: Job, cx: &mut App) {
                             baseline: raster.logical_baseline(),
                         }
                     }
-                    None => Entry::Failed("could not draw formula".into()),
+                    None => Entry::Failed(crate::tr("could not draw formula").into()),
                 }
             }
             Err(e) => Entry::Failed(e.to_string().into()),

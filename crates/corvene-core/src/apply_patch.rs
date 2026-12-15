@@ -66,8 +66,9 @@ impl Dispatcher {
             move || {
                 let size = std::fs::metadata(&path)?.len();
                 if size > MAX_PATCH_BYTES {
-                    return Err(corvene_git::GitError::Gix(format!(
+                    return Err(corvene_git::GitError::Gix(crate::tr_format!(
                         "{} is too large to be a patch Corvene can apply.",
+                        "{} 过大，Corvene 无法将其作为补丁应用。",
                         path.display()
                     )));
                 }
@@ -85,14 +86,21 @@ impl Dispatcher {
         }
         if text.trim().is_empty() {
             Self::show_error(
-                "Could not apply the patch",
-                "The clipboard holds no text. Copy a patch (the output of git diff or git \
+                crate::i18n::tr("Could not apply the patch"),
+                crate::i18n::tr(
+                    "The clipboard holds no text. Copy a patch (the output of git diff or git \
                  format-patch) first.",
+                ),
                 cx,
             );
             return;
         }
-        Self::preview_patch_with(id, "Clipboard".into(), move || Ok(text.into_bytes()), cx);
+        Self::preview_patch_with(
+            id,
+            crate::i18n::tr("Clipboard").into(),
+            move || Ok(text.into_bytes()),
+            cx,
+        );
     }
 
     fn preview_patch_with(
@@ -125,7 +133,7 @@ impl Dispatcher {
                     },
                     cx,
                 ),
-                Err(err) => Self::show_error("Could not read the patch", &err, cx),
+                Err(err) => Self::show_error(crate::i18n::tr("Could not read the patch"), &err, cx),
             },
         );
     }
@@ -179,7 +187,9 @@ impl Dispatcher {
                         Self::show_section(id, section, cx);
                         Self::set_banner(banner, cx);
                     }
-                    Err(err) => Self::show_error("Could not apply the patch", &err, cx),
+                    Err(err) => {
+                        Self::show_error(crate::i18n::tr("Could not apply the patch"), &err, cx)
+                    }
                 }
                 Self::refresh_repository(id, cx);
             },

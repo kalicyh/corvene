@@ -102,10 +102,10 @@ impl RepositoryListGroup {
     /// GHD `getGroupLabel` (`repositories-list.tsx`): the group header.
     pub fn label(&self) -> &str {
         match self {
-            Self::Recent => "Recent",
+            Self::Recent => crate::tr("Recent"),
             Self::Dotcom { owner } => owner,
             Self::Enterprise { host } => host,
-            Self::Other => "Other",
+            Self::Other => crate::tr("Other"),
         }
     }
 }
@@ -308,6 +308,16 @@ pub fn render_repo_indicators_with(
             .collect()
         }),
         ahead_behind_tooltip: ab.map(|ab| {
+            if corvene_core::i18n::chinese() {
+                let mut parts = Vec::new();
+                if ab.ahead > 0 {
+                    parts.push(format!("领先 {}", commit_grammar(ab.ahead, count)))
+                }
+                if ab.behind > 0 {
+                    parts.push(format!("落后 {}", commit_grammar(ab.behind, count)))
+                }
+                return format!("当前分支相对于跟踪分支{}。", parts.join("，"));
+            }
             format!(
                 "The currently checked out branch is{}{}{}its tracked branch.",
                 if ab.behind > 0 {
@@ -371,7 +381,7 @@ impl Group {
 
 impl RepositoryFoldout {
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+        let filter = cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter"));
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
         cx.observe(&filter, |this: &mut Self, _, cx| {
             this.highlighted = None;
@@ -558,7 +568,11 @@ impl RepositoryFoldout {
                 .map(|r| (r.clone(), Vec::new(), false))
                 .collect();
             if !pinned.is_empty() {
-                groups.push(Group::new("Pinned", key(":pinned".into()), pinned));
+                groups.push(Group::new(
+                    crate::tr("Pinned"),
+                    key(":pinned".into()),
+                    pinned,
+                ));
             }
         }
         // Corvene (`268-ungrouped-repository-list`): without a typed filter,
@@ -816,12 +830,13 @@ impl RepositoryFoldout {
         // GHD `RepositoryListItem` aria label: name, changes, ahead/behind
         let mut label = repo.name();
         if has_changes {
-            label.push_str(", uncommitted changes");
+            label.push_str(crate::tr(", uncommitted changes"));
         }
         let count = |n: u32| crate::toolbar::ahead_behind_count(n, self.state.read(cx));
         if let Some(ab) = ahead_behind {
-            label.push_str(&format!(
+            label.push_str(&crate::tr_format!(
                 ", {} ahead, {} behind",
+                "，领先 {} 个提交，落后 {} 个提交",
                 count(ab.ahead),
                 count(ab.behind)
             ));
@@ -995,7 +1010,7 @@ impl RepositoryFoldout {
                                                 t.text_secondary
                                             },
                                         ))
-                                        .ghd_tooltip("Stashed changes"),
+                                        .ghd_tooltip(crate::tr("Stashed changes")),
                                 )
                             })
                             .when_some(
@@ -1044,9 +1059,9 @@ impl RepositoryFoldout {
                                 d.child(
                                     div()
                                         .id(("repo-changes", id))
-                                        .ghd_tooltip(
+                                        .ghd_tooltip(crate::tr(
                                             "There are uncommitted changes in this repository",
-                                        )
+                                        ))
                                         .ml(SPACING_HALF())
                                         .min_w(zpx(12.))
                                         .flex()
@@ -1099,12 +1114,12 @@ impl RepositoryFoldout {
         if flags.bool(corvene_core::flags::ids::REPOSITORY_STATUS_FILTER) {
             items.extend([
                 MenuItem::checkbox(
-                    "Uncommitted changes",
+                    crate::tr("Uncommitted changes"),
                     self.only_changed,
                     toggle(|f| &mut f.only_changed),
                 ),
                 MenuItem::checkbox(
-                    "Commits to push or pull",
+                    crate::tr("Commits to push or pull"),
                     self.only_ahead_behind,
                     toggle(|f| &mut f.only_ahead_behind),
                 ),
@@ -1116,9 +1131,13 @@ impl RepositoryFoldout {
                 items.push(MenuItem::separator());
             }
             items.extend([
-                MenuItem::checkbox("Forks", self.only_forks, toggle(|f| &mut f.only_forks)),
                 MenuItem::checkbox(
-                    "Not forks",
+                    crate::tr("Forks"),
+                    self.only_forks,
+                    toggle(|f| &mut f.only_forks),
+                ),
+                MenuItem::checkbox(
+                    crate::tr("Not forks"),
                     self.only_sources,
                     toggle(|f| &mut f.only_sources),
                 ),
@@ -1208,14 +1227,14 @@ fn repository_menu_items(repo: &Repository, cx: &App) -> Vec<crate::context_menu
         path,
     );
     let verb = if repo.alias.is_some() {
-        "Change"
+        crate::tr("Change")
     } else {
-        "Create"
+        crate::tr("Create")
     };
     let alias_label = if IS_MAC {
-        format!("{verb} Alias")
+        crate::tr_format!("{verb} Alias", "{verb}别名")
     } else {
-        format!("{verb} alias")
+        crate::tr_format!("{verb} alias", "{verb}别名")
     };
     let mut items = vec![MenuItem::new(alias_label, move |_, cx| {
         Dispatcher::close_foldout(cx);
@@ -1234,7 +1253,11 @@ fn repository_menu_items(repo: &Repository, cx: &App) -> Vec<crate::context_menu
     {
         let pinned = repo.pinned;
         items.push(MenuItem::new(
-            if pinned { "Unpin" } else { "Pin" },
+            if pinned {
+                crate::tr("Unpin")
+            } else {
+                crate::tr("Pin")
+            },
             move |_, cx| Dispatcher::set_repository_pinned(id, !pinned, cx),
         ));
     }
@@ -1289,7 +1312,7 @@ fn repository_menu_items(repo: &Repository, cx: &App) -> Vec<crate::context_menu
             if repo.github.is_none() && remote_page {
                 mac_or("View on Remote", "View on remote")
             } else {
-                "View on GitHub"
+                crate::tr("View on GitHub")
             },
             move |_, cx| Dispatcher::view_on_github(id, cx),
         )
@@ -1298,7 +1321,7 @@ fn repository_menu_items(repo: &Repository, cx: &App) -> Vec<crate::context_menu
             Dispatcher::open_in_shell(&shell_path, cx)
         })
         .enabled(!missing),
-        MenuItem::new(labels::REVEAL_IN_FILE_MANAGER, move |_, cx| {
+        MenuItem::new(crate::tr(labels::REVEAL_IN_FILE_MANAGER), move |_, cx| {
             Dispatcher::show_repository(&reveal, cx)
         })
         .enabled(!missing),
@@ -1361,7 +1384,11 @@ fn repository_menu_items(repo: &Repository, cx: &App) -> Vec<crate::context_menu
     items.extend([
         MenuItem::separator(),
         MenuItem::new(
-            if confirm { "Remove…" } else { "Remove" },
+            if confirm {
+                crate::tr("Remove…")
+            } else {
+                crate::tr("Remove")
+            },
             move |_, cx| {
                 Dispatcher::close_foldout(cx);
                 Dispatcher::request_remove_repository(id, cx)
@@ -1399,9 +1426,17 @@ fn repository_menu_items(repo: &Repository, cx: &App) -> Vec<crate::context_menu
     {
         items.push(MenuItem::new(
             if IS_MAC {
-                format!("Remove All {} Missing Repositories", missing_ids.len())
+                crate::tr_format!(
+                    "Remove All {} Missing Repositories",
+                    "移除全部 {} 个丢失的仓库",
+                    missing_ids.len()
+                )
             } else {
-                format!("Remove all {} missing repositories", missing_ids.len())
+                crate::tr_format!(
+                    "Remove all {} missing repositories",
+                    "移除全部 {} 个丢失的仓库",
+                    missing_ids.len()
+                )
             },
             move |_, cx| {
                 Dispatcher::close_foldout(cx);
@@ -1518,7 +1553,7 @@ impl Render for RepositoryFoldout {
                         d.child(
                             button("repository-filter-options", "", cx)
                                 .flex_none()
-                                .ghd_tooltip("Filter options")
+                                .ghd_tooltip(crate::tr("Filter options"))
                                 .child(octicon(
                                     Octicon::Filter,
                                     if filtering {
@@ -1534,7 +1569,7 @@ impl Render for RepositoryFoldout {
                         )
                     })
                     .child(
-                        button("add-repository", "Add", cx)
+                        button("add-repository", crate::tr("Add"), cx)
                             .flex_none()
                             .gap(zpx(5.))
                             .child(
@@ -1571,7 +1606,7 @@ impl Render for RepositoryFoldout {
                             div()
                                 .p(SPACING())
                                 .text_color(t.text_secondary)
-                                .child("No repositories yet. Use Add to get started."),
+                                .child(crate::tr("No repositories yet. Use Add to get started.")),
                         )
                     })
                     .when(has_repos && groups.is_empty(), |d| {
@@ -1873,9 +1908,9 @@ pub fn step_repository(order: &[u64], current: Option<u64>, step: isize) -> Opti
 /// `272-grouped-ahead-behind-counts`).
 fn commit_grammar(n: u32, count: &dyn Fn(u32) -> String) -> String {
     if n == 1 {
-        "1 commit".to_string()
+        crate::tr("1 commit").to_string()
     } else {
-        format!("{} commits", count(n))
+        crate::tr_format!("{} commits", "{0} 个提交", count(n))
     }
 }
 

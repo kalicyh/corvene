@@ -142,7 +142,7 @@ pub fn open(window: &Window, cx: &mut App) {
     entries.extend(state.repositories.iter().map(|r| Entry {
         source: Source::Repository,
         label: r.name(),
-        detail: "Repository".to_string(),
+        detail: crate::tr("Repository").to_string(),
         shortcut: None,
         run: Run::Repository(r.id),
     }));
@@ -152,7 +152,7 @@ pub fn open(window: &Window, cx: &mut App) {
         entries.extend(info.branches.iter().map(|b| Entry {
             source: Source::Branch,
             label: b.name.clone(),
-            detail: "Branch".to_string(),
+            detail: crate::tr("Branch").to_string(),
             shortcut: None,
             run: Run::Branch {
                 repo: id,
@@ -181,8 +181,9 @@ impl CommandPaletteDialog {
             .map(|e| (e.source, e.label.clone(), e.key()))
             .collect();
         let filter = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("Run a command  > actions  @ branches  # repositories")
+            InputState::new(window, cx).placeholder(crate::tr(
+                "Run a command  > actions  @ branches  # repositories",
+            ))
         });
         cx.observe(&filter, |this, _, cx| {
             this.selected = 0;
@@ -308,14 +309,14 @@ impl Render for CommandPaletteDialog {
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
             .role(Role::List)
-            .aria_label("Commands")
+            .aria_label(crate::tr("Commands"))
             .children(rows)
             .when(hits.is_empty(), |d| {
                 d.child(
                     div()
                         .p(SPACING())
                         .text_color(t.text_secondary)
-                        .child("Nothing matches."),
+                        .child(crate::tr("Nothing matches.")),
                 )
             });
         let content = div()
@@ -328,7 +329,7 @@ impl Render for CommandPaletteDialog {
             .child(list);
         dialog(
             "command-palette",
-            "Command Palette",
+            crate::tr("Command Palette"),
             content,
             Vec::new(),
             |_: &mut Window, cx: &mut App| Dispatcher::close_popup(cx),

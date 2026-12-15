@@ -101,8 +101,9 @@ impl Render for DiscardChangesDialog {
         let snooze = self.snooze;
         let snooze_weak = cx.weak_entity();
         let file_list = if count > MAX_FILES_TO_LIST {
-            div().mb(SPACING()).child(format!(
-                "Are you sure you want to discard all {count} changed files?"
+            div().mb(SPACING()).child(crate::tr_format!(
+                "Are you sure you want to discard all {count} changed files?",
+                "确定要丢弃全部 {count} 个已更改文件吗？"
             ))
         } else {
             // a flex column: block layout would collapse the paragraph's and
@@ -111,11 +112,9 @@ impl Render for DiscardChangesDialog {
             div()
                 .flex()
                 .flex_col()
-                .child(
-                    div()
-                        .mb(SPACING())
-                        .child("Are you sure you want to discard all changes to:"),
-                )
+                .child(div().mb(SPACING()).child(crate::tr(
+                    "Are you sure you want to discard all changes to:",
+                )))
                 .child(
                     div()
                         .id("discard-file-list")
@@ -152,11 +151,11 @@ impl Render for DiscardChangesDialog {
             .child(file_list)
             .when(!only_submodules, |d| {
                 d.child(div().when(!all, |d| d.mb(SPACING())).child(if skips_trash {
-                    "Discarded files are deleted permanently and cannot be restored."
+                    crate::tr("Discarded files are deleted permanently and cannot be restored.")
                 } else if cfg!(windows) {
-                    "Changes can be restored by retrieving them from the Recycle Bin."
+                    crate::tr("Changes can be restored by retrieving them from the Recycle Bin.")
                 } else {
-                    "Changes can be restored by retrieving them from the Trash."
+                    crate::tr("Changes can be restored by retrieving them from the Trash.")
                 }))
             })
             .when(!all, |d| {
@@ -170,7 +169,7 @@ impl Render for DiscardChangesDialog {
                 .child(checkbox_row_focus(
                     "discard-dont-show",
                     dont_show,
-                    "Do not show this message again",
+                    crate::tr("Do not show this message again"),
                     focus_visible,
                     move |value, _, cx| {
                         weak.update(cx, |this, cx| {
@@ -185,7 +184,10 @@ impl Render for DiscardChangesDialog {
                     d.child(crate::widgets::checkbox_row(
                         "discard-snooze",
                         snooze,
-                        format!("Do not show this message again for {snooze_minutes} minutes"),
+                        crate::tr_format!(
+                            "Do not show this message again for {snooze_minutes} minutes",
+                            "在 {snooze_minutes} 分钟内不再显示此消息"
+                        ),
                         move |value, _, cx| {
                             snooze_weak
                                 .update(cx, |this, cx| {
@@ -211,7 +213,7 @@ impl Render for DiscardChangesDialog {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "discard-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

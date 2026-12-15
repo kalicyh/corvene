@@ -72,8 +72,9 @@ impl ResizableDescription {
 
     /// `updateResizeMessage`
     fn message(&self, increased: bool, width: Pixels) -> String {
-        format!(
+        crate::tr_format!(
             "{} width {}. Set to {}%",
+            "{}宽度为 {}。设置为 {}%",
             self.description,
             if increased { "increased" } else { "decreased" },
             self.percentage(width)

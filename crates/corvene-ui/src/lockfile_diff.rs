@@ -125,11 +125,11 @@ fn bump_color(bump: Bump, t: &GhdTheme) -> Hsla {
 
 fn bump_tooltip(bump: Bump) -> &'static str {
     match bump {
-        Bump::Major => "Major version change: may break",
-        Bump::Minor => "Minor version change: new features",
-        Bump::Patch => "Patch version change: fixes",
-        Bump::Prerelease => "Only the pre-release part changed",
-        Bump::Other => "Versions that do not compare as numbers",
+        Bump::Major => crate::tr("Major version change: may break"),
+        Bump::Minor => crate::tr("Minor version change: new features"),
+        Bump::Patch => crate::tr("Patch version change: fixes"),
+        Bump::Prerelease => crate::tr("Only the pre-release part changed"),
+        Bump::Other => crate::tr("Versions that do not compare as numbers"),
     }
 }
 
@@ -360,7 +360,7 @@ impl LockfileDiffView {
         if let Some(filter) = &self.filter {
             return filter.clone();
         }
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter packages"));
+        let filter = cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter packages"));
         cx.subscribe(&filter, |this, input, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::Change) {
                 let text = input.read(cx).value().to_string();
@@ -451,16 +451,17 @@ impl Rows {
         let count = if shown == total {
             crate::format::format_count(total as u64)
         } else {
-            format!(
+            crate::tr_format!(
                 "{} of {}",
+                "{} / {}",
                 crate::format::format_count(shown as u64),
                 crate::format::format_count(total as u64)
             )
         };
         let label = if collapsed {
-            format!("Expand {}", kind.label())
+            crate::tr_format!("Expand {}", "展开{}", kind.label())
         } else {
-            format!("Collapse {}", kind.label())
+            crate::tr_format!("Collapse {}", "折叠{}", kind.label())
         };
         div()
             .id(id)
@@ -640,7 +641,7 @@ impl Rows {
                 .flex_none()
                 .text_size(FONT_SIZE_SM())
                 .text_color(t.file_warning)
-                .child("checksum changed")
+                .child(crate::tr("checksum changed"))
                 .ghd_tooltip(WARNING_TOOLTIP)
         });
 
@@ -663,7 +664,11 @@ impl Rows {
                     .collect::<Vec<_>>()
                     .join(", ");
                 if by.len() > REQUIRED_BY_TOOLTIP {
-                    full.push_str(&format!(" and {} more", by.len() - REQUIRED_BY_TOOLTIP));
+                    full.push_str(&crate::tr_format!(
+                        " and {} more",
+                        "以及另外 {} 个",
+                        by.len() - REQUIRED_BY_TOOLTIP
+                    ));
                 }
                 div()
                     .id(("lockfile-required-by", ix))
@@ -672,8 +677,8 @@ impl Rows {
                     .truncate()
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
-                    .child(format!("required by {text}"))
-                    .ghd_tooltip(format!("Required by {full}"))
+                    .child(crate::tr_format!("required by {text}", "{text} 的依赖项"))
+                    .ghd_tooltip(crate::tr_format!("Required by {full}", "{full} 的依赖项"))
             });
 
         let registry = change.registry_url();
@@ -694,7 +699,7 @@ impl Rows {
                 row_button(
                     ("lockfile-compare", ix),
                     Octicon::GitCompare,
-                    "Compare revisions",
+                    crate::tr("Compare revisions"),
                     cx,
                 )
                 .on_click(move |_, _, cx| Dispatcher::open_url(&url, cx)),
@@ -705,7 +710,7 @@ impl Rows {
                 row_button(
                     ("lockfile-open", ix),
                     Octicon::LinkExternal,
-                    "Open package page",
+                    crate::tr("Open package page"),
                     cx,
                 )
                 .on_click(move |_, _, cx| Dispatcher::open_url(&url, cx)),
@@ -721,9 +726,9 @@ impl Rows {
                     Octicon::Copy
                 },
                 if copied {
-                    "Copied!"
+                    crate::tr("Copied!")
                 } else {
-                    "Copy package change"
+                    crate::tr("Copy package change")
                 },
                 cx,
             )
@@ -774,25 +779,33 @@ impl Rows {
                     use crate::context_menu::MenuItem;
                     let mut items = Vec::new();
                     let view = view.clone();
-                    items.push(MenuItem::new("Copy package change", move |_, cx| {
-                        view.update(cx, |this, cx| this.copy(item, cx)).ok();
-                    }));
+                    items.push(MenuItem::new(
+                        crate::tr("Copy package change"),
+                        move |_, cx| {
+                            view.update(cx, |this, cx| this.copy(item, cx)).ok();
+                        },
+                    ));
                     let name = name_copy.clone();
-                    items.push(MenuItem::new("Copy package name", move |_, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(name.clone()));
-                    }));
+                    items.push(MenuItem::new(
+                        crate::tr("Copy package name"),
+                        move |_, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(name.clone()));
+                        },
+                    ));
                     if menu_registry.is_some() || menu_compare.is_some() {
                         items.push(MenuItem::separator());
                     }
                     if let Some(url) = menu_registry.clone() {
-                        items.push(MenuItem::new("Open package page", move |_, cx| {
-                            Dispatcher::open_url(&url, cx)
-                        }));
+                        items.push(MenuItem::new(
+                            crate::tr("Open package page"),
+                            move |_, cx| Dispatcher::open_url(&url, cx),
+                        ));
                     }
                     if let Some(url) = menu_compare.clone() {
-                        items.push(MenuItem::new("Compare revisions", move |_, cx| {
-                            Dispatcher::open_url(&url, cx)
-                        }));
+                        items.push(MenuItem::new(
+                            crate::tr("Compare revisions"),
+                            move |_, cx| Dispatcher::open_url(&url, cx),
+                        ));
                     }
                     crate::native_menu::show_context_menu(items, ev.position, window, cx);
                 },
@@ -843,7 +856,7 @@ impl LockfileDiffView {
                     crate::format::format_count(n as u64),
                     kind.word()
                 ))
-                .ghd_tooltip(format!("Go to {}", kind.label()))
+                .ghd_tooltip(crate::tr_format!("Go to {}", "转到 {}", kind.label()))
                 .control_focus(cx)
                 .on_click(move |_, _, cx| {
                     weak.update(cx, |this, cx| this.reveal_group(kind, cx)).ok();
@@ -878,8 +891,8 @@ impl LockfileDiffView {
                     .child(octicon(Octicon::Alert, t.file_warning))
                     .child(plural(
                         counts.integrity_warnings,
-                        "checksum warning",
-                        "checksum warnings",
+                        crate::tr("checksum warning"),
+                        crate::tr("checksum warnings"),
                     ))
                     .ghd_tooltip(WARNING_TOOLTIP)
                     .into_any_element(),
@@ -892,8 +905,9 @@ impl LockfileDiffView {
                     .px(SPACING_HALF())
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
-                    .child(format!(
+                    .child(crate::tr_format!(
                         "{} unchanged",
+                        "{} 项未更改",
                         crate::format::format_count(counts.unchanged as u64)
                     ))
                     .into_any_element(),
@@ -926,7 +940,7 @@ impl LockfileDiffView {
             let weak = weak.clone();
             div()
                 .id("lockfile-direct-only")
-                .a11y_button("Direct only")
+                .a11y_button(crate::tr("Direct only"))
                 .flex_none()
                 .h(zpx(22.))
                 .px(SPACING_HALF())
@@ -946,11 +960,11 @@ impl LockfileDiffView {
                         .text_color(t.text)
                         .hover(|d| d.bg(t.box_hover_background))
                 })
-                .child("Direct only")
+                .child(crate::tr("Direct only"))
                 .ghd_tooltip(if direct_only {
-                    "Show every package"
+                    crate::tr("Show every package")
                 } else {
-                    "Show only the packages the project depends on itself"
+                    crate::tr("Show only the packages the project depends on itself")
                 })
                 .control_focus(cx)
                 .on_click(move |_, _, cx| {
@@ -960,7 +974,7 @@ impl LockfileDiffView {
         });
 
         let format = if self.data.format.is_empty() {
-            "Lockfile".to_string()
+            crate::tr("Lockfile").to_string()
         } else {
             self.data.format.clone()
         };
@@ -1053,13 +1067,16 @@ impl Render for LockfileDiffView {
             view: cx.weak_entity(),
         });
         let body = if self.data.changes.is_empty() {
-            self.empty("Only the lockfile's formatting or metadata changed.", cx)
+            self.empty(
+                crate::tr("Only the lockfile's formatting or metadata changed."),
+                cx,
+            )
         } else if self.rows.is_empty() {
             self.empty(
                 if filtering {
-                    "No packages match the filter."
+                    crate::tr("No packages match the filter.")
                 } else {
-                    "No direct dependencies changed."
+                    crate::tr("No direct dependencies changed.")
                 },
                 cx,
             )

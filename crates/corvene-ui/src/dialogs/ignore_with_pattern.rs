@@ -43,12 +43,12 @@ impl Render for IgnoreWithPatternDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child("Add this pattern to the repository's .gitignore file:")
+            .child(crate::tr("Add this pattern to the repository's .gitignore file:"))
             .child(text_box("ignore-pattern", &self.pattern, None, window, cx))
             .child(
                 div()
                     .text_color(t.text_secondary)
-                    .child("* matches within a folder, ** across folders, a trailing / matches folders only and a leading / anchors the pattern at the repository root."),
+                    .child(crate::tr("* matches within a folder, ** across folders, a trailing / matches folders only and a leading / anchors the pattern at the repository root.")),
             );
         dialog(
             "dialog-ignore-with-pattern",
@@ -57,7 +57,7 @@ impl Render for IgnoreWithPatternDialog {
             vec![
                 DialogButton {
                     id: "ignore-pattern-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(close),

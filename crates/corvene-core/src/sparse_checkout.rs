@@ -81,7 +81,7 @@ impl Dispatcher {
         Self::close_sparse_checkout(id, cx);
         Self::run_history_op(
             id,
-            "Could not change the sparse checkout",
+            crate::i18n::tr("Could not change the sparse checkout"),
             move |git, workdir| corvene_git::sparse_checkout_set(git, &workdir, &folders),
             cx,
         );
@@ -92,7 +92,7 @@ impl Dispatcher {
         Self::close_sparse_checkout(id, cx);
         Self::run_history_op(
             id,
-            "Could not turn off sparse checkout",
+            crate::i18n::tr("Could not turn off sparse checkout"),
             move |git, workdir| corvene_git::sparse_checkout_disable(git, &workdir),
             cx,
         );

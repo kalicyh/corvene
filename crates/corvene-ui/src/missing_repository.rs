@@ -87,7 +87,7 @@ pub fn missing_repository_view(
 ) -> impl IntoElement {
     // `.details`: centred text, the path as `.path` and "Check again." as a
     // `LinkButton`
-    let mut parts: Vec<Inline> = vec!["It was last seen at ".into()];
+    let mut parts: Vec<Inline> = vec![crate::tr("It was last seen at ").into()];
     parts.extend(path_segments(&path.display().to_string(), cx));
     parts.push(". ".into());
     parts.push(Inline::Element(
@@ -100,25 +100,30 @@ pub fn missing_repository_view(
         .w_full()
         .child(paragraph(parts).justify_center());
     let mut buttons = vec![
-        primary_button("locate-repository", "Locate…", false, cx)
+        primary_button("locate-repository", crate::tr("Locate…"), false, cx)
             .min_w(BUTTON_MIN_WIDTH())
             .role(Role::Button)
-            .aria_label("Locate…")
+            .aria_label(crate::tr("Locate…"))
             .on_click(move |_, _, cx| Dispatcher::relocate_repository(id, cx))
             .into_any_element(),
     ];
     if can_clone_again {
         buttons.push(
-            button("clone-again", "Clone Again", cx)
+            button("clone-again", crate::tr("Clone Again"), cx)
                 .min_w(BUTTON_MIN_WIDTH())
                 .role(Role::Button)
-                .aria_label("Clone Again")
+                .aria_label(crate::tr("Clone Again"))
                 .on_click(move |_, _, cx| Dispatcher::clone_again(id, cx))
                 .into_any_element(),
         );
     }
     buttons.push(remove_button(id, cx));
-    frame(format!("Can't find \"{name}\""), details, buttons, cx)
+    frame(
+        crate::tr_format!("Can't find \"{name}\"", "找不到“{name}”"),
+        details,
+        buttons,
+        cx,
+    )
 }
 
 pub fn unsafe_repository_view(
@@ -155,19 +160,23 @@ pub fn unsafe_repository_view(
         .gap(SPACING())
         .child(
             paragraph(vec![
-                "The Git repository at ".into(),
+                crate::tr("The Git repository at ").into(),
                 Inline::Element(code_ref(path, cx).into_any_element()),
-                " appears to be owned by another user on your machine. Adding untrusted \
-                 repositories may automatically execute files in the repository."
-                    .into(),
+                crate::tr(
+                    " appears to be owned by another user on your machine. Adding untrusted \
+                 repositories may automatically execute files in the repository.",
+                )
+                .into(),
             ])
             .justify_center(),
         )
         .child(
             paragraph(vec![
-                "If you trust the owner of the directory you can add an exception for this \
-                 directory in order to continue."
-                    .into(),
+                crate::tr(
+                    "If you trust the owner of the directory you can add an exception for this \
+                 directory in order to continue.",
+                )
+                .into(),
             ])
             .justify_center(),
         );
@@ -183,7 +192,7 @@ pub fn unsafe_repository_view(
         remove_button(id, cx),
     ];
     frame(
-        format!("{name} is potentially unsafe"),
+        crate::tr_format!("{name} is potentially unsafe", "{name} 可能不安全"),
         details,
         buttons,
         cx,
@@ -193,10 +202,10 @@ pub fn unsafe_repository_view(
 /// "Remove": GHD removes a missing repository without asking
 /// (`removeRepository(repository, false)`).
 fn remove_button(id: u64, cx: &App) -> AnyElement {
-    button("remove-missing-repository", "Remove", cx)
+    button("remove-missing-repository", crate::tr("Remove"), cx)
         .min_w(BUTTON_MIN_WIDTH())
         .role(Role::Button)
-        .aria_label("Remove")
+        .aria_label(crate::tr("Remove"))
         .on_click(move |_, _, cx| Dispatcher::remove_repository(id, cx))
         .into_any_element()
 }

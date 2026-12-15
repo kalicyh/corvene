@@ -154,7 +154,7 @@ pub fn splice(
                     let listed =
                         crate::archive_diff_view::listed_entries(level, unchanged, metadata);
                     if listed.is_empty() {
-                        vec![ChildRow::Note("No entries changed".into())]
+                        vec![ChildRow::Note(crate::tr("No entries changed").into())]
                     } else {
                         let mut rows: Vec<ChildRow> = listed
                             .iter()
@@ -223,9 +223,9 @@ pub fn toggle(
         div()
             .id(SharedString::from(format!("archive-toggle-{path}")))
             .a11y_button(if expanded {
-                "Hide the archive's entries"
+                crate::tr("Hide the archive's entries")
             } else {
-                "Show the archive's entries"
+                crate::tr("Show the archive's entries")
             })
             .flex_none()
             .h(zpx(18.))
@@ -254,9 +254,9 @@ pub fn toggle(
             )
             .child(label)
             .ghd_tooltip(if expanded {
-                "Hide the archive's entries"
+                crate::tr("Hide the archive's entries")
             } else {
-                "Show the archive's changed entries"
+                crate::tr("Show the archive's changed entries")
             })
             // a press here must not select the row underneath
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -310,7 +310,7 @@ pub fn child_row(
             .child(
                 div()
                     .text_color(t.text_secondary)
-                    .child("Reading the archive…"),
+                    .child(crate::tr("Reading the archive…")),
             )
             .into_any_element(),
         ChildRow::Note(text) => base
@@ -326,12 +326,10 @@ pub fn child_row(
         ChildRow::More(n) => base
             .cursor_pointer()
             .hover(|d| d.bg(t.list_item_hover_background))
-            .child(
-                div()
-                    .ml(indent)
-                    .text_color(t.link)
-                    .child(format!("{n} more, open the archive to see them")),
-            )
+            .child(div().ml(indent).text_color(t.link).child(crate::tr_format!(
+                "{n} more, open the archive to see them",
+                "还有 {n} 项，打开归档即可查看"
+            )))
             .on_click(move |_, window, cx| select_file(window, cx))
             .into_any_element(),
         ChildRow::Entry(change) => {

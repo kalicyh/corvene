@@ -568,7 +568,11 @@ impl Dispatcher {
     pub fn checkout_pull_request(id: u64, pr: PullRequest, cx: &mut dyn Host) {
         Self::find_pull_request_branch(id, pr, cx, move |result, cx| match result {
             Ok(branch) => Self::checkout_branch(id, branch.name, None, cx),
-            Err(message) => Self::show_error("Could not check out the pull request", message, cx),
+            Err(message) => Self::show_error(
+                crate::i18n::tr("Could not check out the pull request"),
+                message,
+                cx,
+            ),
         });
     }
 
@@ -589,8 +593,11 @@ impl Dispatcher {
                     .bool(crate::flags::ids::CHERRY_PICK_PR_BRANCH_ERROR)
                 {
                     Self::show_error(
-                        "Could not cherry-pick onto the pull request",
-                        format!("Could not determine the pull request's branch: {message}"),
+                        crate::i18n::tr("Could not cherry-pick onto the pull request"),
+                        crate::tr_format!(
+                            "Could not determine the pull request's branch: {message}",
+                            "无法确定拉取请求的分支。{message}"
+                        ),
                         cx,
                     );
                 } else {
@@ -630,7 +637,10 @@ impl Dispatcher {
                 Self::find_headless_pull_request_branch(id, pr, cx, on_found);
             } else {
                 on_found(
-                    Err("The pull request's head repository no longer exists.".to_string()),
+                    Err(
+                        crate::i18n::tr("The pull request's head repository no longer exists.")
+                            .to_string(),
+                    ),
                     cx,
                 );
             }
@@ -673,7 +683,12 @@ impl Dispatcher {
                     None => {
                         let name = fork_pull_request_remote_name(&head_owner);
                         corvene_git::add_remote(git.clone(), &workdir, &name, &head_url).map_err(
-                            |err| format!("Couldn't find PR branch, adding remote failed: {err}"),
+                            |err| {
+                                crate::tr_format!(
+                                    "Couldn't find PR branch, adding remote failed: {err}",
+                                    "找不到 PR 分支，添加 remote 失败：{err}"
+                                )
+                            },
                         )?;
                         Remote {
                             name,
@@ -717,10 +732,11 @@ impl Dispatcher {
                         .and_then(|info| find_remote_branch(&info.branches));
                 }
                 let Some(existing) = existing else {
-                    return Err(format!(
+                    return Err(crate::tr_format!(
                         "Couldn't find branch '{head_ref}' in remote '{}'. A common reason for \
                          this is that the PR author has deleted their branch or their forked \
                          repository.",
+                        "在 remote“{0}”中找不到分支“{head_ref}”。常见原因是 PR 作者删除了该分支或 fork 仓库。",
                         remote.name
                     ));
                 };
@@ -745,7 +761,12 @@ impl Dispatcher {
                             .into_iter()
                             .find(|b| b.kind == BranchKind::Local && b.name == name)
                     })
-                    .ok_or_else(|| format!("Could not create the branch {name}."))?;
+                    .ok_or_else(|| {
+                        crate::tr_format!(
+                            "Could not create the branch {name}.",
+                            "无法创建分支 {name}。"
+                        )
+                    })?;
                 Ok(PullRequestBranch { branch })
             },
             move |result, cx| match result {
@@ -796,7 +817,10 @@ impl Dispatcher {
             (remote, info.map(|i| i.branches.clone()).unwrap_or_default())
         };
         let Some(remote) = remote else {
-            on_found(Err("The repository has no remote.".to_string()), cx);
+            on_found(
+                Err(crate::i18n::tr("The repository has no remote.").to_string()),
+                cx,
+            );
             return;
         };
         let askpass = Self::askpass_env_for_repository(id, cx);
@@ -814,8 +838,9 @@ impl Dispatcher {
         };
         let Some(pull_ref) = kind.pull_request_ref(number) else {
             on_found(
-                Err(format!(
+                Err(crate::tr_format!(
                     "{} has no git ref for pull request #{number}: its source branch or fork is gone.",
+                    "{} 中不存在拉取请求 #{number} 的 Git 引用，来源分支或复刻仓库已不存在。",
                     kind.name()
                 )),
                 cx,
@@ -846,9 +871,10 @@ impl Dispatcher {
                     .ok()
                     .and_then(|info| find_local(&info.branches, &name))
                     .ok_or_else(|| {
-                        format!(
+                        crate::tr_format!(
                             "Couldn't fetch pull request #{number} from '{}'. Its head \
                              repository was deleted.",
+                            "无法从“{}”获取拉取请求 #{number}。来源仓库已被删除。",
                             remote.name
                         )
                     })
@@ -984,7 +1010,11 @@ impl Dispatcher {
                     error
                 });
                 if let Some(error) = error {
-                    Self::show_error("Could not list the collaborators", error, cx);
+                    Self::show_error(
+                        crate::i18n::tr("Could not list the collaborators"),
+                        error,
+                        cx,
+                    );
                 }
             },
         );
@@ -1024,7 +1054,11 @@ impl Dispatcher {
             },
             move |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not request reviewers", err.to_string(), cx);
+                    Self::show_error(
+                        crate::i18n::tr("Could not request reviewers"),
+                        err.to_string(),
+                        cx,
+                    );
                 }
                 Self::refresh_pull_requests(id, true, cx);
             },

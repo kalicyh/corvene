@@ -236,7 +236,7 @@ pub struct NoRepositoriesView {
 impl NoRepositoriesView {
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let filter =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Filter your repositories"));
+            cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter your repositories"));
         cx.observe(&filter, |this, _, cx| {
             this.filter_changed(cx);
             cx.notify()
@@ -557,6 +557,7 @@ fn no_repositories(
     let name = corvene_core::AppState::try_global(cx)
         .map(|s| s.read(cx).product_name().to_string())
         .unwrap_or_else(|| "Corvene".into());
+    let tip = crate::tr("ProTip!");
     let short_name = name
         .split_whitespace()
         .last()
@@ -639,11 +640,10 @@ fn no_repositories(
                                 .text_size(s(42.))
                                 .line_height(s(63.))
                                 .font_weight(FontWeight::LIGHT)
-                                .child("Let's get started!"),
+                                .child(crate::tr("Let's get started!")),
                         )
                         .child(
-                            div().text_size(s(12.)).line_height(s(18.)).child(format!(
-                                "Add a repository to {name} to start collaborating"
+                            div().text_size(s(12.)).line_height(s(18.)).child(crate::tr_format!("Add a repository to {name} to start collaborating", "向 {name} 添加仓库，开始协作"
                             )),
                         ),
                 )
@@ -742,7 +742,7 @@ fn no_repositories(
                                         big_button(
                                             "nr-import-ghd",
                                             Octicon::DesktopDownload,
-                                            "Import Repositories from GitHub Desktop…",
+                                            crate::tr("Import Repositories from GitHub Desktop…"),
                                             |_, cx| {
                                                 Dispatcher::show_popup(
                                                     Popup::ImportFromGitHubDesktop,
@@ -780,13 +780,12 @@ fn no_repositories(
                                 .child(
                                     div().flex_1().min_w_0().child(
                                         // `<strong>ProTip!</strong>` inline in the sentence
-                                        StyledText::new(format!(
-                                            "ProTip! You can drag & drop an existing repository \
-                                             folder here to add it to {short_name}"
+                                        StyledText::new(crate::tr_format!("{tip} You can drag & drop an existing repository \
+                                             folder here to add it to {short_name}", "{tip}将已有仓库的文件夹拖放到这里即可添加至 {short_name}。"
                                         ))
                                         .with_highlights(
                                             [(
-                                                0..7,
+                                                0..tip.len(),
                                                 HighlightStyle {
                                                     font_weight: Some(FontWeight::SEMIBOLD),
                                                     ..Default::default()

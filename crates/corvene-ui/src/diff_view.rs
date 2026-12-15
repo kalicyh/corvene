@@ -181,10 +181,10 @@ pub fn diff_line_height_setting(cx: &App) -> Option<f32> {
 /// `757-typechange-diff`: what a git file mode stands for.
 fn file_type_name(mode: &str) -> String {
     match mode {
-        "100644" => "a regular file".to_string(),
-        "100755" => "an executable file".to_string(),
-        "120000" => "a symbolic link".to_string(),
-        "160000" => "a submodule".to_string(),
+        "100644" => crate::tr("a regular file").to_string(),
+        "100755" => crate::tr("an executable file").to_string(),
+        "120000" => crate::tr("a symbolic link").to_string(),
+        "160000" => crate::tr("a submodule").to_string(),
         other => format!("mode {other}"),
     }
 }
@@ -256,7 +256,11 @@ pub fn diff_header(
                 .ml(SPACING())
                 .text_size(FONT_SIZE_SM())
                 .text_color(t.text_secondary)
-                .child(format!("Modified {}", crate::relative_time::relative(at)))
+                .child(crate::tr_format!(
+                    "Modified {}",
+                    "修改于{}",
+                    crate::relative_time::relative(at)
+                ))
                 .ghd_tooltip(crate::format::format_date_time(at))
         }))
         // `794-svg-image-diff`
@@ -308,7 +312,7 @@ fn blame_button(
     Some(
         div()
             .id("diff-blame-button")
-            .a11y_button("Blame")
+            .a11y_button(crate::tr("Blame"))
             .flex_none()
             .ml(SPACING())
             .h(zpx(19.))
@@ -322,8 +326,8 @@ fn blame_button(
             .text_color(t.text)
             .cursor_pointer()
             .hover(|d| d.bg(t.box_hover_background))
-            .ghd_tooltip("Show who last changed each line")
-            .child("Blame")
+            .ghd_tooltip(crate::tr("Show who last changed each line"))
+            .child(crate::tr("Blame"))
             .on_click(move |_, _, cx| {
                 if working {
                     Dispatcher::show_blame_for_change(repo, path.clone(), cx)
@@ -344,7 +348,7 @@ pub(crate) fn svg_switch(path: &str, cx: &App) -> Option<impl IntoElement + use<
     }
     Some(view_switch(
         ["svg-view-switch", "svg-view-text", "svg-view-image"],
-        ["Text", "Image"],
+        [crate::tr("Text"), crate::tr("Image")],
         !s.settings.svg_text_diff,
         |image, cx| Dispatcher::set_svg_image_diff(image, cx),
         cx,
@@ -366,7 +370,7 @@ pub(crate) fn font_source_switch(path: &str, cx: &App) -> Option<impl IntoElemen
             "font-source-text",
             "font-source-glyphs",
         ],
-        ["Text", "Glyphs"],
+        [crate::tr("Text"), crate::tr("Glyphs")],
         !s.settings.font_source_text_diff,
         |glyphs, cx| Dispatcher::set_font_source_glyphs(glyphs, cx),
         cx,
@@ -384,7 +388,7 @@ pub(crate) fn csv_switch(path: &str, cx: &App) -> Option<impl IntoElement + use<
     }
     Some(view_switch(
         ["csv-view-switch", "csv-view-text", "csv-view-table"],
-        ["Text", "Table"],
+        [crate::tr("Text"), crate::tr("Table")],
         s.settings.csv_table_diff,
         |table, cx| Dispatcher::set_csv_table_diff(table, cx),
         cx,
@@ -412,7 +416,7 @@ pub(crate) fn pdf_switch(
     }
     Some(view_switch(
         ["pdf-view-switch", "pdf-view-pages", "pdf-view-text"],
-        ["Pages", "Text"],
+        [crate::tr("Pages"), crate::tr("Text")],
         s.settings.pdf_text_diff,
         |text, cx| Dispatcher::set_pdf_text_diff(text, cx),
         cx,
@@ -433,11 +437,11 @@ pub(crate) fn document_switch(
         return None;
     }
     let pages = document_pages_available(s);
-    let mut views = vec![(V::Rendered, "Rendered", "document-view-rendered")];
+    let mut views = vec![(V::Rendered, crate::tr("Rendered"), "document-view-rendered")];
     if pages {
-        views.push((V::Pages, "Pages", "document-view-pages"));
+        views.push((V::Pages, crate::tr("Pages"), "document-view-pages"));
     }
-    views.push((V::Text, "Text", "document-view-text"));
+    views.push((V::Text, crate::tr("Text"), "document-view-text"));
     let current = effective_document_view(s);
     let selected = views
         .iter()
@@ -2228,7 +2232,7 @@ impl DiffView {
         let has_selection = self.text_selection_snapshot().is_some();
         let copy = {
             let weak = weak.clone();
-            MenuItem::new("Copy", move |_, cx| {
+            MenuItem::new(crate::tr("Copy"), move |_, cx| {
                 weak.update(cx, |this, cx| {
                     this.copy_text_selection(cx);
                 })
@@ -2296,9 +2300,15 @@ impl DiffView {
     fn open_at_line_menu_item(&self, line: Option<u32>, cx: &Context<Self>) -> Option<MenuItem> {
         let (full, line, editor) = self.open_at_line_target(line, cx)?;
         let label = if IS_MAC {
-            format!("Open in {editor} at Line {line}")
+            crate::tr_format!(
+                "Open in {editor} at Line {line}",
+                "在 {editor} 中打开并跳至第 {line} 行"
+            )
         } else {
-            format!("Open in {editor} at line {line}")
+            crate::tr_format!(
+                "Open in {editor} at line {line}",
+                "在 {editor} 中打开并跳至第 {line} 行"
+            )
         };
         Some(MenuItem::new(label, move |_, cx| {
             Dispatcher::open_in_editor_at(full.clone(), Some(line), cx)
@@ -2425,9 +2435,9 @@ impl DiffView {
         let (repo, path, enabled) = self.stash_target(cx)?;
         let count = lines.len();
         let label = if IS_MAC {
-            format!("Stash {count} Selected Lines")
+            crate::tr_format!("Stash {count} Selected Lines", "贮藏选中的 {count} 行")
         } else {
-            format!("Stash {count} selected lines")
+            crate::tr_format!("Stash {count} selected lines", "贮藏选中的 {count} 行")
         };
         Some(
             MenuItem::new(label, move |_, cx| {
@@ -2504,9 +2514,15 @@ impl DiffView {
         let count = lines.len();
         let suffix = if snap.confirm_discard { "…" } else { "" };
         let label = if IS_MAC {
-            format!("Discard {count} Selected Lines{suffix}")
+            crate::tr_format!(
+                "Discard {count} Selected Lines{suffix}",
+                "丢弃选中的 {count} 行{suffix}"
+            )
         } else {
-            format!("Discard {count} selected lines{suffix}")
+            crate::tr_format!(
+                "Discard {count} selected lines{suffix}",
+                "丢弃选中的 {count} 行{suffix}"
+            )
         };
         let (repo, path) = (snap.repo, snap.path.clone());
         Some(MenuItem::new(label, move |_, cx| {
@@ -2599,7 +2615,7 @@ impl DiffView {
         let input = match self.search_input.clone() {
             Some(input) => input,
             None => {
-                let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search…"));
+                let input = cx.new(|cx| crate::widgets::localized_input(window, cx, "Search…"));
                 cx.subscribe(&input, |this, _, ev: &InputEvent, cx| match ev {
                     InputEvent::PressEnter { shift, .. } => this.search(!*shift, cx),
                     InputEvent::Blur => this.close_search(cx),
@@ -2715,8 +2731,8 @@ impl DiffView {
             return None;
         }
         Some(match self.selected_hit {
-            Some(ix) => format!("{} of {}", ix + 1, self.hits.len()),
-            None => "No results".to_string(),
+            Some(ix) => crate::tr_format!("{} of {}", "{} / {}", ix + 1, self.hits.len()),
+            None => crate::tr("No results").to_string(),
         })
     }
 
@@ -2899,7 +2915,7 @@ impl DiffView {
                         .p(SPACING())
                         .flex()
                         .flex_col()
-                        .child(legend("Whitespace"))
+                        .child(legend(crate::tr("Whitespace")))
                         .child(checkbox_row(
                             "diff-hide-whitespace",
                             hide,
@@ -2910,8 +2926,10 @@ impl DiffView {
                         // `.secondary-text { margin: 0.5em 0 }`
                         .when(interactive, |d| {
                             d.child(div().my(zpx(6.)).text_color(t.text_secondary).child(
-                                "Interacting with individual lines or hunks \
+                                crate::tr(
+                                    "Interacting with individual lines or hunks \
                                  will be disabled while hiding whitespace.",
+                                ),
                             ))
                         }),
                 )
@@ -2920,11 +2938,11 @@ impl DiffView {
                         .flex()
                         .flex_col()
                         .mt(zpx(6.))
-                        .child(legend("Diff display"))
+                        .child(legend(crate::tr("Diff display")))
                         .child(radio_row(
                             "diff-display-unified",
                             !split,
-                            "Unified",
+                            crate::tr("Unified"),
                             |_, cx| Dispatcher::set_show_side_by_side_diff(false, cx),
                             cx,
                         ))
@@ -2932,7 +2950,7 @@ impl DiffView {
                         .child(div().mt(zpx(5.)).child(radio_row(
                             "diff-display-split",
                             split,
-                            "Split",
+                            crate::tr("Split"),
                             |_, cx| Dispatcher::set_show_side_by_side_diff(true, cx),
                             cx,
                         )))
@@ -2952,7 +2970,7 @@ impl DiffView {
                             .flex()
                             .flex_col()
                             .mt(zpx(6.))
-                            .child(legend("Marks"))
+                            .child(legend(crate::tr("Marks")))
                             .when_some(mark_moved, |d, on| {
                                 d.child(checkbox_row(
                                     "diff-mark-moved",
@@ -3022,13 +3040,11 @@ impl DiffView {
                             div()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_size(FONT_SIZE_MD())
-                                .child("Show whitespace changes?"),
+                                .child(crate::tr("Show whitespace changes?")),
                         )
-                        .child(
-                            div().text_color(t.text_secondary).child(
-                                "Selecting lines is disabled when hiding whitespace changes.",
-                            ),
-                        )
+                        .child(div().text_color(t.text_secondary).child(crate::tr(
+                            "Selecting lines is disabled when hiding whitespace changes.",
+                        )))
                         .child(
                             div()
                                 .flex()
@@ -3037,13 +3053,20 @@ impl DiffView {
                                 .gap(SPACING_HALF())
                                 .mt(zpx(4.))
                                 .child(
-                                    primary_button("whitespace-hint-yes", "Yes", false, cx)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                    primary_button(
+                                        "whitespace-hint-yes",
+                                        crate::tr("Yes"),
+                                        false,
+                                        cx,
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
                                             this.whitespace_hint = None;
                                             set_hide_whitespace(source, false, cx);
-                                        })),
+                                        },
+                                    )),
                                 )
-                                .child(button("whitespace-hint-no", "No", cx).on_click(
+                                .child(button("whitespace-hint-no", crate::tr("No"), cx).on_click(
                                     cx.listener(|this, _, _, cx| {
                                         this.whitespace_hint = None;
                                         cx.notify();
@@ -3083,7 +3106,13 @@ impl DiffView {
                 .flags
                 .bool(corvene_core::flags::ids::FILE_MODE_CHANGE_MESSAGE)
         {
-            return self.panel(format!("The file mode changed from {old} to {new}"), cx);
+            return self.panel(
+                crate::tr_format!(
+                    "The file mode changed from {old} to {new}",
+                    "文件模式从 {old} 变为 {new}"
+                ),
+                cx,
+            );
         }
         if snap.kind == FileStatusKind::Renamed && snap.rename_includes_modifications {
             // `.panel.renamed` with the alert octicon
@@ -3098,17 +3127,17 @@ impl DiffView {
                 .text_size(FONT_SIZE())
                 .text_color(t.text_secondary)
                 .child(octicon(Octicon::Alert, t.text_secondary))
-                .child("The file was renamed and includes changes.")
+                .child(crate::tr("The file was renamed and includes changes."))
                 .into_any_element();
         }
         let message = match snap.kind {
-            FileStatusKind::New | FileStatusKind::Untracked => "The file is empty",
-            FileStatusKind::Renamed => "The file was renamed but not changed",
+            FileStatusKind::New | FileStatusKind::Untracked => crate::tr("The file is empty"),
+            FileStatusKind::Renamed => crate::tr("The file was renamed but not changed"),
             FileStatusKind::Conflicted => {
-                "The file is in conflict and must be resolved via the command line."
+                crate::tr("The file is in conflict and must be resolved via the command line.")
             }
-            _ if snap.hide_whitespace => "Only whitespace changes found",
-            _ => "No content changes found",
+            _ if snap.hide_whitespace => crate::tr("Only whitespace changes found"),
+            _ => crate::tr("No content changes found"),
         };
         self.panel(message, cx)
     }
@@ -3164,11 +3193,14 @@ impl DiffView {
         .then(|| {
             let (repo, path) = (snap.repo, snap.path.clone());
             div().py(SPACING_HALF()).child(
-                link_button("binary-as-text", "Show the diff as text anyway.", cx).on_click(
-                    move |_, _, cx| {
-                        Dispatcher::show_binary_diff_as_text_for(repo, path.clone(), cx)
-                    },
-                ),
+                link_button(
+                    "binary-as-text",
+                    crate::tr("Show the diff as text anyway."),
+                    cx,
+                )
+                .on_click(move |_, _, cx| {
+                    Dispatcher::show_binary_diff_as_text_for(repo, path.clone(), cx)
+                }),
             )
         });
         div()
@@ -3183,12 +3215,16 @@ impl DiffView {
                 div()
                     .py(SPACING())
                     .pb(SPACING_HALF())
-                    .child("This binary file has changed."),
+                    .child(crate::tr("This binary file has changed.")),
             )
             .child(
                 div().py(SPACING_HALF()).child(
-                    link_button("binary-open", "Open file in external program.", cx)
-                        .on_click(move |_, _, cx| open(cx)),
+                    link_button(
+                        "binary-open",
+                        crate::tr("Open file in external program."),
+                        cx,
+                    )
+                    .on_click(move |_, _, cx| open(cx)),
                 ),
             )
             .children(as_text)
@@ -3227,7 +3263,10 @@ impl DiffView {
                 div().py(SPACING_HALF()).child(
                     link_button(
                         "too-large-diff-tool",
-                        format!("Open in external diff tool ({tool})."),
+                        crate::tr_format!(
+                            "Open in external diff tool ({tool}).",
+                            "在外部差异工具（{tool}）中打开。"
+                        ),
                         cx,
                     )
                     .on_click(move |_, _, cx| Dispatcher::open_in_diff_tool(repo, cx)),
@@ -3238,7 +3277,7 @@ impl DiffView {
             div().py(SPACING_HALF()).child(
                 link_button(
                     "too-large-editor",
-                    format!("Open file in {}.", s.editor_label()),
+                    crate::tr_format!("Open file in {}.", "在 {} 中打开文件。", s.editor_label()),
                     cx,
                 )
                 .on_click(move |_, _, cx| Dispatcher::open_in_editor(full_path.clone(), cx)),
@@ -3276,10 +3315,12 @@ impl DiffView {
                     .max_h(zpx(150.))
                     .object_fit(ObjectFit::Contain),
             )
-            .child(div().child("The diff is too large to be displayed by default."))
-            .child(div().child(
+            .child(div().child(crate::tr(
+                "The diff is too large to be displayed by default.",
+            )))
+            .child(div().child(crate::tr(
                 "You can try to show it anyway, but performance may be negatively impacted.",
-            ))
+            )))
             .child(
                 button("show-large-diff", mac_or("Show Diff", "Show diff"), cx).on_click(
                     cx.listener(|this, _, _, cx| {
@@ -3346,7 +3387,7 @@ impl DiffView {
                     Octicon::Info,
                     t.text_secondary,
                     paragraph(vec![
-                        "This is a submodule based on the repository ".into(),
+                        crate::tr("This is a submodule based on the repository ").into(),
                         Inline::Element(
                             link_button("submodule-repo-link", label, cx)
                                 .on_click(move |_, _, cx| {
@@ -3361,15 +3402,20 @@ impl DiffView {
             );
         }
         // commit change
-        let verb = if read_only { "was" } else { "has been" };
+        let verb = if read_only {
+            "was"
+        } else {
+            crate::tr("has been")
+        };
         let suffix: Vec<Inline> = if read_only {
             vec![]
         } else {
-            vec![" This change can be committed to the parent repository.".into()]
+            vec![crate::tr(" This change can be committed to the parent repository.").into()]
         };
         match (&diff.old_sha, &diff.new_sha) {
             (Some(old), Some(new)) => {
-                let mut parts: Vec<Inline> = vec!["This submodule changed its commit from ".into()];
+                let mut parts: Vec<Inline> =
+                    vec![crate::tr("This submodule changed its commit from ").into()];
                 parts.extend(sha(old));
                 parts.push(" to ".into());
                 parts.extend(sha(new));
@@ -3381,8 +3427,13 @@ impl DiffView {
                 );
             }
             (None, Some(new)) => {
-                let mut parts: Vec<Inline> =
-                    vec![format!("This submodule {verb} added pointing at commit ").into()];
+                let mut parts: Vec<Inline> = vec![
+                    crate::tr_format!(
+                        "This submodule {verb} added pointing at commit ",
+                        "此子模块{verb}添加，指向提交"
+                    )
+                    .into(),
+                ];
                 parts.extend(sha(new));
                 parts.push(".".into());
                 parts.extend(suffix);
@@ -3392,8 +3443,11 @@ impl DiffView {
             }
             (Some(old), None) => {
                 let mut parts: Vec<Inline> = vec![
-                    format!("This submodule {verb} removed while it was pointing at commit ")
-                        .into(),
+                    crate::tr_format!(
+                        "This submodule {verb} removed while it was pointing at commit ",
+                        "此子模块{verb}移除，移除前指向提交"
+                    )
+                    .into(),
                 ];
                 parts.extend(sha(old));
                 parts.push(".".into());
@@ -3408,19 +3462,18 @@ impl DiffView {
         // working-tree changes inside the submodule
         if diff.status.untracked_changes || diff.status.modified_changes {
             let changes = match (diff.status.untracked_changes, diff.status.modified_changes) {
-                (true, true) => "modified and untracked",
-                (true, false) => "untracked",
-                _ => "modified",
+                (true, true) => crate::tr("modified and untracked"),
+                (true, false) => crate::tr("untracked"),
+                _ => crate::tr("modified"),
             };
             items.push(
                 item(
                     Octicon::FileDiff,
                     t.color_new,
                     paragraph(vec![
-                        format!(
-                            "This submodule has {changes} changes. Those changes must be committed \
+                        crate::tr_format!("This submodule has {changes} changes. Those changes must be committed \
                              inside of the submodule before they can be part of the parent \
-                             repository."
+                             repository.", "此子模块有 {changes} 项更改。请先在子模块内提交这些更改，再将其纳入父仓库。"
                         )
                         .into(),
                     ]),
@@ -3437,11 +3490,16 @@ impl DiffView {
                     on_click: Rc::new(move |_, cx| {
                         Dispatcher::open_submodule(full_path.clone(), cx)
                     }),
-                    title: format!("Open this submodule on {name}").into(),
+                    title: crate::tr_format!(
+                        "Open this submodule on {name}",
+                        "在 {name} 上打开此子模块"
+                    )
+                    .into(),
                     description: Some(
-                        format!(
+                        crate::tr_format!(
                             "You can open this submodule on {name} as a normal repository to \
-                             manage and commit any changes in it."
+                             manage and commit any changes in it.",
+                            "可在 {name} 中将此子模块作为普通仓库打开，以管理和提交其中的更改。"
                         )
                         .into(),
                     ),
@@ -3476,7 +3534,7 @@ impl DiffView {
                             .text_size(zpx(20.))
                             .font_weight(FontWeight::LIGHT)
                             .mb(SPACING_DOUBLE())
-                            .child("Submodule changes"),
+                            .child(crate::tr("Submodule changes")),
                     )
                     .children(items)
                     .children(open_action),
@@ -3852,22 +3910,25 @@ impl DiffView {
                 .border_b_1()
                 .border_color(t.box_border)
                 .child(octicon(Octicon::Info, t.text_secondary).size(zpx(14.)))
+                .child(div().text_color(t.text_secondary).child(crate::tr_format!(
+                    "No syntax highlighting for .{suffix}.",
+                    "没有 .{suffix} 的语法高亮。"
+                )))
                 .child(
-                    div()
-                        .text_color(t.text_secondary)
-                        .child(format!("No syntax highlighting for .{suffix}.")),
-                )
-                .child(
-                    link_button("diff-highlighting-hint-find", "Find an extension…", cx)
-                        .text_size(FONT_SIZE_SM())
-                        .on_click(move |_, _, cx| {
-                            Dispatcher::lookup_extensions_for_suffix(&find_suffix, cx);
-                            Dispatcher::open_language_extensions(
-                                Some(ExtensionsFocus::Suffix(find_suffix.clone())),
-                                None,
-                                cx,
-                            );
-                        }),
+                    link_button(
+                        "diff-highlighting-hint-find",
+                        crate::tr("Find an extension…"),
+                        cx,
+                    )
+                    .text_size(FONT_SIZE_SM())
+                    .on_click(move |_, _, cx| {
+                        Dispatcher::lookup_extensions_for_suffix(&find_suffix, cx);
+                        Dispatcher::open_language_extensions(
+                            Some(ExtensionsFocus::Suffix(find_suffix.clone())),
+                            None,
+                            cx,
+                        );
+                    }),
                 )
                 .child(div().flex_1())
                 .child(
@@ -4014,10 +4075,11 @@ impl DiffView {
             Diff::Image { .. } if is_pdf_diff(&snap.diff) => {
                 if self.wants_pdf_text(&snap.diff, cx) {
                     return Some(match self.pdf_text.as_ref().map(|(_, t)| t) {
-                        Some(PdfText::Unreadable) => {
-                            self.panel("The text of this PDF file could not be read.", cx)
-                        }
-                        _ => self.panel("Reading the text of the PDF file…", cx),
+                        Some(PdfText::Unreadable) => self.panel(
+                            crate::tr("The text of this PDF file could not be read."),
+                            cx,
+                        ),
+                        _ => self.panel(crate::tr("Reading the text of the PDF file…"), cx),
                     });
                 }
                 match self.pdf.clone() {
@@ -4027,7 +4089,7 @@ impl DiffView {
             }
             Diff::Image { .. } => match self.image.clone() {
                 Some(image) => image.into_any_element(),
-                None => self.panel("This binary file has changed.", cx),
+                None => self.panel(crate::tr("This binary file has changed."), cx),
             },
             // `1329-font-diff` off after the file was read: GHD's binary panel
             Diff::Font { .. }
@@ -4042,7 +4104,7 @@ impl DiffView {
             Diff::Font { .. } | Diff::FontSource { .. } => match self.font.clone() {
                 Some(FontPane::Font(v)) => v.into_any_element(),
                 Some(FontPane::Source(v)) => v.into_any_element(),
-                None => self.panel("This binary file has changed.", cx),
+                None => self.panel(crate::tr("This binary file has changed."), cx),
             },
             // `1335-video-diff` / `1336-audio-diff` off after the file was read
             Diff::Media(media)
@@ -4056,24 +4118,24 @@ impl DiffView {
             Diff::Media(media) if self.stacked_path.is_some() => self.panel(
                 match media.kind {
                     corvene_core::MediaKind::Video => {
-                        "This video changed. Select the file alone to play it."
+                        crate::tr("This video changed. Select the file alone to play it.")
                     }
                     corvene_core::MediaKind::Audio => {
-                        "This sound changed. Select the file alone to play it."
+                        crate::tr("This sound changed. Select the file alone to play it.")
                     }
                 },
                 cx,
             ),
             Diff::Media(_) => match self.media.clone() {
                 Some(view) => view.into_any_element(),
-                None => self.panel("This binary file has changed.", cx),
+                None => self.panel(crate::tr("This binary file has changed."), cx),
             },
             Diff::TooLarge => self.too_large_panel(snap, cx),
             Diff::Submodule(sub) => self.submodule_panel(sub, cx),
             // `1321-table-file-diff`: drawn by `csv_table_view` (the stacked
             // list has no room for sheet tabs)
             Diff::Table { .. } if self.stacked_kind.is_none() => return None,
-            Diff::Table { .. } => self.panel("This table file has changed.", cx),
+            Diff::Table { .. } => self.panel(crate::tr("This table file has changed."), cx),
             // `1323-archive-diff`
             Diff::Archive(archive) => match (&archive.unreadable, self.archive.clone()) {
                 (Some(reason), _) => self.binary_panel_with(snap, Some(reason.clone()), cx),
@@ -4087,7 +4149,7 @@ impl DiffView {
                     )
                 }
                 (None, Some(view)) => view.into_any_element(),
-                (None, None) => self.panel("This archive has changed.", cx),
+                (None, None) => self.panel(crate::tr("This archive has changed."), cx),
             },
             // `1324-document-diff`
             Diff::Document { .. } => self.document_panel(cx),
@@ -4109,20 +4171,21 @@ impl DiffView {
         use corvene_core::DocumentDiffView as V;
         if self.stacked_path.is_some() {
             return self.panel(
-                "This document changed. Select the file alone to see the document.",
+                crate::tr("This document changed. Select the file alone to see the document."),
                 cx,
             );
         }
         match effective_document_view(self.state.read(cx)) {
             V::Rendered => match self.document.clone() {
                 Some(doc) => doc.into_any_element(),
-                None => self.panel("This binary file has changed.", cx),
+                None => self.panel(crate::tr("This binary file has changed."), cx),
             },
             V::Text => match self.document_text.as_ref().map(|(_, t)| t) {
-                Some(PdfText::Unreadable) => {
-                    self.panel("The text of this document could not be read.", cx)
-                }
-                _ => self.panel("Reading the text of the document…", cx),
+                Some(PdfText::Unreadable) => self.panel(
+                    crate::tr("The text of this document could not be read."),
+                    cx,
+                ),
+                _ => self.panel(crate::tr("Reading the text of the document…"), cx),
             },
             V::Pages => match self.document_pages.as_ref().map(|(_, p)| p) {
                 Some(DocumentPages::Failed(reason)) => {
@@ -4143,9 +4206,9 @@ impl DiffView {
     fn pages_progress(&self, fraction: f32, cx: &App) -> AnyElement {
         let t = cx.ghd();
         let message = if corvene_core::document_pages::soffice().is_some() {
-            "Drawing the pages with LibreOffice…"
+            crate::tr("Drawing the pages with LibreOffice…")
         } else {
-            "Laying out the pages…"
+            crate::tr("Laying out the pages…")
         };
         div()
             .id("document-pages-progress")
@@ -4286,7 +4349,7 @@ impl DiffView {
                         previous, current, ..
                     } = &*job
                     else {
-                        return Err("This is not a document.".to_string());
+                        return Err(crate::tr("This is not a document.").to_string());
                     };
                     corvene_core::document_pages::pages_diff(
                         &path,
@@ -4506,21 +4569,26 @@ pub(crate) fn find_controls_row(
                 .children(status),
         )
         .child(
-            button("diff-search-case", "Match Case", case, true)
+            button("diff-search-case", crate::tr("Match Case"), case, true)
                 .aria_toggled(if case { Toggled::True } else { Toggled::False })
                 .text_color(t.text)
                 .child("Aa")
                 .on_click(move |ev, window, cx| on_case(ev, window, cx)),
         )
         .child(
-            button("diff-search-previous", "Previous Match", false, can_step)
-                .child(octicon(Octicon::ChevronUp, t.text))
-                .when(can_step, |d| {
-                    d.on_click(move |ev, window, cx| on_previous(ev, window, cx))
-                }),
+            button(
+                "diff-search-previous",
+                crate::tr("Previous Match"),
+                false,
+                can_step,
+            )
+            .child(octicon(Octicon::ChevronUp, t.text))
+            .when(can_step, |d| {
+                d.on_click(move |ev, window, cx| on_previous(ev, window, cx))
+            }),
         )
         .child(
-            button("diff-search-next", "Next Match", false, can_step)
+            button("diff-search-next", crate::tr("Next Match"), false, can_step)
                 .child(octicon(Octicon::ChevronDown, t.text))
                 .when(can_step, |d| {
                     d.on_click(move |ev, window, cx| on_next(ev, window, cx))
@@ -4679,14 +4747,16 @@ impl DiffView {
         if warnings.hidden_bidi {
             items.push(
                 paragraph(vec![
-                    "This diff contains bidirectional Unicode text that may be interpreted or \
+                    crate::tr(
+                        "This diff contains bidirectional Unicode text that may be interpreted or \
                      compiled differently than what appears below. To review, open the file in \
-                     an editor that reveals hidden Unicode characters."
-                        .into(),
+                     an editor that reveals hidden Unicode characters.",
+                    )
+                    .into(),
                     Inline::Element(
                         link_button(
                             "bidi-learn-more",
-                            "Learn more about bidirectional Unicode characters",
+                            crate::tr("Learn more about bidirectional Unicode characters"),
                             cx,
                         )
                         .on_click(|_, _, cx| {
@@ -4704,8 +4774,9 @@ impl DiffView {
         {
             items.push(
                 paragraph(vec![
-                    format!(
+                    crate::tr_format!(
                         "This file changed from {} to {}. Its lines cannot be selected one by one.",
+                        "此文件从{}变为{}，无法逐行选择。",
                         file_type_name(old),
                         file_type_name(new)
                     )
@@ -4718,9 +4789,11 @@ impl DiffView {
         if warnings.lfs_contents && self.source == DiffSource::WorkingDirectory {
             items.push(
                 paragraph(vec![
-                    "This file is stored in Git LFS: its contents are compared. Its lines \
-                     cannot be selected one by one."
-                        .into(),
+                    crate::tr(
+                        "This file is stored in Git LFS: its contents are compared. Its lines \
+                     cannot be selected one by one.",
+                    )
+                    .into(),
                 ])
                 .into_any_element(),
             );
@@ -4729,9 +4802,11 @@ impl DiffView {
         if warnings.pdf_text {
             items.push(
                 paragraph(vec![
-                    "This is the text on the pages of the PDF file. Its lines cannot be \
-                     selected one by one."
-                        .into(),
+                    crate::tr(
+                        "This is the text on the pages of the PDF file. Its lines cannot be \
+                     selected one by one.",
+                    )
+                    .into(),
                 ])
                 .into_any_element(),
             );
@@ -4740,9 +4815,10 @@ impl DiffView {
         if let Some(format) = &warnings.decoded_from {
             items.push(
                 paragraph(vec![
-                    format!(
+                    crate::tr_format!(
                         "This is the {format} decoded by Corvene. Its lines cannot be selected \
-                         one by one."
+                         one by one.",
+                        "这是 Corvene 解码的 {format}，无法逐行选择。"
                     )
                     .into(),
                 ])
@@ -4753,7 +4829,7 @@ impl DiffView {
         if warnings.document_text {
             items.push(
                 paragraph(vec![
-                    "This is the text of the document. Its lines cannot be selected one by one."
+                    crate::tr("This is the text of the document. Its lines cannot be selected one by one.")
                         .into(),
                 ])
                 .into_any_element(),
@@ -4763,9 +4839,11 @@ impl DiffView {
         if warnings.lfs_not_downloaded {
             items.push(
                 paragraph(vec![
-                    "This image is stored in Git LFS and its contents are not downloaded, so \
-                     the LFS pointer files are compared instead."
-                        .into(),
+                    crate::tr(
+                        "This image is stored in Git LFS and its contents are not downloaded, so \
+                     the LFS pointer files are compared instead.",
+                    )
+                    .into(),
                 ])
                 .into_any_element(),
             );
@@ -4773,15 +4851,15 @@ impl DiffView {
         if let Some(change) = &warnings.line_endings {
             items.push(
                 paragraph(vec![
-                    format!("This file uses '{}' line endings, but", change.from).into(),
+                    crate::tr_format!("This file uses '{}' line endings, but", "此文件使用“{0}”换行符。", change.from).into(),
                     Inline::Element(
-                        link_button("line-endings-docs", "Git is configured to convert them", cx)
+                        link_button("line-endings-docs", crate::tr("Git is configured to convert them"), cx)
                             .on_click(|_, _, cx| {
                                 corvene_core::Dispatcher::open_url("https://docs.github.com/get-started/git-basics/configuring-git-to-handle-line-endings", cx)
                             })
                             .into_any_element(),
                     ),
-                    format!("to '{}' the next time the file is checked out.", change.to).into(),
+                    crate::tr_format!("to '{}' the next time the file is checked out.", "，下次检出此文件时会将其转换为“{0}”。", change.to).into(),
                 ])
                 .into_any_element(),
             );
@@ -4956,15 +5034,18 @@ impl DiffView {
         }
         let table = match (&*snap.diff, &sheet) {
             (Diff::Table { .. }, Some((_, name))) if name.is_empty() => {
-                Err("This file has no sheets or tables.".to_string())
+                Err(crate::tr("This file has no sheets or tables.").to_string())
             }
             (Diff::Table { previous, current }, Some((_, name))) => {
                 corvene_core::csv_diff::sheet_diff(previous.as_ref(), current.as_ref(), name)
                     .map_err(|e| match e {
                         corvene_core::csv_diff::TableError::Empty => {
-                            "This sheet is empty.".to_string()
+                            crate::tr("This sheet is empty.").to_string()
                         }
-                        e => format!("This sheet cannot be shown as a table ({e})."),
+                        e => crate::tr_format!(
+                            "This sheet cannot be shown as a table ({e}).",
+                            "无法将此工作表显示为表格（{e}）。"
+                        ),
                     })
             }
             _ => {
@@ -4984,7 +5065,10 @@ impl DiffView {
                 corvene_core::csv_diff::table_diff(old.as_deref(), new.as_deref(), delimiter)
                     .map(|diff| (diff, false))
                     .map_err(|e| {
-                        format!("Showing the text diff: the table could not be read ({e}).")
+                        crate::tr_format!(
+                            "Showing the text diff: the table could not be read ({e}).",
+                            "无法读取表格，当前显示文本差异（{e}）。"
+                        )
                     })
             }
         };
@@ -5175,8 +5259,9 @@ impl DiffView {
                 .border_color(t.diff_border)
                 .text_size(FONT_SIZE_SM())
                 .text_color(t.text_secondary)
-                .child(format!(
+                .child(crate::tr_format!(
                     "Only the first {} rows of each version are shown.",
+                    "每个版本仅显示前 {} 行。",
                     crate::format::format_number_with(
                         corvene_git::table_file::MAX_ROWS as f64,
                         ",",
@@ -5679,7 +5764,7 @@ impl DiffView {
                     .map(|(_, input)| input.read(cx).value().to_string());
                 let input = cx.new(|cx| {
                     let mut state = TextareaState::new(window, cx)
-                        .placeholder("Leave a comment")
+                        .placeholder(crate::tr("Leave a comment"))
                         .rows(3);
                     if let Some(text) = keep_text {
                         state.set_value(text, window, cx);

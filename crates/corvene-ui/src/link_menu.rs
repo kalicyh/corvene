@@ -22,13 +22,16 @@ pub fn open_link(url: String, window: &mut Window, cx: &mut App) {
         Dispatcher::open_url(&url, cx);
         return;
     };
-    let in_app = format!("Show {description} in Corvene");
+    let in_app = crate::tr_format!(
+        "Show {description} in Corvene",
+        "在 Corvene 中显示{description}"
+    );
     let browser_url = url.clone();
     let items = vec![
         MenuItem::new(in_app, move |_, cx| {
             Dispatcher::open_github_link(id, link.clone(), url.clone(), cx)
         }),
-        MenuItem::new("Open on GitHub", move |_, cx| {
+        MenuItem::new(crate::tr("Open on GitHub"), move |_, cx| {
             Dispatcher::open_url(&browser_url, cx)
         }),
     ];

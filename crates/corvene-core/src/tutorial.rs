@@ -228,7 +228,11 @@ impl Dispatcher {
     /// it, then add it as the tutorial repository.
     pub fn create_tutorial_repository(account: Account, cx: &mut dyn Host) {
         let Some(git) = Self::state(cx).read(cx).git.clone() else {
-            Self::show_error("Git is not available", "Install git and retry.", cx);
+            Self::show_error(
+                crate::i18n::tr("Git is not available"),
+                crate::i18n::tr("Install git and retry."),
+                cx,
+            );
             return;
         };
         let Some(token) = corvene_platform::keychain::token(&account.host(), &account.login)
@@ -237,8 +241,8 @@ impl Dispatcher {
         else {
             Self::close_popup(cx);
             Self::show_error(
-                "Failed creating the tutorial repository.",
-                "The account's token is missing from the keychain. Sign in again.",
+                crate::i18n::tr("Failed creating the tutorial repository."),
+                crate::i18n::tr("The account's token is missing from the keychain. Sign in again."),
                 cx,
             );
             return;
@@ -304,9 +308,11 @@ impl Dispatcher {
                 Self::close_popup_if(|p| matches!(p, Popup::CreateTutorialRepository { .. }), cx);
                 match result {
                     Ok(github) => Self::add_tutorial_repository(path, github, cx),
-                    Err(message) => {
-                        Self::show_error("Failed creating the tutorial repository.", message, cx)
-                    }
+                    Err(message) => Self::show_error(
+                        crate::i18n::tr("Failed creating the tutorial repository."),
+                        message,
+                        cx,
+                    ),
                 }
             });
         })
@@ -435,14 +441,18 @@ fn create_tutorial_repository(
     progress: &dyn Fn(&str, f32, Option<String>),
 ) -> Result<corvene_models::GitHubRepository, String> {
     progress(
-        &format!("Creating repository on {friendly_endpoint}"),
+        &crate::tr_format!(
+            "Creating repository on {friendly_endpoint}",
+            "正在 {friendly_endpoint} 上创建仓库"
+        ),
         0.,
         None,
     );
     if path.exists() {
-        return Err(format!(
+        return Err(crate::tr_format!(
             "The path '{}' already exists. Please move it out of the way, or remove it, and \
              then try again.",
+            "路径“{0}”已存在。请移动或删除它，然后重试。",
             path.display()
         ));
     }
@@ -452,9 +462,8 @@ fn create_tutorial_repository(
         .map_err(|err| {
             let text = err.to_string();
             if text.contains("name already exists") {
-                format!(
-                    "You already have a repository named \"{TUTORIAL_REPOSITORY_NAME}\" on your \
-                     account at {friendly_endpoint}.\n\nPlease delete the repository and try again."
+                crate::tr_format!("You already have a repository named \"{TUTORIAL_REPOSITORY_NAME}\" on your \
+                     account at {friendly_endpoint}.\n\nPlease delete the repository and try again.", "你的 {friendly_endpoint} 账号下已经有名为“{TUTORIAL_REPOSITORY_NAME}”的仓库。\n\n请删除该仓库后重试。"
                 )
             } else {
                 text
@@ -464,7 +473,7 @@ fn create_tutorial_repository(
         .default_branch
         .clone()
         .unwrap_or_else(|| corvene_git::configured_default_branch(git.clone()));
-    progress("Initializing local repository", 0.2, None);
+    progress(crate::i18n::tr("Initializing local repository"), 0.2, None);
     corvene_git::init_repository(
         git.clone(),
         corvene_git::InitOptions {
@@ -491,7 +500,10 @@ fn create_tutorial_repository(
     .map_err(|e| e.to_string())?;
     corvene_git::add_remote(git.clone(), path, "origin", &repo.clone_url)
         .map_err(|e| e.to_string())?;
-    let title = format!("Pushing repository to {friendly_endpoint}");
+    let title = crate::tr_format!(
+        "Pushing repository to {friendly_endpoint}",
+        "正在将仓库推送到 {friendly_endpoint}"
+    );
     progress(&title, 0.3, None);
     corvene_git::push(
         git.clone(),
@@ -505,7 +517,7 @@ fn create_tutorial_repository(
         &mut |percent, text| progress(&title, 0.3 + percent * 0.6, Some(text)),
     )
     .map_err(|e| e.to_string())?;
-    progress("Finalizing tutorial repository", 0.9, None);
+    progress(crate::i18n::tr("Finalizing tutorial repository"), 0.9, None);
     Ok(repo)
 }
 

@@ -103,8 +103,12 @@ impl PartialStash {
 /// The message of a [`PartialStash::Listed`] stash of `files`.
 pub fn partial_stash_message(files: &[WorkingDirectoryFileChange]) -> String {
     match files {
-        [file] => format!("Some changes to {}", file.path),
-        files => format!("Some changes to {} files", files.len()),
+        [file] => crate::tr_format!("Some changes to {}", "对 {} 的部分更改", file.path),
+        files => crate::tr_format!(
+            "Some changes to {} files",
+            "对 {} 个文件的部分更改",
+            files.len()
+        ),
     }
 }
 
@@ -248,7 +252,9 @@ impl Dispatcher {
                             cx,
                         );
                     }
-                    Err(err) => Self::show_error("Could not restore stash", &err, cx),
+                    Err(err) => {
+                        Self::show_error(crate::i18n::tr("Could not restore stash"), &err, cx)
+                    }
                 }
                 Self::refresh_repository(id, cx);
             },
@@ -274,7 +280,11 @@ impl Dispatcher {
                 match result {
                     Ok(left) if left.is_empty() => Self::ask_drop_kept_stash(id, path, marked, cx),
                     Ok(_) => {}
-                    Err(err) => Self::show_error("Could not mark the file as resolved", &err, cx),
+                    Err(err) => Self::show_error(
+                        crate::i18n::tr("Could not mark the file as resolved"),
+                        &err,
+                        cx,
+                    ),
                 }
                 Self::refresh_repository(id, cx);
             },
@@ -300,7 +310,9 @@ impl Dispatcher {
                 match result {
                     Ok(left) if left.is_empty() => Self::ask_drop_kept_stash(id, path, marked, cx),
                     Ok(_) => {}
-                    Err(err) => Self::show_error("Could not open the merge tool", &err, cx),
+                    Err(err) => {
+                        Self::show_error(crate::i18n::tr("Could not open the merge tool"), &err, cx)
+                    }
                 }
                 Self::refresh_repository(id, cx);
             },
@@ -379,14 +391,14 @@ impl Dispatcher {
                     }
                     Ok(corvene_git::AddToStash::Conflicts(files)) => {
                         Self::show_error(
-                            "Could not add to the stash",
+                            crate::i18n::tr("Could not add to the stash"),
                             add_to_stash_conflict_message(&files),
                             cx,
                         );
                         false
                     }
                     Err(err) => {
-                        Self::show_error("Could not add to the stash", &err, cx);
+                        Self::show_error(crate::i18n::tr("Could not add to the stash"), &err, cx);
                         false
                     }
                 };
@@ -476,7 +488,7 @@ impl Dispatcher {
         }
         Self::run_history_op(
             id,
-            "Could not stash changes",
+            crate::i18n::tr("Could not stash changes"),
             move |git, workdir| {
                 corvene_git::create_desktop_stash_of_files(git, &workdir, &branch, &files, guard)
                     .map(|_| ())
@@ -570,8 +582,10 @@ impl Dispatcher {
             Some(PartialStash::Desktop) => corvene_git::desktop_stash_message(&branch),
             Some(PartialStash::Blocked) => {
                 Self::show_error(
-                    "Could not stash changes",
-                    "This branch already has stashed changes. Restore or discard them first.",
+                    crate::i18n::tr("Could not stash changes"),
+                    crate::i18n::tr(
+                        "This branch already has stashed changes. Restore or discard them first.",
+                    ),
                     cx,
                 );
                 return;
@@ -602,7 +616,9 @@ impl Dispatcher {
                 match result {
                     Ok(Some(sha)) => then(sha, cx),
                     Ok(None) => {}
-                    Err(err) => Self::show_error("Could not stash changes", &err, cx),
+                    Err(err) => {
+                        Self::show_error(crate::i18n::tr("Could not stash changes"), &err, cx)
+                    }
                 }
                 Self::refresh_repository(id, cx);
             },
@@ -676,7 +692,7 @@ impl Dispatcher {
                 }
                 Err(err) => {
                     Self::end_mco(id, cx);
-                    Self::show_error("Could not discard changes", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not discard changes"), &err, cx);
                     Self::refresh_repository(id, cx);
                 }
             },
@@ -695,8 +711,10 @@ impl Dispatcher {
             .is_some_and(|r| r.changed_files() > 0);
         if has_changes {
             Self::show_error(
-                "Could not restore stash",
-                "Commit, stash or discard your changes before restoring another branch's stash.",
+                crate::i18n::tr("Could not restore stash"),
+                crate::i18n::tr(
+                    "Commit, stash or discard your changes before restoring another branch's stash.",
+                ),
                 cx,
             );
             return;
@@ -715,9 +733,10 @@ impl Dispatcher {
                     &branch,
                 )?
                 else {
-                    return Err(corvene_git::GitError::Gix(format!(
+                    return Err(corvene_git::GitError::Gix(crate::tr_format!(
                         "\"{branch}\" has no stash any more; it may have been restored or discarded \
-                         already."
+                         already.",
+                        "“{branch}”已没有贮藏，可能已被恢复或丢弃。"
                     )));
                 };
                 let pop =
@@ -727,7 +746,9 @@ impl Dispatcher {
             move |result, cx| {
                 match result {
                     Ok(kept) => Self::note_stash_pop(id, path, kept, cx),
-                    Err(err) => Self::show_error("Could not restore stash", &err, cx),
+                    Err(err) => {
+                        Self::show_error(crate::i18n::tr("Could not restore stash"), &err, cx)
+                    }
                 }
                 Self::show_section(id, corvene_models::Section::Changes, cx);
                 Self::refresh_repository(id, cx);
@@ -785,9 +806,8 @@ impl Dispatcher {
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_else(|| there.display().to_string());
                 if !corvene_git::get_status(git.clone(), &there)?.files.is_empty() {
-                    return Err(corvene_git::GitError::Gix(format!(
-                        "The worktree {name} has uncommitted changes. Commit, stash or discard \
-                         them there first."
+                    return Err(corvene_git::GitError::Gix(crate::tr_format!("The worktree {name} has uncommitted changes. Commit, stash or discard \
+                         them there first.", "工作树 {name} 有未提交的更改。请先在那里提交、贮藏或丢弃更改。"
                     )));
                 }
                 if guard {
@@ -799,13 +819,12 @@ impl Dispatcher {
                 let entry =
                     corvene_git::get_last_desktop_stash_entry_for_branch(git.clone(), &source, &label)?
                         .ok_or_else(|| {
-                            corvene_git::GitError::Gix("The new stash entry could not be found.".into())
+                            corvene_git::GitError::Gix(crate::i18n::tr("The new stash entry could not be found.").into())
                         })?;
                 let pop = corvene_git::pop_stash_entry_with(git.clone(), &there, &entry.sha, options)
                     .map_err(|err| {
-                        corvene_git::GitError::Gix(format!(
-                            "Your changes were stashed but could not be restored in {name}; they \
-                             are kept in the stash list. {err}"
+                        corvene_git::GitError::Gix(crate::tr_format!("Your changes were stashed but could not be restored in {name}; they \
+                             are kept in the stash list. {err}", "更改已贮藏，但无法在 {name} 中恢复。更改保留在贮藏列表中。{err}"
                         ))
                     })?;
                 let files = if pop == StashPop::Conflicted {
@@ -826,7 +845,7 @@ impl Dispatcher {
                         }
                     }
                     Ok(None) => {}
-                    Err(err) => Self::show_error("Could not move the changes", &err, cx),
+                    Err(err) => Self::show_error(crate::i18n::tr("Could not move the changes"), &err, cx),
                 }
                 Self::refresh_repository(id, cx);
             },
@@ -879,7 +898,7 @@ impl Dispatcher {
         let dropped = sha.clone();
         Self::run_history_op_then(
             id,
-            "Could not discard stash",
+            crate::i18n::tr("Could not discard stash"),
             move |git, workdir| corvene_git::drop_desktop_stash_entry(git, &workdir, &sha),
             move |cx| {
                 Self::note_changelist_stash_fate(
@@ -899,17 +918,18 @@ pub fn add_to_stash_conflict_message(files: &[String]) -> String {
     let shown: Vec<&str> = files.iter().take(5).map(String::as_str).collect();
     let more = match files.len().saturating_sub(shown.len()) {
         0 => String::new(),
-        n => format!(" and {n} more"),
+        n => crate::tr_format!(" and {n} more", "以及另外 {n} 个"),
     };
     let what = if shown.is_empty() {
-        "the same files".to_string()
+        crate::i18n::tr("the same files").to_string()
     } else {
         format!("{}{more}", shown.join(", "))
     };
-    format!(
+    crate::tr_format!(
         "Your changes and the stash both change {what}, so they cannot be combined. Nothing \
          was changed: your changes and the stash are as they were. Restore or discard the \
-         stash first, or overwrite it."
+         stash first, or overwrite it.",
+        "你的更改和贮藏都修改了{what}，因此无法合并。两者均保持原样。请先恢复、丢弃或覆盖贮藏。"
     )
 }
 

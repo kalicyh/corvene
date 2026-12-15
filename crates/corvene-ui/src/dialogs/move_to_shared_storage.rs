@@ -49,7 +49,7 @@ impl MoveToSharedStorageDialog {
             .unwrap_or_default();
         let path = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("folder on shared storage")
+                .placeholder(crate::tr("folder on shared storage"))
                 .default_value(default)
         });
         cx.observe(&path, |this, _, cx| {
@@ -87,7 +87,7 @@ impl MoveToSharedStorageDialog {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Move".into()),
+            prompt: Some(crate::tr("Move").into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Ok(Some(paths))) = receiver.await
@@ -195,14 +195,14 @@ impl Render for MoveToSharedStorageDialog {
         };
         let close_button = DialogButton {
             id: "move-shared-close",
-            label: "Close".into(),
+            label: crate::tr("Close").into(),
             primary: true,
             disabled: false,
             on_click: Box::new(close),
         };
         let cancel_button = |disabled: bool| DialogButton {
             id: "move-shared-cancel",
-            label: "Cancel".into(),
+            label: crate::tr("Cancel").into(),
             primary: false,
             disabled,
             on_click: Box::new(close),
@@ -214,7 +214,10 @@ impl Render for MoveToSharedStorageDialog {
             return dialog(
                 "dialog-move-to-shared-storage",
                 title,
-                content.child(format!("\"{name}\" is already on shared storage.")),
+                content.child(crate::tr_format!(
+                    "\"{name}\" is already on shared storage.",
+                    "“{name}”已在共享存储空间中。"
+                )),
                 vec![close_button],
                 close,
                 window,
@@ -223,10 +226,11 @@ impl Render for MoveToSharedStorageDialog {
             .into_any_element();
         }
 
-        let intro = format!(
+        let intro = crate::tr_format!(
             "\"{name}\" is in Corvene's own storage, which no other app can read. On shared \
              storage Termux and other apps reach it too, and it stays when Corvene is \
-             uninstalled."
+             uninstalled.",
+            "“{name}”位于 Corvene 自有的存储空间，其他应用无法读取。移至共享存储空间后，Termux 等应用也能访问，卸载 Corvene 后仍会保留。"
         );
 
         match access {
@@ -235,9 +239,9 @@ impl Render for MoveToSharedStorageDialog {
                 title,
                 content
                     .child(div().mb(SPACING()).child(intro))
-                    .child(secondary(
+                    .child(secondary(crate::tr(
                         "This build of Corvene cannot use shared storage in place.",
-                    )),
+                    ))),
                 vec![close_button],
                 close,
                 window,
@@ -249,15 +253,15 @@ impl Render for MoveToSharedStorageDialog {
                 title,
                 content
                     .child(div().mb(SPACING()).child(intro))
-                    .child(secondary(
+                    .child(secondary(crate::tr(
                         "Shared storage needs \"All files access\". Allow it for Corvene on \
                          the system page that opens, then come back here.",
-                    )),
+                    ))),
                 vec![
                     cancel_button(false),
                     DialogButton {
                         id: "move-shared-allow",
-                        label: "Allow \"All files access\"".into(),
+                        label: crate::tr("Allow \"All files access\"").into(),
                         primary: true,
                         disabled: false,
                         on_click: Box::new(|_, cx| Dispatcher::request_all_files_access(cx)),
@@ -286,13 +290,16 @@ impl Render for MoveToSharedStorageDialog {
                                 *done as f32 / *total as f32
                             },
                             if *total == 0 {
-                                "Counting the files…".to_string()
+                                crate::tr("Counting the files…").to_string()
                             } else {
-                                format!("Copying {done} of {total} files and folders…")
+                                crate::tr_format!(
+                                    "Copying {done} of {total} files and folders…",
+                                    "正在复制文件和文件夹（{done} / {total}）…"
+                                )
                             },
                         ),
                         SharedStorageMoveStage::Checking => {
-                            (1., "Checking the copy with Git…".to_string())
+                            (1., crate::tr("Checking the copy with Git…").to_string())
                         }
                         SharedStorageMoveStage::Failed(_) => (0., String::new()),
                     };
@@ -318,7 +325,7 @@ impl Render for MoveToSharedStorageDialog {
                             .child(secondary(&text)),
                         vec![DialogButton {
                             id: "move-shared-stop",
-                            label: "Cancel".into(),
+                            label: crate::tr("Cancel").into(),
                             primary: false,
                             disabled: !cancellable,
                             on_click: Box::new(|_, cx| Dispatcher::cancel_shared_storage_move(cx)),
@@ -339,12 +346,12 @@ impl Render for MoveToSharedStorageDialog {
                     .items_end()
                     .gap(SPACING())
                     .child(labeled(
-                        "New location",
+                        crate::tr("New location"),
                         text_box_opts("move-shared-path", &self.path, None, false, window, cx),
                         cx,
                     ))
                     .child(
-                        button("move-shared-choose", "Choose…", cx)
+                        button("move-shared-choose", crate::tr("Choose…"), cx)
                             .flex_none()
                             .on_click(cx.listener(|this, _, window, cx| this.choose(window, cx))),
                     );
@@ -368,16 +375,16 @@ impl Render for MoveToSharedStorageDialog {
                                 .text_color(t.error)
                                 .child(message)
                         }))
-                        .child(div().mt(SPACING_DOUBLE()).child(secondary(
+                        .child(div().mt(SPACING_DOUBLE()).child(secondary(crate::tr(
                             "Shared storage keeps neither symbolic links nor file modes, and \
                              Git hooks do not run there. The folder in Corvene's own storage is \
                              removed once the move is complete.",
-                        ))),
+                        )))),
                     vec![
                         cancel_button(false),
                         DialogButton {
                             id: "move-shared-move",
-                            label: "Move".into(),
+                            label: crate::tr("Move").into(),
                             primary: true,
                             disabled: !can_move,
                             on_click: Box::new(move |_, cx| {

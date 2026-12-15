@@ -81,12 +81,12 @@ impl Render for CleanUntrackedFilesDialog {
             Some(error.clone())
         } else if preview.paths.is_empty() && !preview.loading {
             Some(if include_ignored {
-                "There are no untracked or ignored files.".into()
+                crate::tr("There are no untracked or ignored files.").into()
             } else {
-                "There are no untracked files.".into()
+                crate::tr("There are no untracked files.").into()
             })
         } else if preview.paths.is_empty() {
-            Some("Looking for files…".into())
+            Some(crate::tr("Looking for files…").into())
         } else {
             None
         };
@@ -173,7 +173,7 @@ impl Render for CleanUntrackedFilesDialog {
                     preview.paths.is_empty(),
                     cx,
                 ))
-                .child("Select all")
+                .child(crate::tr("Select all"))
         };
 
         let content = div()
@@ -181,16 +181,16 @@ impl Render for CleanUntrackedFilesDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(
+            .child(crate::tr(
                 "These files and folders are not tracked by Git. The ticked ones will be \
                  deleted permanently; they do not go to the Trash.",
-            )
+            ))
             .child(select_all)
             .child(list)
             .child(checkbox_row(
                 "clean-untracked-ignored",
                 include_ignored,
-                "Include ignored files",
+                crate::tr("Include ignored files"),
                 move |value, _, cx| Dispatcher::load_clean_preview(repo, value, cx),
                 cx,
             ))
@@ -202,10 +202,10 @@ impl Render for CleanUntrackedFilesDialog {
                         .gap(SPACING_HALF())
                         .text_color(t.text_secondary)
                         .child(octicon(Octicon::Alert, t.text_secondary).flex_none())
-                        .child(div().flex_1().min_w_0().child(
+                        .child(div().flex_1().min_w_0().child(crate::tr(
                             "Ignored files are often build output or local settings, such as \
                              .env files, that exist nowhere else.",
-                        )),
+                        ))),
                 )
             });
 
@@ -214,7 +214,7 @@ impl Render for CleanUntrackedFilesDialog {
             // destructive, so Cancel is the default button
             DialogButton {
                 id: "clean-untracked-cancel",
-                label: "Cancel".into(),
+                label: crate::tr("Cancel").into(),
                 primary: true,
                 disabled: false,
                 on_click: Box::new(close),
@@ -223,8 +223,10 @@ impl Render for CleanUntrackedFilesDialog {
                 id: "clean-untracked-ok",
                 label: match count {
                     1 => mac_or("Delete 1 Item", "Delete 1 item").into(),
-                    n if crate::context_menu::IS_MAC => format!("Delete {n} Items").into(),
-                    n => format!("Delete {n} items").into(),
+                    n if crate::context_menu::IS_MAC => {
+                        crate::tr_format!("Delete {n} Items", "删除 {n} 项").into()
+                    }
+                    n => crate::tr_format!("Delete {n} items", "删除 {n} 项").into(),
                 },
                 primary: false,
                 disabled: count == 0 || preview.loading,

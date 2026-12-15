@@ -250,17 +250,18 @@ impl CommitMessageAvatar {
         let local = model.local;
         let repo = model.repo;
         let settings = if local {
-            "repository settings".to_string()
+            crate::tr("repository settings").to_string()
         } else {
             format!("git {}", mac_or("settings", "options"))
         };
         let p = |text: String| div().mt(FONT_SIZE()).child(text).into_any_element();
         let mut rows = vec![p(match (&model.name, &model.email) {
-            (Some(_), Some(email)) => format!("Email: {email}"),
+            (Some(_), Some(email)) => crate::tr_format!("Email: {email}", "邮箱：{email}"),
             _ => String::new(),
         })];
-        rows.push(p(format!(
+        rows.push(p(crate::tr_format!(
             "You can update your {} git configuration{} in your {settings}.",
+            "可在 {settings} 中更新你的{} Git 配置{}。",
             if local { "local" } else { "global" },
             if local { " for your repository" } else { "" },
         )));
@@ -270,19 +271,24 @@ impl CommitMessageAvatar {
                     .mt(FONT_SIZE())
                     .text_color(t.text_secondary)
                     .child(paragraph(vec![
-                        "You can also set an email local to this repository from the ".into(),
-                        link_button("commit-avatar-repo-settings", "repository settings", cx)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.open_repository_settings(repo, cx)
-                            }))
-                            .into_any_element()
+                        crate::tr("You can also set an email local to this repository from the ")
                             .into(),
+                        link_button(
+                            "commit-avatar-repo-settings",
+                            crate::tr("repository settings"),
+                            cx,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.open_repository_settings(repo, cx)
+                        }))
+                        .into_any_element()
+                        .into(),
                         ".".into(),
                     ]))
                     .into_any_element(),
             );
         }
-        let cancel = button("commit-avatar-cancel", "Cancel", cx)
+        let cancel = button("commit-avatar-cancel", crate::tr("Cancel"), cx)
             .min_w(zpx(120.))
             .on_click(cx.listener(|this, _, _, cx| this.close(cx)))
             .into_any_element();
@@ -328,7 +334,10 @@ impl CommitMessageAvatar {
         } else {
             "global"
         };
-        let header = format!("The email in your {config} Git config ({email})");
+        let header = crate::tr_format!(
+            "The email in your {config} Git config ({email})",
+            "你的{config} Git 配置中的邮箱（{email}）"
+        );
         let mut rows: Vec<AnyElement> = Vec::new();
         match model.warning {
             Warning::Misattribution => {
@@ -340,9 +349,12 @@ impl CommitMessageAvatar {
                     .unwrap_or_default();
                 rows.push(
                     paragraph(vec![
-                        format!("{header} doesn't match your GitHub{suffix} account{user}. ")
-                            .into(),
-                        link_button("commit-avatar-learn-more", "Learn more", cx)
+                        crate::tr_format!(
+                            "{header} doesn't match your GitHub{suffix} account{user}. ",
+                            "{header} 与你的 GitHub{suffix} 账号{user}不匹配。"
+                        )
+                        .into(),
+                        link_button("commit-avatar-learn-more", crate::tr("Learn more"), cx)
                             .on_click(|_, _, cx| Dispatcher::open_url(ATTRIBUTION_HELP_URL, cx))
                             .into_any_element()
                             .into(),
@@ -380,7 +392,7 @@ impl CommitMessageAvatar {
             });
             rows.push(
                 labeled(
-                    "Your Account Emails",
+                    crate::tr("Your Account Emails"),
                     select_button(
                         "commit-avatar-emails",
                         selected,
@@ -399,7 +411,7 @@ impl CommitMessageAvatar {
         if model.edit_identity && has_emails {
             rows.push(
                 labeled(
-                    "Name",
+                    crate::tr("Name"),
                     text_box("commit-avatar-name", &self.name, None, window, cx),
                     cx,
                 )
@@ -410,23 +422,28 @@ impl CommitMessageAvatar {
             div()
                 .text_color(t.text_secondary)
                 .child(paragraph(vec![
-                    format!(
+                    crate::tr_format!(
                         "You can{} choose an email local to this repository from the ",
+                        "你{}可以为此仓库单独选择邮箱，请前往",
                         if has_emails { " also" } else { "" }
                     )
                     .into(),
-                    link_button("commit-avatar-repo-settings", "repository settings", cx)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.open_repository_settings(repo, cx)
-                        }))
-                        .into_any_element()
-                        .into(),
+                    link_button(
+                        "commit-avatar-repo-settings",
+                        crate::tr("repository settings"),
+                        cx,
+                    )
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| this.open_repository_settings(repo, cx)),
+                    )
+                    .into_any_element()
+                    .into(),
                     ".".into(),
                 ]))
                 .into_any_element(),
         );
         let mut buttons = vec![
-            button("commit-avatar-ignore", "Ignore", cx)
+            button("commit-avatar-ignore", crate::tr("Ignore"), cx)
                 .min_w(zpx(120.))
                 .on_click(cx.listener(|this, _, _, cx| this.close(cx)))
                 .into_any_element(),
@@ -464,8 +481,9 @@ impl CommitMessageAvatar {
         let failures = &model.email_failures;
         let total = failures.failed.len() + failures.bypassed.len();
         let end = if failures.status() == RepoRulesMetadataStatus::Bypass {
-            format!(
+            crate::tr_format!(
                 ", but you can bypass {}. Proceed with caution!",
+                "，但你可以跳过{}，请谨慎操作！",
                 if total == 1 { "it" } else { "them" }
             )
         } else {
@@ -505,34 +523,39 @@ impl CommitMessageAvatar {
             .flex()
             .flex_col()
             .child(paragraph(vec![
-                format!(
+                crate::tr_format!(
                     "{header} fails {total} rule{}{end} ",
-                    if total > 1 { "s" } else { "" }
+                    "{header} 违反了 {total} 条规则{}{end} ",
+                    crate::plural_suffix(total > 1)
                 )
                 .into(),
                 link_button(
                     "commit-avatar-rules-all",
-                    "View all rulesets for this branch.",
+                    crate::tr("View all rulesets for this branch."),
                     cx,
                 )
                 .on_click(move |_, _, cx| Dispatcher::open_url(&all_url, cx))
                 .into_any_element()
                 .into(),
             ]))
-            .children(list("Failed", &failures.failed))
-            .children(list("Bypassed", &failures.bypassed))
+            .children(list(crate::tr("Failed"), &failures.failed))
+            .children(list(crate::tr("Bypassed"), &failures.bypassed))
             .into_any_element()
     }
 
     fn popover(&self, model: Rc<Model>, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let header: AnyElement = match model.warning {
-            Warning::Misattribution => "This commit will be misattributed".into_any_element(),
-            Warning::DisallowedEmail => "This email address is disallowed".into_any_element(),
+            Warning::Misattribution => {
+                crate::tr("This commit will be misattributed").into_any_element()
+            }
+            Warning::DisallowedEmail => {
+                crate::tr("This email address is disallowed").into_any_element()
+            }
             // `getCommittingAsTitle`
             Warning::None => match (&model.name, &model.email) {
                 // `<strong>` in the bold `h3`: `font-weight: bolder`
                 (Some(name), _) => {
-                    let lead = "Committing as ";
+                    let lead = crate::tr("Committing as ");
                     StyledText::new(format!("{lead}{name}"))
                         .with_highlights([(
                             lead.len()..lead.len() + name.len(),
@@ -543,8 +566,11 @@ impl CommitMessageAvatar {
                         )])
                         .into_any_element()
                 }
-                (None, Some(email)) => format!("Committing with {email}").into_any_element(),
-                (None, None) => "Unknown user".into_any_element(),
+                (None, Some(email)) => {
+                    crate::tr_format!("Committing with {email}", "使用 {email} 提交")
+                        .into_any_element()
+                }
+                (None, None) => crate::tr("Unknown user").into_any_element(),
             },
         };
         let body = if model.warning == Warning::None {
@@ -627,9 +653,9 @@ impl Render for CommitMessageAvatar {
         }
         let bounds = self.avatar_bounds.clone();
         let label = match warning {
-            Warning::None => "View commit author information",
-            Warning::Misattribution => "Commit may be misattributed. View warning.",
-            Warning::DisallowedEmail => "Email address is disallowed. View warning.",
+            Warning::None => crate::tr("View commit author information"),
+            Warning::Misattribution => crate::tr("Commit may be misattributed. View warning."),
+            Warning::DisallowedEmail => crate::tr("Email address is disallowed. View warning."),
         };
         // `.commit-message-avatar-component`: a text field's height square
         div()

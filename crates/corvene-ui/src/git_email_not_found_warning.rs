@@ -68,9 +68,9 @@ impl GitEmailNotFoundWarningContent {
 /// GHD `getAccountTypeDescription`.
 fn account_type_description(accounts: &[Account]) -> &'static str {
     match accounts {
-        [account] if account.is_dotcom() => "your GitHub account",
-        [_] => "your GitHub Enterprise account",
-        _ => "either of your GitHub.com nor GitHub Enterprise accounts",
+        [account] if account.is_dotcom() => crate::tr("your GitHub account"),
+        [_] => crate::tr("your GitHub Enterprise account"),
+        _ => crate::tr("either of your GitHub.com nor GitHub Enterprise accounts"),
     }
 }
 
@@ -89,12 +89,13 @@ pub fn git_email_not_found_warning(
         ("matches", "")
     } else {
         (
-            "does not match",
-            "Your commits will be wrongly attributed. ",
+            crate::tr("does not match"),
+            crate::tr("Your commits will be wrongly attributed. "),
         )
     };
-    let message = format!(
+    let message = crate::tr_format!(
         "This email address {verb} {}. {info}",
+        "此邮箱地址{verb}{}。{info}",
         account_type_description(accounts)
     );
     Some(GitEmailNotFoundWarningContent {
@@ -107,8 +108,8 @@ pub fn git_email_not_found_warning(
         screen_reader_message: format!("{message}\u{a0}\u{a0}"),
         message,
         learn_more: (!attributable).then(|| LearnMore {
-            text: "Learn more.".into(),
-            aria_label: "Learn more about commit attribution".into(),
+            text: crate::tr("Learn more.").into(),
+            aria_label: crate::tr("Learn more about commit attribution").into(),
             uri: COMMIT_ATTRIBUTION_URL.into(),
         }),
     })

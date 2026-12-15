@@ -247,7 +247,7 @@ impl Render for RunWorkflowDialog {
             }
         });
         let ref_picker = labeled(
-            "Use workflow from",
+            crate::tr("Use workflow from"),
             select_button_items(
                 "run-workflow-ref",
                 self.git_ref.clone(),
@@ -272,14 +272,13 @@ impl Render for RunWorkflowDialog {
                         octicon(Octicon::SyncClockwise, t.text_secondary),
                         "run-workflow-spin",
                     ))
-                    .child(format!("Reading the workflow file on {}…", self.git_ref))
+                    .child(crate::tr_format!("Reading the workflow file on {}…", "正在读取 {} 上的工作流文件…", self.git_ref))
                     .into_any_element(),
             ),
             Some(DefinitionState::Missing) => Some(
                 div()
                     .text_color(t.dialog_warning)
-                    .child(format!(
-                        "{} is not on {}, so it cannot run there.",
+                    .child(crate::tr_format!("{} is not on {}, so it cannot run there.", "{0} 不在 {1} 上，无法在该处运行。",
                         workflow
                             .as_ref()
                             .map(|w| w.path.clone())
@@ -297,8 +296,7 @@ impl Render for RunWorkflowDialog {
             Some(DefinitionState::Loaded(spec)) if !spec.dispatchable => Some(
                 div()
                     .text_color(t.dialog_warning)
-                    .child(format!(
-                        "On {}, {workflow_name} has no workflow_dispatch trigger, so it cannot be run by hand.",
+                    .child(crate::tr_format!("On {}, {workflow_name} has no workflow_dispatch trigger, so it cannot be run by hand.", "在 {} 上，{workflow_name} 没有 workflow_dispatch 触发器，无法手动运行。",
                         self.git_ref
                     ))
                     .into_any_element(),
@@ -438,7 +436,7 @@ impl Render for RunWorkflowDialog {
                 d.child(
                     div()
                         .text_color(t.text_secondary)
-                        .child("This workflow takes no inputs."),
+                        .child(crate::tr("This workflow takes no inputs.")),
                 )
             })
             .children(fields)
@@ -464,7 +462,7 @@ impl Render for RunWorkflowDialog {
             vec![
                 DialogButton {
                     id: "run-workflow-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(Self::close),
@@ -472,7 +470,7 @@ impl Render for RunWorkflowDialog {
                 DialogButton {
                     id: "run-workflow-run",
                     label: if dispatching {
-                        "Starting…".into()
+                        crate::tr("Starting…").into()
                     } else {
                         mac_or("Run Workflow", "Run workflow").into()
                     },

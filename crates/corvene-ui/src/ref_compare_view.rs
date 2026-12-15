@@ -162,20 +162,20 @@ impl Render for RefCompareView {
             .unwrap_or_default();
         let focused = self.file_list_focus.is_focused(window);
         let body: AnyElement = if preview.changeset.is_none() {
-            self.message(div().child("Loading…").into_any_element(), cx)
+            self.message(div().child(crate::tr("Loading…")).into_any_element(), cx)
         } else if preview.merge_status == Some(MergeStatus::Invalid) {
             let line = self.refs_line(
                 "",
                 base.clone(),
                 "and",
                 head.clone(),
-                "are entirely different commit histories.",
+                crate::tr("are entirely different commit histories."),
                 cx,
             );
             self.message(line, cx)
         } else if files == 0 {
             let line = self.refs_line(
-                "No file changes between",
+                crate::tr("No file changes between"),
                 base.clone(),
                 "and",
                 head.clone(),
@@ -197,7 +197,7 @@ impl Render for RefCompareView {
                                 &self.resizable,
                                 Some(&self.file_list_focus),
                                 crate::active_resizable::ResizableDescription::new(
-                                    "Compared file list",
+                                    crate::tr("Compared file list"),
                                     FILE_LIST_MIN()..FILE_LIST_MAX(),
                                 ),
                                 range_file_list(
@@ -260,8 +260,10 @@ impl Render for RefCompareView {
                 .into_any_element()
         };
         let summary = match range {
-            corvene_core::ref_compare::RefRange::Range => "Changes from",
-            corvene_core::ref_compare::RefRange::Symmetric => "Changes since the merge base of",
+            corvene_core::ref_compare::RefRange::Range => crate::tr("Changes from"),
+            corvene_core::ref_compare::RefRange::Symmetric => {
+                crate::tr("Changes since the merge base of")
+            }
         };
         let middle = match range {
             corvene_core::ref_compare::RefRange::Range => "to",
@@ -310,8 +312,9 @@ impl Render for RefCompareView {
                                 .flex_row()
                                 .gap(SPACING_HALF())
                                 .text_color(t.text_secondary)
-                                .child(format!(
+                                .child(crate::tr_format!(
                                     "{files} changed {}",
+                                    "{files} 个已更改的{}",
                                     if files == 1 { "file" } else { "files" }
                                 ))
                                 .child(div().text_color(t.color_new).child(format!("+{added}")))

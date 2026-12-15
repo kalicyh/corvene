@@ -76,17 +76,17 @@ impl StateFilter {
 
     fn label(self) -> &'static str {
         match self {
-            StateFilter::All => "All",
-            StateFilter::On => "On",
-            StateFilter::Off => "Off",
+            StateFilter::All => crate::tr("All"),
+            StateFilter::On => crate::tr("On"),
+            StateFilter::Off => crate::tr("Off"),
         }
     }
 
     fn tooltip(self) -> &'static str {
         match self {
-            StateFilter::All => "Show every flag",
-            StateFilter::On => "Show the flags that differ from GitHub Desktop",
-            StateFilter::Off => "Show the flags at GitHub Desktop's behaviour",
+            StateFilter::All => crate::tr("Show every flag"),
+            StateFilter::On => crate::tr("Show the flags that differ from GitHub Desktop"),
+            StateFilter::Off => crate::tr("Show the flags at GitHub Desktop's behaviour"),
         }
     }
 }
@@ -142,7 +142,7 @@ fn matches(def: &FlagDef, q: &str) -> Option<Hit> {
     }
     let mut hit = Hit::default();
     let mut any = false;
-    if let Some(p) = substring_positions(def.title, q) {
+    if let Some(p) = substring_positions(crate::tr(def.title), q) {
         hit.title = p;
         any = true;
     }
@@ -150,7 +150,7 @@ fn matches(def: &FlagDef, q: &str) -> Option<Hit> {
         hit.ident = p;
         any = true;
     }
-    if let Some(p) = substring_positions(def.summary, q) {
+    if let Some(p) = substring_positions(crate::tr(def.summary), q) {
         hit.summary = p;
         any = true;
     }
@@ -165,6 +165,11 @@ fn matches(def: &FlagDef, q: &str) -> Option<Hit> {
         hit.issue = true;
         any = true;
     }
+    // English flag names are also used by the docs and the command line.
+    if !any && corvene_core::i18n::chinese() {
+        any = substring_positions(def.title, q).is_some()
+            || substring_positions(def.summary, q).is_some();
+    }
     any.then_some(hit)
 }
 
@@ -176,8 +181,12 @@ fn display(value: &Value) -> String {
     }
 }
 
-fn plural(n: usize, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
+fn flag_count(n: usize) -> String {
+    if n == 1 {
+        crate::tr_format!("{n} flag", "{n} 个开关")
+    } else {
+        crate::tr_format!("{n} flags", "{n} 个开关")
+    }
 }
 
 fn category_icon(category: Category) -> Octicon {
@@ -239,8 +248,7 @@ impl FlagsDialog {
     ) -> Self {
         let focus_handle = cx.focus_handle();
         let search = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("Search flags")
+            crate::widgets::localized_input(window, cx, "Search flags")
                 .default_value(query.unwrap_or_default())
         });
         cx.observe(&search, |_, _, cx| cx.notify()).detach();
@@ -538,20 +546,49 @@ impl FlagsDialog {
         }
     }
 
+    fn unknown_flags(report: &flags::ImportReport) -> String {
+        // Keep imported names from pushing the rest of the dialog off screen.
+        let mut names = report
+            .unknown
+            .iter()
+            .take(5)
+            .map(|key| {
+                let mut chars = key.chars().filter(|c| !c.is_control());
+                let mut name: String = chars.by_ref().take(48).collect();
+                if chars.next().is_some() {
+                    name.push('…');
+                }
+                name
+            })
+            .collect::<Vec<_>>();
+        if report.unknown.len() > names.len() {
+            names.push(format!("+{}", report.unknown.len() - names.len()));
+        }
+        names.join(", ")
+    }
+
     fn paste_json(&mut self, cx: &mut Context<Self>) {
         self.import_error = None;
         self.import_note = None;
         match cx.read_from_clipboard().and_then(|item| item.text()) {
-            None => self.import_error = Some("The clipboard has no text to import.".into()),
+            None => {
+                self.import_error = Some(crate::tr("The clipboard has no text to import.").into())
+            }
             Some(text) => match Dispatcher::import_flags_json(&text, cx) {
                 Ok(report) if report.unknown.is_empty() => {}
                 Ok(report) => {
-                    self.import_note = Some(format!(
+                    self.import_note = Some(crate::tr_format!(
                         "Imported. Unknown flags were skipped: {}.",
-                        report.unknown.join(", ")
+                        "已导入。已跳过未知开关 {}。",
+                        Self::unknown_flags(&report)
                     ))
                 }
-                Err(err) => self.import_error = Some(format!("Could not import flags: {err}")),
+                Err(err) => {
+                    self.import_error = Some(crate::tr_format!(
+                        "Could not import flags: {err}",
+                        "无法导入功能开关。{err}"
+                    ))
+                }
             },
         }
         cx.notify();
@@ -676,8 +713,8 @@ impl FlagsDialog {
             .role(Role::Heading)
             .aria_label(format!(
                 "{}, {}",
-                category.title(),
-                plural(count, "flag", "flags")
+                crate::tr(category.title()),
+                flag_count(count)
             ))
             .w_full()
             .h(ROW_HEIGHT())
@@ -698,19 +735,23 @@ impl FlagsDialog {
                     .truncate()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.text)
-                    .child(format!("{} · {}", category.block(), category.title())),
+                    .child(format!(
+                        "{} · {}",
+                        category.block(),
+                        crate::tr(category.title())
+                    )),
             )
             .when(modified > 0, |d| {
                 d.child(
                     link_button(
                         SharedString::from(format!("flags-reset-group-{}", category.block())),
-                        "Reset to preset",
+                        crate::tr("Reset to preset"),
                         cx,
                     )
-                    .ghd_tooltip(format!(
-                        "Put the {} modified {} back to the preset's values",
-                        modified,
-                        if modified == 1 { "flag" } else { "flags" }
+                    .ghd_tooltip(crate::tr_format!(
+                        "Reset {} to the preset's values",
+                        "将已修改的 {} 恢复为预设值",
+                        flag_count(modified)
                     ))
                     .text_size(FONT_SIZE_SM())
                     .on_click(move |_, _, cx| Dispatcher::reset_category_flags(category, cx)),
@@ -721,7 +762,7 @@ impl FlagsDialog {
                     .flex_none()
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
-                    .child(plural(count, "flag", "flags")),
+                    .child(flag_count(count)),
             )
             .into_any_element()
     }
@@ -746,7 +787,7 @@ impl FlagsDialog {
                 },
                 cx,
             )
-            .aria_label(def.title)
+            .aria_label(crate::tr(def.title))
             .into_any_element(),
             Kind::Select { options } => {
                 let current = value.as_text().unwrap_or("");
@@ -755,9 +796,10 @@ impl FlagsDialog {
                     .iter()
                     .map(|o| {
                         if Value::text(o.value) == def.corvene {
-                            format!("{} (default)", o.label).into()
+                            crate::tr_format!("{} (default)", "{}（默认）", crate::tr(o.label))
+                                .into()
                         } else {
-                            o.label.into()
+                            crate::tr(o.label).into()
                         }
                     })
                     .collect();
@@ -829,19 +871,29 @@ impl FlagsDialog {
         let disabled = env_locked || !available;
         let unavailable_reason = match def.availability() {
             flags::Availability::Available => None,
-            flags::Availability::BuiltIn(reason) => Some(reason),
+            flags::Availability::BuiltIn(reason) => Some(crate::tr(reason)),
         };
         let ident = def.ident();
         let on = def.is_on(&value);
-        let mut aria = format!("{}, {ident}, {}", def.title, if on { "on" } else { "off" });
+        let mut aria = format!(
+            "{}, {ident}, {}",
+            crate::tr(def.title),
+            crate::tr(if on { "on" } else { "off" })
+        );
         if overridden {
-            aria.push_str(", modified");
+            aria.push_str(crate::tr(", modified"));
         }
         if let Some(reason) = unavailable_reason {
-            aria.push_str(&format!(", unavailable in this build: {reason}"));
+            aria.push_str(&crate::tr_format!(
+                ", unavailable in this build: {reason}",
+                "，此版本不可用。{reason}"
+            ));
         } else if env_locked {
             let source = self.state.read(cx).flag_lock_source(Some(id));
-            aria.push_str(&format!(", set by {source}"));
+            aria.push_str(&crate::tr_format!(
+                ", set by {source}",
+                "，由 {source} 设置"
+            ));
         }
 
         let title = div()
@@ -849,7 +901,7 @@ impl FlagsDialog {
             .text_size(FONT_SIZE_MD())
             .line_height(zpx(20.))
             .text_color(t.text)
-            .child(highlighted(def.title, &hit.title));
+            .child(highlighted(crate::tr(def.title), &hit.title));
 
         let mut meta = div()
             .flex()
@@ -876,10 +928,11 @@ impl FlagsDialog {
             );
         if overridden {
             meta = meta.child(pill(
-                format!(
+                crate::tr_format!(
                     "Modified ({} preset: {})",
+                    "已修改（{} 预设为 {}）",
                     preset.title(),
-                    def.label_for(preset.value_of(def))
+                    crate::tr(&def.label_for(preset.value_of(def)))
                 ),
                 Some(Octicon::Pencil),
                 t.accent.opacity(0.18),
@@ -889,7 +942,7 @@ impl FlagsDialog {
         }
         if def.is_bug_fix() {
             meta = meta.child(pill(
-                Nature::BugFix.label(),
+                crate::tr(Nature::BugFix.label()),
                 None,
                 t.box_alt_background,
                 t.text,
@@ -898,7 +951,7 @@ impl FlagsDialog {
         }
         if def.restart {
             meta = meta.child(pill(
-                "Restart required",
+                crate::tr("Restart required"),
                 Some(Octicon::SyncClockwise),
                 t.banner_warning_background,
                 t.banner_warning_text,
@@ -908,7 +961,7 @@ impl FlagsDialog {
         if env_locked {
             let source = self.state.read(cx).flag_lock_source(Some(id));
             meta = meta.child(pill(
-                format!("Set by {source}"),
+                crate::tr_format!("Set by {source}", "由 {source} 指定"),
                 Some(Octicon::Lock),
                 t.box_alt_background,
                 t.text,
@@ -917,7 +970,7 @@ impl FlagsDialog {
         }
         if unavailable_reason.is_some() {
             meta = meta.child(pill(
-                "Unavailable",
+                crate::tr("Unavailable"),
                 Some(Octicon::Stop),
                 t.form_error_background,
                 t.form_error_text,
@@ -975,7 +1028,7 @@ impl FlagsDialog {
                     .text_size(FONT_SIZE())
                     .line_height(zpx(18.))
                     .text_color(t.text)
-                    .child(highlighted(def.summary, &hit.summary)),
+                    .child(highlighted(crate::tr(def.summary), &hit.summary)),
             )
             .child(
                 div()
@@ -995,7 +1048,7 @@ impl FlagsDialog {
                         div()
                             .flex_none()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("GitHub Desktop:"),
+                            .child(crate::tr("GitHub Desktop:")),
                     )
                     .child(
                         div()
@@ -1006,7 +1059,7 @@ impl FlagsDialog {
                                     d.flex_1().min_w_0()
                                 }
                             })
-                            .child(def.ghd_behaviour),
+                            .child(crate::tr(def.ghd_behaviour)),
                     ),
             )
             .when_some(unavailable_reason, |d, reason| {
@@ -1015,7 +1068,10 @@ impl FlagsDialog {
                         .text_size(FONT_SIZE_SM())
                         .line_height(zpx(16.))
                         .text_color(t.error)
-                        .child(format!("Unavailable in this build: {reason}")),
+                        .child(crate::tr_format!(
+                            "Unavailable in this build: {reason}",
+                            "此版本不可用。{reason}"
+                        )),
                 )
             })
             .children(text_input)
@@ -1063,10 +1119,14 @@ impl FlagsDialog {
                 d.child(
                     link_button(
                         SharedString::from(format!("flag-reset-{}", id.0)),
-                        "Reset",
+                        crate::tr("Reset"),
                         cx,
                     )
-                    .ghd_tooltip(format!("Back to the {} preset's value", preset.title()))
+                    .ghd_tooltip(crate::tr_format!(
+                        "Back to the {} preset's value",
+                        "恢复为 {} 预设的值",
+                        preset.title()
+                    ))
                     .text_size(FONT_SIZE_SM())
                     .on_click(move |_, _, cx| Dispatcher::reset_flag(id, cx)),
                 )
@@ -1113,27 +1173,39 @@ impl FlagsDialog {
     fn empty_state(&self, query: &str, hidden: usize, cx: &App) -> AnyElement {
         let t = cx.ghd();
         let mut message = if !query.trim().is_empty() {
-            format!("No flags match “{}”.", query.trim())
+            crate::tr_format!(
+                "No flags match “{}”.",
+                "没有匹配“{}”的功能开关。",
+                query.trim()
+            )
         } else {
             match (self.nav, self.state_filter) {
-                (_, StateFilter::On) => "No flags here are on.".to_string(),
-                (_, StateFilter::Off) => "No flags here are off.".to_string(),
-                (Nav::Modified, _) => "No flags differ from the preset.".to_string(),
-                (Nav::Unavailable, _) => "Every flag is available in this build.".to_string(),
-                _ => "No flags here yet.".to_string(),
+                (_, StateFilter::On) => crate::tr("No flags here are on.").to_string(),
+                (_, StateFilter::Off) => crate::tr("No flags here are off.").to_string(),
+                (Nav::Modified, _) => crate::tr("No flags differ from the preset.").to_string(),
+                (Nav::Unavailable, _) => {
+                    crate::tr("Every flag is available in this build.").to_string()
+                }
+                _ => crate::tr("No flags here yet.").to_string(),
             }
         };
         if hidden > 0 {
             let what = match (self.show_bug_fixes, self.state_filter) {
-                (false, StateFilter::All) => "tick Show bug fixes",
-                (true, _) => "switch the filter to All",
-                (false, _) => "switch the filter to All or tick Show bug fixes",
+                (false, StateFilter::All) => crate::tr("tick Show bug fixes"),
+                (true, _) => crate::tr("switch the filter to All"),
+                (false, _) => crate::tr("switch the filter to All or tick Show bug fixes"),
             };
-            message.push_str(&format!(
-                " {} hidden: {what} to see {}.",
-                plural(hidden, "flag is", "flags are"),
-                if hidden == 1 { "it" } else { "them" },
-            ));
+            message.push_str(&if hidden == 1 {
+                crate::tr_format!(
+                    " 1 flag is hidden: {what} to see it.",
+                    " 已隐藏 1 个开关。{what}即可查看。"
+                )
+            } else {
+                crate::tr_format!(
+                    " {hidden} flags are hidden: {what} to see them.",
+                    " 已隐藏 {hidden} 个开关。{what}即可查看。"
+                )
+            });
         }
         div()
             .size_full()
@@ -1153,7 +1225,7 @@ impl FlagsDialog {
         let mut group = div()
             .id("flags-state-filter")
             .role(Role::RadioGroup)
-            .aria_label("Show flags")
+            .aria_label(crate::tr("Show flags"))
             .flex_none()
             .h(TEXT_FIELD_HEIGHT())
             .flex()
@@ -1240,7 +1312,7 @@ impl FlagsDialog {
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(FONT_SIZE_MD())
                     .text_color(t.text)
-                    .child("Presets"),
+                    .child(crate::tr("Presets")),
             )
             .child(
                 div()
@@ -1248,11 +1320,11 @@ impl FlagsDialog {
                     .line_height(zpx(18.))
                     .text_color(t.text_secondary)
                     .mb(SPACING())
-                    .child(
+                    .child(crate::tr(
                         "A preset sets every flag at once. Flags you change afterwards are \
                          listed under Modified and marked with a blue bar; picking a preset \
                          or Reset all puts them back to the preset's values.",
-                    ),
+                    )),
             );
         if from_env {
             page = page.child(
@@ -1263,9 +1335,10 @@ impl FlagsDialog {
                     .bg(t.banner_warning_background)
                     .text_color(t.banner_warning_text)
                     .text_size(FONT_SIZE())
-                    .child(format!(
+                    .child(crate::tr_format!(
                         "{} sets the preset for this session; relaunch without it to pick \
                          another.",
+                        "本次会话的预设由 {} 指定。移除该设置并重新启动后可切换预设。",
                         self.state.read(cx).flag_lock_source(None)
                     )),
             );
@@ -1288,16 +1361,23 @@ impl FlagsDialog {
                 .count();
             let hover = t.box_hover_background;
             let mut stats = vec![
-                format!("{on} of {total} flags on"),
-                format!("{fixes_on} of {bug_fixes} bug fixes"),
+                crate::tr_format!("{on} of {total} flags on", "已开启 {on} / {total} 个开关"),
+                crate::tr_format!(
+                    "{fixes_on} of {bug_fixes} bug fixes",
+                    "已启用 {fixes_on} / {bug_fixes} 项问题修复"
+                ),
             ];
             if selected && custom {
-                stats.push(format!("{} modified", plural(modified, "flag", "flags")));
+                stats.push(crate::tr_format!(
+                    "{} modified",
+                    "已修改 {}",
+                    flag_count(modified)
+                ));
             } else if !selected {
                 stats.push(if differs == 0 {
-                    "same as your current values".to_string()
+                    crate::tr("same as your current values").to_string()
                 } else {
-                    format!("would change {}", plural(differs, "flag", "flags"))
+                    crate::tr_format!("would change {}", "将更改 {}", flag_count(differs))
                 });
             }
             let weak = weak.clone();
@@ -1306,7 +1386,11 @@ impl FlagsDialog {
                 div()
                     .id(("flags-preset-card", ix))
                     .role(Role::RadioButton)
-                    .aria_label(format!("{}: {}", preset.title(), preset.description()))
+                    .aria_label(format!(
+                        "{}: {}",
+                        preset.title(),
+                        crate::tr(preset.description())
+                    ))
                     .aria_toggled(if selected {
                         Toggled::True
                     } else {
@@ -1356,7 +1440,7 @@ impl FlagsDialog {
                                     )
                                     .when(preset == Preset::default(), |d| {
                                         d.child(pill(
-                                            "Default",
+                                            crate::tr("Default"),
                                             None,
                                             t.box_alt_background,
                                             t.text,
@@ -1366,9 +1450,9 @@ impl FlagsDialog {
                                     .when(selected, |d| {
                                         d.child(pill(
                                             if custom {
-                                                "Current, modified"
+                                                crate::tr("Current, modified")
                                             } else {
-                                                "Current"
+                                                crate::tr("Current")
                                             },
                                             Some(Octicon::Check),
                                             t.accent.opacity(0.25),
@@ -1382,14 +1466,14 @@ impl FlagsDialog {
                                     .text_size(FONT_SIZE())
                                     .line_height(zpx(18.))
                                     .text_color(t.text)
-                                    .child(preset.description()),
+                                    .child(crate::tr(preset.description())),
                             )
                             .child(
                                 div()
                                     .text_size(FONT_SIZE())
                                     .line_height(zpx(18.))
                                     .text_color(t.text_secondary)
-                                    .child(preset.details()),
+                                    .child(crate::tr(preset.details())),
                             )
                             .child(
                                 div()
@@ -1415,20 +1499,21 @@ impl FlagsDialog {
                 REGISTRY
                     .iter()
                     .filter(|def| flags.is_overridden(def.id))
-                    .map(|def| def.title)
+                    .map(|def| crate::tr(def.title))
                     .collect::<Vec<_>>(),
             )
         };
         let n = modified_names.len();
         let (title, body, action): (String, String, String) = match confirm {
             Confirm::ResetAll => (
-                "Reset all flags?".into(),
-                format!(
+                crate::tr("Reset all flags?").into(),
+                crate::tr_format!(
                     "{} you changed will go back to the {} preset's values.",
-                    plural(n, "flag", "flags"),
+                    "你修改的 {} 将恢复为 {} 预设的值。",
+                    flag_count(n),
                     preset.title()
                 ),
-                "Reset All".into(),
+                crate::tr("Reset All").into(),
             ),
             Confirm::Preset(to) => (
                 format!("Switch to the {} preset?", to.title()),
@@ -1436,7 +1521,7 @@ impl FlagsDialog {
                     "Every flag takes the {} preset's value, and your changes to {} are \
                      discarded.",
                     to.title(),
-                    plural(n, "flag", "flags")
+                    flag_count(n)
                 ),
                 format!("Use {}", to.title()),
             ),
@@ -1456,7 +1541,11 @@ impl FlagsDialog {
             .map(|s| bullet(s.to_string()))
             .collect();
         if n > SHOWN {
-            names.push(div().child(format!("and {} more", n - SHOWN)));
+            names.push(div().child(crate::tr_format!(
+                "and {} more",
+                "以及另外 {} 个",
+                n - SHOWN
+            )));
         }
         let cancel = cx.listener(|this, _, _, cx| {
             this.confirm = None;
@@ -1647,7 +1736,7 @@ impl Render for FlagsDialog {
                             .text_size(FONT_SIZE_MD())
                             .line_height(zpx(18.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Flags"),
+                            .child(crate::tr("Flags")),
                     )
                     .child(
                         div()
@@ -1655,16 +1744,16 @@ impl Render for FlagsDialog {
                             .line_height(zpx(16.))
                             .text_color(t.text_secondary)
                             .truncate()
-                            .child(
+                            .child(crate::tr(
                                 "Switches for the ways Corvene differs from GitHub Desktop. \
                                  Changes apply immediately.",
-                            ),
+                            )),
                     ),
             )
             .child(
                 div()
                     .id("flags-close")
-                    .icon_button_label("Close")
+                    .icon_button_label(crate::tr("Close"))
                     .flex_none()
                     .size(ICON_SIZE())
                     .flex()
@@ -1678,22 +1767,22 @@ impl Render for FlagsDialog {
         // ---- toolbar ----
         let weak = cx.weak_entity();
         let more = button("flags-more", "", cx)
-            .icon_button_label("More options")
+            .icon_button_label(crate::tr("More options"))
             .px(SPACING_HALF())
             .child(octicon(Octicon::KebabHorizontal, t.secondary_button_text))
             .on_click(move |ev: &ClickEvent, window, cx| {
                 let weak = weak.clone();
                 let items = vec![
-                    MenuItem::new("Copy as JSON", |_, cx| {
+                    MenuItem::new(crate::tr("Copy as JSON"), |_, cx| {
                         let json = Dispatcher::export_flags_json(cx);
                         cx.write_to_clipboard(ClipboardItem::new_string(json));
                     }),
-                    MenuItem::new("Copy as CORVENE_FLAGS", |_, cx| {
+                    MenuItem::new(crate::tr("Copy as CORVENE_FLAGS"), |_, cx| {
                         let spec = Dispatcher::export_env_string(cx);
                         cx.write_to_clipboard(ClipboardItem::new_string(spec));
                     }),
                     MenuItem::separator(),
-                    MenuItem::new("Paste JSON", move |_, cx| {
+                    MenuItem::new(crate::tr("Paste JSON"), move |_, cx| {
                         weak.update(cx, |this, cx| this.paste_json(cx)).ok();
                     }),
                 ];
@@ -1701,12 +1790,16 @@ impl Render for FlagsDialog {
                 crate::native_menu::show_context_menu(items, position, window, cx);
             });
         let modified_label = (modified > 0 || hidden_modified > 0).then(|| {
-            let mut label = format!("{modified} modified");
+            let mut label = crate::tr_format!("{modified} modified", "已修改 {modified} 项");
             if hidden_modified > 0 {
-                label.push_str(&format!(
-                    " (+{} hidden)",
-                    plural(hidden_modified, "bug fix", "bug fixes")
-                ));
+                label.push_str(&if hidden_modified == 1 {
+                    crate::tr_format!(" (+1 bug fix hidden)", "（另有 1 项问题修复已隐藏）")
+                } else {
+                    crate::tr_format!(
+                        " (+{hidden_modified} bug fixes hidden)",
+                        "（另有 {hidden_modified} 项问题修复已隐藏）"
+                    )
+                });
             }
             label
         });
@@ -1747,7 +1840,7 @@ impl Render for FlagsDialog {
                 div().flex_none().child(checkbox_row(
                     "flags-show-bug-fixes",
                     show_bug_fixes,
-                    "Show bug fixes",
+                    crate::tr("Show bug fixes"),
                     move |on, _, cx| {
                         weak.update(cx, |this, cx| {
                             this.show_bug_fixes = on;
@@ -1769,7 +1862,8 @@ impl Render for FlagsDialog {
                 )
             })
             .child(
-                button("flags-reset-all", "Reset all", cx)
+                button("flags-reset-all", crate::tr("Reset all"), cx)
+                    .a11y_button(crate::tr("Reset all"))
                     .flex_none()
                     .when(!custom, |d| d.opacity(0.5).cursor_default())
                     .when(custom, |d| {
@@ -1792,24 +1886,24 @@ impl Render for FlagsDialog {
             .border_r_1()
             .border_color(t.box_border)
             .role(Role::List)
-            .aria_label("Flag categories")
+            .aria_label(crate::tr("Flag categories"))
             .child(self.nav_row(
                 Nav::All,
-                "All",
+                crate::tr("All"),
                 Octicon::ListUnordered,
                 NavTrailing::Count(count_all),
                 cx,
             ))
             .child(self.nav_row(
                 Nav::Modified,
-                "Modified",
+                crate::tr("Modified"),
                 Octicon::Pencil,
                 NavTrailing::Count(count_modified),
                 cx,
             ))
             .child(self.nav_row(
                 Nav::Presets,
-                "Presets",
+                crate::tr("Presets"),
                 Octicon::Stack,
                 NavTrailing::Text(if custom {
                     format!("{}*", preset.title()).into()
@@ -1826,7 +1920,7 @@ impl Render for FlagsDialog {
             }
             nav = nav.child(self.nav_row(
                 Nav::Category(category),
-                category.title(),
+                crate::tr(category.title()),
                 category_icon(category),
                 NavTrailing::Count(count),
                 cx,
@@ -1835,7 +1929,7 @@ impl Render for FlagsDialog {
         if count_unavailable > 0 {
             nav = nav.child(self.nav_separator(cx)).child(self.nav_row(
                 Nav::Unavailable,
-                "Unavailable",
+                crate::tr("Unavailable"),
                 Octicon::Stop,
                 NavTrailing::Count(count_unavailable),
                 cx,
@@ -1869,7 +1963,7 @@ impl Render for FlagsDialog {
                         div()
                             .id("flags-list")
                             .role(Role::List)
-                            .aria_label("Flags")
+                            .aria_label(crate::tr("Flags"))
                             .size_full()
                             .child(
                                 list(self.list.clone(), move |ix, window, cx| {
@@ -1927,7 +2021,8 @@ impl Render for FlagsDialog {
                 .map(|id| id.display())
                 .collect::<Vec<_>>()
                 .join(", ");
-            let message = "Your changes will take effect the next time you relaunch Corvene.";
+            let message =
+                crate::tr("Your changes will take effect the next time you relaunch Corvene.");
             div()
                 .id("flags-restart-bar")
                 .a11y_live(message)
@@ -1952,7 +2047,7 @@ impl Render for FlagsDialog {
                         .child(format!("{message} ({names})")),
                 )
                 .child(
-                    primary_button("flags-relaunch", "Relaunch", false, cx)
+                    primary_button("flags-relaunch", crate::tr("Relaunch"), false, cx)
                         .min_w(zpx(100.))
                         .on_click(|_, _, cx| Dispatcher::relaunch(cx)),
                 )
@@ -1989,7 +2084,7 @@ impl Render for FlagsDialog {
                     .flex_none()
                     .text_size(FONT_SIZE())
                     .text_color(t.text)
-                    .child("Preset"),
+                    .child(crate::tr("Preset")),
             )
             .child(
                 div()
@@ -2020,9 +2115,10 @@ impl Render for FlagsDialog {
                         .text_size(FONT_SIZE_SM())
                         .text_color(t.text_secondary)
                         .child(if preset_from_env {
-                            format!(
+                            crate::tr_format!(
                                 "{} Set by {}.",
-                                preset.description(),
+                                "{} 由 {} 设置。",
+                                crate::tr(preset.description()),
                                 self.state.read(cx).flag_lock_source(None)
                             )
                         } else {
@@ -2030,7 +2126,7 @@ impl Render for FlagsDialog {
                         })
                         .when(self.nav != Nav::Presets, |d| {
                             d.cursor_pointer()
-                                .ghd_tooltip("Compare the presets")
+                                .ghd_tooltip(crate::tr("Compare the presets"))
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.nav = Nav::Presets;
                                     cx.notify();
@@ -2039,7 +2135,8 @@ impl Render for FlagsDialog {
                 )
             })
             .child(
-                primary_button("flags-done", "Done", false, cx)
+                primary_button("flags-done", crate::tr("Done"), false, cx)
+                    .a11y_button(crate::tr("Done"))
                     .min_w(zpx(if compact_footer { 72. } else { 120. }))
                     .on_click(|_, _, cx| FlagsDialog::close(cx)),
             );
@@ -2085,8 +2182,8 @@ impl Render for FlagsDialog {
                         div()
                             .id("flags-dialog")
                             .role(Role::Dialog)
-                            .aria_label("Flags")
-                            .child(window_title("Flags"))
+                            .aria_label(crate::tr("Flags"))
+                            .child(window_title(crate::tr("Flags")))
                             .track_focus(&self.focus_handle)
                             .key_context("FlagsDialog")
                             .on_action(cx.listener(|this, _: &SelectNextFile, _, cx| {

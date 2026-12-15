@@ -164,7 +164,7 @@ impl FontSourceView {
                     previous,
                     current,
                 } => read(*kind, previous.as_ref(), current.as_ref()),
-                _ => Err("not a font source".to_string()),
+                _ => Err(crate::tr("not a font source").to_string()),
             }
         });
         cx.spawn(async move |this, cx| {
@@ -304,7 +304,11 @@ impl FontSourceView {
                             div()
                                 .text_size(FONT_SIZE_SM())
                                 .text_color(t.text_secondary)
-                                .child(if *new_side { "After" } else { "Before" }),
+                                .child(if *new_side {
+                                    crate::tr("After")
+                                } else {
+                                    crate::tr("Before")
+                                }),
                         )
                         .into_any_element(),
                 );
@@ -361,7 +365,10 @@ impl FontSourceView {
                         let view = view.clone();
                         d.child(segmented(
                             "font-source-compare",
-                            vec!["Overlay".into(), "Side by side".into()],
+                            vec![
+                                crate::tr("Overlay").into(),
+                                crate::tr("Side by side").into(),
+                            ],
                             if self.overlay { 0 } else { 1 },
                             move |i, _, cx| {
                                 view.update(cx, |v, cx| {
@@ -376,7 +383,7 @@ impl FontSourceView {
                     .child(crate::widgets::checkbox_row(
                         "font-source-points",
                         points,
-                        "Points & anchors",
+                        crate::tr("Points & anchors"),
                         move |on, _, cx| {
                             view.update(cx, |v, cx| {
                                 v.points = on;
@@ -398,7 +405,11 @@ impl FontSourceView {
                         div()
                             .text_size(FONT_SIZE_SM())
                             .text_color(t.text_secondary)
-                            .child(format!("Components not found: {}", g.unresolved.join(", ")))
+                            .child(crate::tr_format!(
+                                "Components not found: {}",
+                                "未找到组件 {}",
+                                g.unresolved.join(", ")
+                            ))
                     }),
             )
             .child(super::overview::field_grid(
@@ -422,7 +433,7 @@ impl FontSourceView {
         let view = cx.entity().downgrade();
         let pane = segmented(
             "font-source-pane",
-            vec!["Glyphs".into(), "Font info".into()],
+            vec![crate::tr("Glyphs").into(), crate::tr("Font info").into()],
             usize::from(self.info),
             {
                 let view = view.clone();
@@ -447,10 +458,14 @@ impl FontSourceView {
             if self.info {
                 glyphs_info(diff, &t)
             } else {
-                let master = masters
-                    .get(self.master)
-                    .cloned()
-                    .unwrap_or_else(|| (String::new(), "Master".into(), upm * 0.8, -upm * 0.2));
+                let master = masters.get(self.master).cloned().unwrap_or_else(|| {
+                    (
+                        String::new(),
+                        crate::tr("Master").into(),
+                        upm * 0.8,
+                        -upm * 0.2,
+                    )
+                });
                 let master_tabs = segmented(
                     "font-source-master",
                     masters
@@ -597,7 +612,7 @@ impl FontSourceView {
                                 d.child(
                                     div()
                                         .text_color(t.text_secondary)
-                                        .child("No glyph changed."),
+                                        .child(crate::tr("No glyph changed.")),
                                 )
                             })
                             .child(
@@ -644,8 +659,9 @@ impl FontSourceView {
                         div()
                             .text_size(FONT_SIZE_SM())
                             .text_color(t.text_secondary)
-                            .child(format!(
+                            .child(crate::tr_format!(
                                 "{} of {} glyphs changed",
+                                "{} / {} 个字形已更改",
                                 changed.len(),
                                 diff.glyphs.len()
                             )),
@@ -753,7 +769,7 @@ fn items(
         .gap(SPACING_HALF())
         .child(super::overview::section(title, t))
         .when(items.is_empty(), |d| {
-            d.child(div().text_color(t.text_secondary).child("None."))
+            d.child(div().text_color(t.text_secondary).child(crate::tr("None.")))
         })
         .children(items.iter().enumerate().map(|(i, (name, status, fields))| {
             div()
@@ -806,29 +822,44 @@ fn glyphs_info(diff: &GlyphsDiff, t: &GhdTheme) -> AnyElement {
         .flex()
         .flex_col()
         .gap(SPACING())
-        .child(super::overview::section("Font", t))
+        .child(super::overview::section(crate::tr("Font"), t))
         .child(super::overview::field_grid(
             "font-source-font",
             &diff.info,
             true,
             t,
         ))
-        .child(super::overview::section("Axes", t))
+        .child(super::overview::section(crate::tr("Axes"), t))
         .child(super::overview::field_grid(
             "font-source-axes",
             &diff.axes,
             true,
             t,
         ))
-        .child(items("font-source-masters", "Masters", &diff.masters, t))
+        .child(items(
+            "font-source-masters",
+            crate::tr("Masters"),
+            &diff.masters,
+            t,
+        ))
         .child(items(
             "font-source-instances",
-            "Instances",
+            crate::tr("Instances"),
             &diff.instances,
             t,
         ))
-        .child(items("font-source-features", "Features", &features, t))
-        .child(items("font-source-kerning", "Kerning changes", &kerning, t))
+        .child(items(
+            "font-source-features",
+            crate::tr("Features"),
+            &features,
+            t,
+        ))
+        .child(items(
+            "font-source-kerning",
+            crate::tr("Kerning changes"),
+            &kerning,
+            t,
+        ))
         .into_any_element()
 }
 
@@ -841,10 +872,20 @@ fn designspace(diff: &DesignspaceDiff, t: &GhdTheme) -> AnyElement {
         .flex()
         .flex_col()
         .gap(SPACING())
-        .child(items("font-ds-axes", "Axes", &diff.axes, t))
-        .child(items("font-ds-sources", "Sources", &diff.sources, t))
-        .child(items("font-ds-instances", "Instances", &diff.instances, t))
-        .child(items("font-ds-rules", "Rules", &diff.rules, t))
+        .child(items("font-ds-axes", crate::tr("Axes"), &diff.axes, t))
+        .child(items(
+            "font-ds-sources",
+            crate::tr("Sources"),
+            &diff.sources,
+            t,
+        ))
+        .child(items(
+            "font-ds-instances",
+            crate::tr("Instances"),
+            &diff.instances,
+            t,
+        ))
+        .child(items("font-ds-rules", crate::tr("Rules"), &diff.rules, t))
         .into_any_element()
 }
 
@@ -855,14 +896,14 @@ impl Render for FontSourceView {
             Phase::Reading => div()
                 .p(SPACING())
                 .text_color(t.text_secondary)
-                .child("Reading…")
+                .child(crate::tr("Reading…"))
                 .into_any_element(),
             Phase::Failed(e) => div()
                 .p(SPACING())
                 .flex()
                 .flex_col()
                 .gap(SPACING_HALF())
-                .child("This file could not be read as a font source.")
+                .child(crate::tr("This file could not be read as a font source."))
                 .child(
                     div()
                         .text_size(FONT_SIZE_SM())

@@ -57,7 +57,11 @@ fn strong(text: impl Into<SharedString>) -> Div {
 }
 
 fn plural(count: usize) -> &'static str {
-    if count == 1 { "commit" } else { "commits" }
+    if count == 1 {
+        crate::tr("commit")
+    } else {
+        crate::tr("commits")
+    }
 }
 
 /// The message as text runs (`true` = bold, for branch names).
@@ -128,22 +132,38 @@ pub fn parts(banner: &Banner) -> Vec<(String, bool)> {
             t("."),
         ],
         Banner::SuccessfulSquash { count, .. } => vec![(
-            format!("Successfully squashed {count} {}.", plural(*count)),
+            crate::tr_format!(
+                "Successfully squashed {count} {}.",
+                "已压缩 {count} 个{}。",
+                plural(*count)
+            ),
             false,
         )],
         Banner::FixupCommitted { target, .. } => {
             vec![t("Created a fixup commit for\u{a0}"), b(target)]
         }
         Banner::SquashUndone { count } => vec![(
-            format!("Squash of {count} {} undone.", plural(*count)),
+            crate::tr_format!(
+                "Squash of {count} {} undone.",
+                "已撤销对 {count} 个{}的压缩。",
+                plural(*count)
+            ),
             false,
         )],
         Banner::SuccessfulReorder { count, .. } => vec![(
-            format!("Successfully reordered {count} {}.", plural(*count)),
+            crate::tr_format!(
+                "Successfully reordered {count} {}.",
+                "已重新排列 {count} 个{}。",
+                plural(*count)
+            ),
             false,
         )],
         Banner::ReorderUndone { count } => vec![(
-            format!("Reorder of {count} {} undone.", plural(*count)),
+            crate::tr_format!(
+                "Reorder of {count} {} undone.",
+                "已撤销对 {count} 个{}的重新排序。",
+                plural(*count)
+            ),
             false,
         )],
         Banner::IssueCreated { number, .. } => {
@@ -169,47 +189,63 @@ pub fn parts(banner: &Banner) -> Vec<(String, bool)> {
         Banner::BranchDeleted { branch, .. } => vec![t("Deleted branch\u{a0}"), b(branch)],
         Banner::BranchRestored { branch } => vec![t("Restored branch\u{a0}"), b(branch)],
         Banner::BranchesDeleted { branches, .. } => {
-            vec![(format!("Deleted {} branches", branches.len()), false)]
+            vec![(
+                crate::tr_format!("Deleted {} branches", "已删除 {} 个分支", branches.len()),
+                false,
+            )]
         }
         Banner::BranchesRestored { count } => {
-            vec![(format!("Restored {count} branches"), false)]
+            vec![(
+                crate::tr_format!("Restored {count} branches", "已恢复 {count} 个分支"),
+                false,
+            )]
         }
         Banner::StashDropped { message, .. } => vec![
             t("Discarded stash\u{a0}"),
             b(&corvene_core::stash_list::message_title(message)
                 .unwrap_or_else(|| "stash".to_string())),
         ],
-        Banner::StashRestored => vec![t("Restored stash")],
+        Banner::StashRestored => vec![t(crate::tr("Restored stash"))],
         // `356-stacked-pull-requests`
         Banner::StackBaseMerged { branch, number, .. } => vec![
             t(&format!("Pull request #{number} of\u{a0}")),
             b(branch),
             t("\u{a0}merged"),
         ],
-        Banner::StackUpdated { .. } => vec![t("Moved the stack")],
+        Banner::StackUpdated { .. } => vec![t(crate::tr("Moved the stack"))],
         Banner::StackPushing { done, total } => {
-            vec![t(&format!(
-                "Pushing the stack ({done} of {total} branches)"
+            vec![t(&crate::tr_format!(
+                "Pushing the stack ({done} of {total} branches)",
+                "正在推送分支栈（已完成 {done} / {total} 个分支）"
             ))]
         }
         Banner::StackPushed { total } => vec![t(&match total {
-            1 => "Pushed the branch".to_string(),
-            n => format!("Pushed {n} branches"),
+            1 => crate::tr("Pushed the branch").to_string(),
+            n => crate::tr_format!("Pushed {n} branches", "已推送 {n} 个分支"),
         })],
         Banner::StackedPullRequestsCreated { created, updated } => {
             let count = |n: usize| match n {
-                1 => "1 pull request".to_string(),
-                n => format!("{n} pull requests"),
+                1 => crate::tr("1 pull request").to_string(),
+                n => crate::tr_format!("{n} pull requests", "{n} 个拉取请求"),
             };
             vec![t(&match (created, updated) {
-                (0, 0) => "The pull requests are up to date".to_string(),
-                (n, 0) => format!("Created {}", count(*n)),
-                (0, n) => format!("Changed the base of {}", count(*n)),
-                (c, u) => format!("Created {} and changed the base of {u}", count(*c)),
+                (0, 0) => crate::tr("The pull requests are up to date").to_string(),
+                (n, 0) => crate::tr_format!("Created {}", "已创建 {}", count(*n)),
+                (0, n) => {
+                    crate::tr_format!("Changed the base of {}", "已更改 {} 的基准分支", count(*n))
+                }
+                (c, u) => crate::tr_format!(
+                    "Created {} and changed the base of {u}",
+                    "已创建 {}，并更改了 {u} 的基准分支",
+                    count(*c)
+                ),
             })]
         }
         Banner::SecurityKeyTouch { key, .. } => {
-            vec![t(&format!("Touch your security key ({key}) to continue"))]
+            vec![t(&crate::tr_format!(
+                "Touch your security key ({key}) to continue",
+                "触碰安全密钥（{key}）以继续"
+            ))]
         }
         // `1315-discard-stash-file`
         Banner::StashFileDiscarded { path, .. } => vec![
@@ -224,28 +260,33 @@ pub fn parts(banner: &Banner) -> Vec<(String, bool)> {
             conflicts,
         } => {
             let files_text = |n: usize| match n {
-                1 => "1 file".to_string(),
-                n => format!("{n} files"),
+                1 => crate::tr("1 file").to_string(),
+                n => crate::tr_format!("{n} files", "{n} 个文件"),
             };
             if *commits > 0 {
                 vec![(
                     match commits {
-                        1 => "Committed 1 patch".to_string(),
-                        n => format!("Committed {n} patches"),
+                        1 => crate::tr("Committed 1 patch").to_string(),
+                        n => crate::tr_format!("Committed {n} patches", "已提交 {n} 个补丁"),
                     },
                     false,
                 )]
             } else if *conflicts > 0 {
                 vec![(
-                    format!(
+                    crate::tr_format!(
                         "Applied the patch. Resolve the conflicts in {} to finish.",
+                        "已应用补丁。请解决 {} 中的冲突以完成操作。",
                         files_text(*conflicts)
                     ),
                     false,
                 )]
             } else {
                 vec![(
-                    format!("Applied the patch to {}", files_text(*files)),
+                    crate::tr_format!(
+                        "Applied the patch to {}",
+                        "已将补丁应用到 {}",
+                        files_text(*files)
+                    ),
                     false,
                 )]
             }
@@ -264,39 +305,45 @@ pub fn parts(banner: &Banner) -> Vec<(String, bool)> {
                 t("."),
             ],
             None => vec![(
-                format!("Resolve conflicts to continue {description}."),
+                crate::tr_format!(
+                    "Resolve conflicts to continue {description}.",
+                    "解决冲突后即可继续{description}。"
+                ),
                 false,
             )],
         },
         Banner::GitEmailMismatch { host, missing } => vec![(
             if *missing {
-                format!(
-                    "No Git email is set, so your commits won't be linked to your {host} account."
+                crate::tr_format!(
+                    "No Git email is set, so your commits won't be linked to your {host} account.",
+                    "尚未设置 Git 邮箱，提交将无法关联你的 {host} 账号。"
                 )
             } else {
-                format!(
-                    "Your Git email isn't one of your {host} account's, so your commits won't be linked to it."
+                crate::tr_format!(
+                    "Your Git email isn't one of your {host} account's, so your commits won't be linked to it.",
+                    "你的 Git 邮箱未关联到 {host} 账号，提交将无法关联该账号。"
                 )
             },
             false,
         )],
-        Banner::RepositoriesUnreadable { raw: true, .. } => vec![t(
+        Banner::RepositoriesUnreadable { raw: true, .. } => vec![t(crate::tr(
             "The repository list could not be read. Corvene kept a copy of it and started a new list.",
-        )],
+        ))],
         Banner::RepositoriesUnreadable { count, .. } => vec![(
             if *count == 1 {
-                "1 repository in the list could not be read and is set aside for a newer Corvene."
+                crate::tr("1 repository in the list could not be read and is set aside for a newer Corvene.")
                     .to_string()
             } else {
-                format!(
-                    "{count} repositories in the list could not be read and are set aside for a newer Corvene."
+                crate::tr_format!(
+                    "{count} repositories in the list could not be read and are set aside for a newer Corvene.",
+                    "列表中有 {count} 个仓库无法读取，已保留供新版 Corvene 使用。"
                 )
             },
             false,
         )],
-        Banner::TemporaryStore { .. } => vec![t(
+        Banner::TemporaryStore { .. } => vec![t(crate::tr(
             "Corvene could not open its data, so nothing you change now is saved.",
-        )],
+        ))],
         Banner::ConfigFileErrors { path, errors } => {
             let file = path
                 .file_name()
@@ -305,7 +352,7 @@ pub fn parts(banner: &Banner) -> Vec<(String, bool)> {
             let first = errors.first().map(String::as_str).unwrap_or_default();
             let more = match errors.len() {
                 0 | 1 => String::new(),
-                n => format!(" (and {} more)", n - 1),
+                n => crate::tr_format!(" (and {} more)", " （另有 {} 项）", n - 1),
             };
             vec![
                 t("Corvene could not use part of\u{a0}"),
@@ -354,7 +401,7 @@ pub const DISMISS_LABEL: &str = "Dismiss this message";
 /// GHD `Banner.renderCloseButton`: the close button's accessible name, `None`
 /// for a banner that is not dismissable (no button).
 pub fn close_button_label(dismissable: bool) -> Option<&'static str> {
-    dismissable.then_some(DISMISS_LABEL)
+    dismissable.then_some(crate::tr(DISMISS_LABEL))
 }
 
 /// GHD `Banner`: [`banner_bar`] for the app's banner, with its focus and
@@ -525,7 +572,7 @@ pub fn banner_bar(
                     .flex_row()
                     .items_center()
                     .child(
-                        link_button("banner-undo", "Undo", cx)
+                        link_button("banner-undo", crate::tr("Undo"), cx)
                             .when_some(first, |d, first| d.track_focus(first))
                             .ml(SPACING_HALF())
                             .on_click(move |_, _, cx| {
@@ -535,7 +582,7 @@ pub fn banner_bar(
                     )
                     .when(moved_stack, |d| {
                         d.child(
-                            link_button("banner-push-stack", "Push Stack", cx)
+                            link_button("banner-push-stack", crate::tr("Push Stack"), cx)
                                 .ml(SPACING_HALF())
                                 .on_click(move |_, _, cx| {
                                     Dispatcher::push_stacked_branches(repo, cx)
@@ -556,7 +603,7 @@ pub fn banner_bar(
             let repo = *repo;
             let (branch, old_base, onto) = (branch.clone(), old_base.clone(), onto.clone());
             Some(
-                link_button("banner-update-stack", "Update Stack", cx)
+                link_button("banner-update-stack", crate::tr("Update Stack"), cx)
                     .when_some(first, |d, first| d.track_focus(first))
                     .ml(SPACING_HALF())
                     .on_click(move |_, _, cx| {
@@ -575,7 +622,7 @@ pub fn banner_bar(
         Banner::StackUpdated { repo } => {
             let repo = *repo;
             Some(
-                link_button("banner-push-stack", "Push Stack", cx)
+                link_button("banner-push-stack", crate::tr("Push Stack"), cx)
                     .when_some(first, |d, first| d.track_focus(first))
                     .ml(SPACING_HALF())
                     .on_click(move |_, _, cx| Dispatcher::push_stacked_branches(repo, cx))
@@ -586,7 +633,7 @@ pub fn banner_bar(
         Banner::FixupCommitted { repo, .. } => {
             let repo = *repo;
             Some(
-                link_button("banner-squash-now", "Squash Now", cx)
+                link_button("banner-squash-now", crate::tr("Squash Now"), cx)
                     .when_some(first, |d, first| d.track_focus(first))
                     .ml(SPACING_HALF())
                     .on_click(move |_, _, cx| {
@@ -602,7 +649,7 @@ pub fn banner_bar(
         | Banner::ReviewSubmitted { html_url, .. } => {
             let url = html_url.clone();
             Some(
-                link_button("banner-view-on-github", "View on GitHub", cx)
+                link_button("banner-view-on-github", crate::tr("View on GitHub"), cx)
                     .when_some(first, |d, first| d.track_focus(first))
                     .ml(SPACING_HALF())
                     .on_click(move |_, _, cx| {
@@ -615,7 +662,7 @@ pub fn banner_bar(
         Banner::BranchDeleted { repo, branch, sha } => {
             let (repo, branch, sha) = (*repo, branch.clone(), sha.clone());
             Some(
-                link_button("banner-undo", "Undo", cx)
+                link_button("banner-undo", crate::tr("Undo"), cx)
                     .when_some(first, |d, first| d.track_focus(first))
                     .ml(SPACING_HALF())
                     .on_click(move |_, _, cx| {
@@ -628,7 +675,7 @@ pub fn banner_bar(
         Banner::StashDropped { repo, sha, message } => {
             let (repo, sha, message) = (*repo, sha.clone(), message.clone());
             Some(
-                link_button("banner-undo", "Undo", cx)
+                link_button("banner-undo", crate::tr("Undo"), cx)
                     .when_some(first, |d, first| d.track_focus(first))
                     .ml(SPACING_HALF())
                     .on_click(move |_, _, cx| {
@@ -654,7 +701,7 @@ pub fn banner_bar(
                 replacing.clone(),
             );
             Some(
-                link_button("banner-undo", "Undo", cx)
+                link_button("banner-undo", crate::tr("Undo"), cx)
                     .when_some(first, |d, first| d.track_focus(first))
                     .ml(SPACING_HALF())
                     .on_click(move |_, _, cx| {
@@ -674,7 +721,7 @@ pub fn banner_bar(
         Banner::BranchesDeleted { repo, branches } => {
             let (repo, branches) = (*repo, branches.clone());
             Some(
-                link_button("banner-undo", "Undo", cx)
+                link_button("banner-undo", crate::tr("Undo"), cx)
                     .when_some(first, |d, first| d.track_focus(first))
                     .ml(SPACING_HALF())
                     .on_click(move |_, _, cx| {
@@ -687,7 +734,7 @@ pub fn banner_bar(
         Banner::ConflictsFound { repo, .. } => {
             let repo = *repo;
             Some(
-                link_button("banner-view-conflicts", "View conflicts", cx)
+                link_button("banner-view-conflicts", crate::tr("View conflicts"), cx)
                     .when_some(first, |d, first| d.track_focus(first))
                     .ml(SPACING_HALF())
                     .on_click(move |_, _, cx| Dispatcher::show_conflicts(repo, cx))
@@ -718,7 +765,7 @@ pub fn banner_bar(
             Some(
                 link_button(
                     "banner-reveal-store",
-                    crate::context_menu::labels::REVEAL_IN_FILE_MANAGER,
+                    crate::tr(crate::context_menu::labels::REVEAL_IN_FILE_MANAGER),
                     cx,
                 )
                 .when_some(first, |d, first| d.track_focus(first))
@@ -835,15 +882,20 @@ pub fn update_banner(
     let t = cx.ghd();
     let version = update.version.clone();
     let plain = match manager {
-        Some(PackageManager::System) => format!(
-            "Corvene {version} is available. Update it with your package manager, or see what's new."
+        Some(PackageManager::System) => crate::tr_format!(
+            "Corvene {version} is available. Update it with your package manager, or see what's new.",
+            "Corvene {version} 可用。使用软件包管理器更新，或查看更新内容。"
         ),
-        Some(PackageManager::Homebrew) => format!(
-            "Corvene {version} is available. Run brew upgrade corvene to install it, or see what's new."
+        Some(PackageManager::Homebrew) => crate::tr_format!(
+            "Corvene {version} is available. Run brew upgrade corvene to install it, or see what's new.",
+            "Corvene {version} 可用。运行 brew upgrade corvene 安装，或查看更新内容。"
         ),
-        None => format!("Corvene {version} is available. See what's new or install and restart."),
+        None => crate::tr_format!(
+            "Corvene {version} is available. See what's new or install and restart.",
+            "Corvene {version} 可用。查看更新内容，或安装并重启。"
+        ),
     };
-    let whats_new = link_button("update-banner-whats-new", "what's new", cx)
+    let whats_new = link_button("update-banner-whats-new", crate::tr("what's new"), cx)
         .on_click(|_, _, cx| Dispatcher::show_update_release_notes(cx));
     let message = div()
         .flex()
@@ -871,8 +923,12 @@ pub fn update_banner(
                 .child(whats_new)
                 .child("\u{a0}or\u{a0}")
                 .child(
-                    link_button("update-banner-install", "install and restart", cx)
-                        .on_click(|_, _, cx| Dispatcher::install_update(cx)),
+                    link_button(
+                        "update-banner-install",
+                        crate::tr("install and restart"),
+                        cx,
+                    )
+                    .on_click(|_, _, cx| Dispatcher::install_update(cx)),
                 )
                 .child("."),
         });
@@ -908,7 +964,7 @@ pub fn update_banner(
         .child(
             div()
                 .id("update-banner-close")
-                .icon_button_label(DISMISS_LABEL)
+                .icon_button_label(crate::tr(DISMISS_LABEL))
                 .mx(SPACING())
                 .flex_none()
                 .size(zpx(16.))

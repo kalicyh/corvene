@@ -65,7 +65,7 @@ impl CreateRepositoryDialog {
             None => (None, default_dir),
         };
         let name = cx.new(|cx| {
-            let mut s = InputState::new(window, cx).placeholder("repository name");
+            let mut s = InputState::new(window, cx).placeholder(crate::tr("repository name"));
             if let Some(n) = initial_name {
                 s = s.default_value(n);
             }
@@ -74,7 +74,7 @@ impl CreateRepositoryDialog {
         let description = cx.new(|cx| InputState::new(window, cx));
         let path = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("repository path")
+                .placeholder(crate::tr("repository path"))
                 .default_value(initial_dir.display().to_string())
         });
         for e in [&name, &description, &path] {
@@ -93,7 +93,7 @@ impl CreateRepositoryDialog {
             gitignore_names: corvene_core::templates::gitignore_names(),
             licenses: corvene_core::templates::licenses(),
             in_folder: false,
-            alias: cx.new(|cx| InputState::new(window, cx).placeholder("optional")),
+            alias: cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("optional"))),
         }
     }
 
@@ -188,7 +188,7 @@ impl CreateRepositoryDialog {
             .and_then(|g| names.iter().position(|n| n == g))
             .map(|ix| ix + 1)
             .unwrap_or(0);
-        let mut items: Vec<SelectItem> = vec![SelectItem::Option("None".into())];
+        let mut items: Vec<SelectItem> = vec![SelectItem::Option(crate::tr("None").into())];
         items.extend(names.iter().map(|n| SelectItem::Option(n.clone().into())));
         let weak = cx.weak_entity();
         let on_select: SelectHandler = std::rc::Rc::new(move |ix, _, cx| {
@@ -205,7 +205,9 @@ impl CreateRepositoryDialog {
         });
         select_button_items(
             "create-gitignore",
-            self.gitignore.clone().unwrap_or_else(|| "None".to_string()),
+            self.gitignore
+                .clone()
+                .unwrap_or_else(|| crate::tr("None").to_string()),
             items,
             Some(selected),
             false,
@@ -224,7 +226,7 @@ impl CreateRepositoryDialog {
             .and_then(|l| names.iter().position(|n| n == l))
             .map(|ix| ix + 1)
             .unwrap_or(0);
-        let mut items: Vec<SelectItem> = vec![SelectItem::Option("None".into())];
+        let mut items: Vec<SelectItem> = vec![SelectItem::Option(crate::tr("None").into())];
         for (ix, name) in names.iter().enumerate() {
             if ix == featured && featured > 0 {
                 items.push(SelectItem::Separator);
@@ -246,7 +248,9 @@ impl CreateRepositoryDialog {
         });
         select_button_items(
             "create-license",
-            self.license.clone().unwrap_or_else(|| "None".to_string()),
+            self.license
+                .clone()
+                .unwrap_or_else(|| crate::tr("None").to_string()),
             items,
             Some(selected),
             false,
@@ -284,7 +288,7 @@ impl Render for CreateRepositoryDialog {
         // `renderPathMessage`: "The repository will be created at <Ref>…</Ref>."
         let path_message = full.as_ref().filter(|_| !exists_as_repo).map(|path| {
             let path = path.display().to_string();
-            let before = "The repository will be created at ";
+            let before = crate::tr("The repository will be created at ");
             let text = format!("{before}{path}.");
             let style = window.text_style();
             let mut mono = style.clone();
@@ -306,7 +310,7 @@ impl Render for CreateRepositoryDialog {
                 // `dialog#create-repository { width: 400px }` less border and padding
                 .w(zpx(358.))
                 .child(labeled(
-                    "Name",
+                    crate::tr("Name"),
                     text_box("create-name", &self.name, None, window, cx),
                     cx,
                 ))
@@ -322,9 +326,11 @@ impl Render for CreateRepositoryDialog {
                             cx,
                         ))
                         .child(
-                            button("create-choose", "Choose…", cx).flex_none().on_click(
-                                cx.listener(|this, _, window, cx| this.choose(window, cx)),
-                            ),
+                            button("create-choose", crate::tr("Choose…"), cx)
+                                .flex_none()
+                                .on_click(
+                                    cx.listener(|this, _, window, cx| this.choose(window, cx)),
+                                ),
                         ),
                 )
                 .children(crate::widgets::android_storage_note(
@@ -336,7 +342,7 @@ impl Render for CreateRepositoryDialog {
                     d.child(crate::widgets::checkbox_row(
                         "create-in-folder",
                         self.in_folder,
-                        "Create the repository in this folder (no subfolder)",
+                        crate::tr("Create the repository in this folder (no subfolder)"),
                         move |checked, _, cx| {
                             weak.update(cx, |this, cx| {
                                 this.in_folder = checked;
@@ -356,8 +362,9 @@ impl Render for CreateRepositoryDialog {
                             .flex_wrap()
                             .gap(zpx(4.))
                             .text_color(t.text_secondary)
-                            .child(format!(
+                            .child(crate::tr_format!(
                                 "The directory {} appears to be a Git repository.",
+                                "目录 {} 似乎是一个 Git 仓库。",
                                 path.as_ref()
                                     .map(|p| p.display().to_string())
                                     .unwrap_or_default()
@@ -367,7 +374,9 @@ impl Render for CreateRepositoryDialog {
                                     .id("add-instead")
                                     .text_color(t.link)
                                     .cursor_pointer()
-                                    .child("Would you like to add this repository instead?")
+                                    .child(crate::tr(
+                                        "Would you like to add this repository instead?",
+                                    ))
                                     .on_click(move |_, _, cx| {
                                         if let Some(p) = path.clone() {
                                             Dispatcher::close_popup(cx);
@@ -384,14 +393,14 @@ impl Render for CreateRepositoryDialog {
                         .bool(corvene_core::flags::ids::ALIAS_WHEN_ADDING),
                     |d| {
                         d.child(labeled(
-                            "Alias",
+                            crate::tr("Alias"),
                             text_box("create-alias", &self.alias, None, window, cx),
                             cx,
                         ))
                     },
                 )
                 .child(labeled(
-                    "Description",
+                    crate::tr("Description"),
                     text_box("create-description", &self.description, None, window, cx),
                     cx,
                 ))
@@ -408,7 +417,7 @@ impl Render for CreateRepositoryDialog {
                             cx.notify();
                         }))
                         .child(checkbox("create-readme-box", readme, false, cx))
-                        .child("Initialize this repository with a README"),
+                        .child(crate::tr("Initialize this repository with a README")),
                 )
                 .when(readme_warning, |d| {
                     // `.warning-helper-text`
@@ -425,10 +434,10 @@ impl Render for CreateRepositoryDialog {
                                     .flex_none()
                                     .mt(zpx(1.)),
                             )
-                            .child(
+                            .child(crate::tr(
                                 "This directory contains a README.md file already. Checking \
                                  this box will result in the existing content being replaced.",
-                            ),
+                            )),
                     )
                 })
                 .child(labeled(
@@ -436,13 +445,13 @@ impl Render for CreateRepositoryDialog {
                     self.gitignore_select(cx),
                     cx,
                 ))
-                .child(labeled("License", self.license_select(cx), cx)),
+                .child(labeled(crate::tr("License"), self.license_select(cx), cx)),
             path_message,
             OkCancelButtonGroup {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "create-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

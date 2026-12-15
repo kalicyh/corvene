@@ -636,7 +636,7 @@ impl Workspace {
                                 .selected_state()
                                 .is_some_and(|rs| rs.stash.is_some()),
                         id: "tab-changes",
-                        label: "Changes".into(),
+                        label: crate::tr("Changes").into(),
                         count: self
                             .state
                             .read(cx)
@@ -648,7 +648,7 @@ impl Workspace {
                     TabModel {
                         dot: false,
                         id: "tab-history",
-                        label: "History".into(),
+                        label: crate::tr("History").into(),
                         count: None,
                     },
                 ],
@@ -945,11 +945,22 @@ impl Workspace {
                             let path = path.clone();
                             move |_, cx| Dispatcher::open_in_editor(path.clone(), cx)
                         }),
-                        title: "Open the repository in your external editor".into(),
-                        description: Some(format!("Select your editor in {SETTINGS_LABEL}").into()),
-                        hint: "Repository menu or".into(),
+                        title: crate::tr("Open the repository in your external editor").into(),
+                        description: Some(
+                            crate::tr_format!(
+                                "Select your editor in {}",
+                                "在{}中选择编辑器",
+                                crate::tr(SETTINGS_LABEL)
+                            )
+                            .into(),
+                        ),
+                        hint: crate::tr("Repository menu or").into(),
                         keys: &["⌘", "⇧", "A"],
-                        button_label: format!("Open in {editor_label}").into(),
+                        button_label: crate::tr_format!(
+                            "Open in {editor_label}",
+                            "在 {editor_label} 中打开"
+                        )
+                        .into(),
                         primary: false,
                         menu: editor_menu,
                     });
@@ -962,7 +973,7 @@ impl Workspace {
                     }),
                     // `getPlatformFileManagerName` and the menu item's label
                     title: if cfg!(windows) {
-                        "View the files of your repository in Explorer"
+                        crate::tr("View the files of your repository in Explorer")
                     } else {
                         crate::context_menu::mac_or(
                             "View the files of your repository in Finder",
@@ -971,10 +982,10 @@ impl Workspace {
                     }
                     .into(),
                     description: None,
-                    hint: "Repository menu or".into(),
+                    hint: crate::tr("Repository menu or").into(),
                     keys: &["⌘", "⇧", "F"],
                     button_label: if cfg!(windows) {
-                        "Show in Explorer"
+                        crate::tr("Show in Explorer")
                     } else {
                         crate::context_menu::mac_or("Show in Finder", "Show in your File Manager")
                     }
@@ -989,11 +1000,23 @@ impl Workspace {
                             let path = path.clone();
                             move |_, cx| Dispatcher::open_in_shell(&path, cx)
                         }),
-                        title: format!("Open the repository in {shell}").into(),
-                        description: Some(format!("Select your shell in {SETTINGS_LABEL}").into()),
-                        hint: "Repository menu or".into(),
+                        title: crate::tr_format!(
+                            "Open the repository in {shell}",
+                            "在 {shell} 中打开仓库"
+                        )
+                        .into(),
+                        description: Some(
+                            crate::tr_format!(
+                                "Select your shell in {}",
+                                "在{}中选择终端",
+                                crate::tr(SETTINGS_LABEL)
+                            )
+                            .into(),
+                        ),
+                        hint: crate::tr("Repository menu or").into(),
                         keys: &["⌃", "`"],
-                        button_label: format!("Open in {shell}").into(),
+                        button_label: crate::tr_format!("Open in {shell}", "在 {shell} 中打开")
+                            .into(),
                         primary: false,
                         menu: None,
                     });
@@ -1011,9 +1034,9 @@ impl Workspace {
                     // flags 342-344: "Merge request !12" on GitLab
                     let kind = pr.host_kind();
                     let noun = if kind.is_merge_request() {
-                        "Merge request"
+                        crate::tr("Merge request")
                     } else {
-                        "Pull request"
+                        crate::tr("Pull request")
                     };
                     actions.insert(
                         0,
@@ -1022,13 +1045,14 @@ impl Workspace {
                             on_click: std::rc::Rc::new(move |_, cx| {
                                 Dispatcher::show_pull_request(id, cx)
                             }),
-                            title: format!(
+                            title: crate::tr_format!(
                                 "{noun} {} is open for the current branch",
+                                "当前分支已有打开的{noun} {}",
                                 pr.number_label()
                             )
                             .into(),
                             description: Some(pr.title.into()),
-                            hint: "Branch menu or".into(),
+                            hint: crate::tr("Branch menu or").into(),
                             keys: &["⌘", "R"],
                             button_label: if kind.is_merge_request() {
                                 crate::context_menu::mac_or(
@@ -1051,11 +1075,12 @@ impl Workspace {
                     actions.push(SuggestedAction {
                         id: "suggested-github",
                         on_click: std::rc::Rc::new(move |_, cx| Dispatcher::view_on_github(id, cx)),
-                        title: "Open the repository page on GitHub in your browser".into(),
+                        title: crate::tr("Open the repository page on GitHub in your browser")
+                            .into(),
                         description: None,
-                        hint: "Repository menu or".into(),
+                        hint: crate::tr("Repository menu or").into(),
                         keys: &["⌘", "⇧", "G"],
-                        button_label: "View on GitHub".into(),
+                        button_label: crate::tr("View on GitHub").into(),
                         primary: false,
                         menu: None,
                     });
@@ -1064,12 +1089,17 @@ impl Workspace {
                     actions.push(SuggestedAction {
                         id: "suggested-host",
                         on_click: std::rc::Rc::new(move |_, cx| Dispatcher::view_on_github(id, cx)),
-                        title: format!("Open the repository page on {} in your browser", kind)
-                            .into(),
+                        title: crate::tr_format!(
+                            "Open the repository page on {} in your browser",
+                            "在浏览器中打开 {} 上的仓库页面",
+                            kind
+                        )
+                        .into(),
                         description: None,
-                        hint: "Repository menu or".into(),
+                        hint: crate::tr("Repository menu or").into(),
                         keys: &["⌘", "⇧", "G"],
-                        button_label: format!("View on {kind}").into(),
+                        button_label: crate::tr_format!("View on {kind}", "在 {kind} 上查看")
+                            .into(),
                         primary: false,
                         menu: None,
                     });
@@ -1215,7 +1245,7 @@ impl Workspace {
                 &self.resizable,
                 None,
                 crate::active_resizable::ResizableDescription::new(
-                    "Repository sidebar",
+                    crate::tr("Repository sidebar"),
                     sidebar_min..zpx(900.),
                 )
                 .last_panel(self.sidebar_on_right),
@@ -1342,7 +1372,7 @@ fn no_repository_selected(cx: &App) -> AnyElement {
         .bg(t.box_alt_background)
         .text_color(t.text_secondary)
         .text_align(TextAlign::Center)
-        .child("No repository selected")
+        .child(crate::tr("No repository selected"))
         .into_any_element()
 }
 

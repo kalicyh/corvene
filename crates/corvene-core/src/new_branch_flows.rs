@@ -176,14 +176,17 @@ impl Dispatcher {
                             Ok(()) => then(id, cx),
                             // the chain stops here, on the new branch
                             Err((branch, err)) => Self::show_error(
-                                format!("Could not remove the commits from {branch}"),
+                                crate::tr_format!(
+                                    "Could not remove the commits from {branch}",
+                                    "无法从 {branch} 移除提交"
+                                ),
                                 &err,
                                 cx,
                             ),
                         }
                     }
                     Err(err) => {
-                        Self::show_error("Could not create branch", &err, cx);
+                        Self::show_error(crate::i18n::tr("Could not create branch"), &err, cx);
                         Self::refresh_repository(id, cx);
                     }
                 }

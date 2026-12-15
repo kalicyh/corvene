@@ -1054,7 +1054,7 @@ impl Render for MergeEditorView {
             }
             let open_key = key.clone();
             cx.defer(move |cx| Dispatcher::open_merge_editor(open_key.0, open_key.1, cx));
-            return Self::message("Loading…".to_string(), &t).into_any_element();
+            return Self::message(crate::tr("Loading…").to_string(), &t).into_any_element();
         };
         // the other view has the file: its editors here are out of date
         if session.popped_out != self.fixed.is_some() {
@@ -1067,7 +1067,7 @@ impl Render for MergeEditorView {
         }
         self.sync_open(&key, window, cx);
         let content = if session.loading && session.generation == 0 {
-            Self::message("Loading…".to_string(), &t).into_any_element()
+            Self::message(crate::tr("Loading…").to_string(), &t).into_any_element()
         } else if let Some(message) = session.message.clone() {
             Self::message(message, &t).into_any_element()
         } else if session.pick.is_some() {

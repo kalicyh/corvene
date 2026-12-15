@@ -531,7 +531,7 @@ impl Dispatcher {
                         })
                     });
                     if let Err(err) = other {
-                        Self::show_error("Could not open the archive", err, cx);
+                        Self::show_error(crate::i18n::tr("Could not open the archive"), err, cx);
                     }
                 }
             },
@@ -787,7 +787,7 @@ impl Dispatcher {
             },
             |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not save the entry", err, cx);
+                    Self::show_error(crate::i18n::tr("Could not save the entry"), err, cx);
                 }
             },
         );
@@ -810,7 +810,7 @@ impl Dispatcher {
             move || corvene_git::archive::extract_to_temp(&git, &workdir, &level, &path, side),
             |result, cx| match result {
                 Ok(file) => cx.open_with_system(&file),
-                Err(err) => Self::show_error("Could not open the entry", err, cx),
+                Err(err) => Self::show_error(crate::i18n::tr("Could not open the entry"), err, cx),
             },
         );
     }
@@ -828,9 +828,9 @@ impl Dispatcher {
         crate::remote::spawn_bg(
             cx,
             move || -> Result<(), String> {
-                let entry = level
-                    .entry(&path)
-                    .ok_or_else(|| "The entry is not in the archive.".to_string())?;
+                let entry = level.entry(&path).ok_or_else(|| {
+                    crate::i18n::tr("The entry is not in the archive.").to_string()
+                })?;
                 let extract = |exists: bool, side| -> Result<PathBuf, String> {
                     if !exists {
                         return Ok(PathBuf::from("/dev/null"));
@@ -844,7 +844,7 @@ impl Dispatcher {
             },
             |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not open the diff tool", err, cx);
+                    Self::show_error(crate::i18n::tr("Could not open the diff tool"), err, cx);
                 }
             },
         );

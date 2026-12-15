@@ -43,8 +43,8 @@ impl Dispatcher {
         };
         let Some((endpoint, token, _)) = Self::api_for_repository(id, &github, cx) else {
             Self::show_error(
-                "Could not bypass push protection",
-                "You are not signed in to GitHub.",
+                crate::i18n::tr("Could not bypass push protection"),
+                crate::i18n::tr("You are not signed in to GitHub."),
                 cx,
             );
             return;
@@ -82,9 +82,10 @@ impl Dispatcher {
                     );
                 }
                 Err(err) => Self::show_error(
-                    "Could not bypass push protection",
-                    format!(
-                        "Unable to create push protection bypass.\n\n{err}\n\nTry again at: {bypass_url}"
+                    crate::i18n::tr("Could not bypass push protection"),
+                    crate::tr_format!(
+                        "Unable to create push protection bypass.\n\n{err}\n\nTry again at: {bypass_url}",
+                        "无法创建推送保护例外。\n\n{err}\n\n请前往 {bypass_url} 重试"
                     ),
                     cx,
                 ),
@@ -118,16 +119,18 @@ pub fn plain_remote_error(err: &corvene_git::GitError) -> Option<String> {
         return None;
     };
     if let Some(cause) = corvene_git::remote_read_failure_cause(stderr) {
-        return Some(format!(
+        return Some(crate::tr_format!(
             "Git could not talk to the remote: {cause}\n\nThis is not a problem with your \
-             credentials or SSH key.\n\n{err}"
+             credentials or SSH key.\n\n{err}",
+            "Git 无法连接远程仓库。{cause}\n\n请检查连接情况。凭据和 SSH 密钥没有导致此错误。\n\n{err}"
         ));
     }
     let branch = missing_remote_branch(stderr)?;
-    Some(format!(
+    Some(crate::tr_format!(
         "The branch \"{branch}\" no longer exists on the remote, so there is nothing to pull. \
          It may have been deleted after a merge. Push to publish it again, or switch to \
-         another branch."
+         another branch.",
+        "远程分支“{branch}”已不存在，无法拉取。它可能在合并后被删除。请推送以重新发布，或切换到其他分支。"
     ))
 }
 
@@ -139,11 +142,12 @@ pub fn plain_missing_remote_repository(
     url: &str,
     err: &corvene_git::GitError,
 ) -> String {
-    format!(
+    crate::tr_format!(
         "The repository of the remote \"{remote}\" ({url}) does not seem to exist anymore. It \
          may have been deleted, renamed or made private. Point the current branch at another \
          remote, or remove \"{remote}\" (git remote remove {remote}) if you no longer need \
-         it.\n\n{err}"
+         it.\n\n{err}",
+        "远程仓库“{remote}”（{url}）似乎已不存在，可能已删除、重命名或转为私有。请将当前分支指向其他远程仓库。如果不再需要“{remote}”，也可以移除它（git remote remove {remote}）。\n\n{err}"
     )
 }
 
@@ -164,9 +168,10 @@ pub fn plain_clone_error(err: &corvene_git::GitError, path: &std::path::Path) ->
     };
     denied.then(|| {
         let folder = path.parent().unwrap_or(path);
-        format!(
+        crate::tr_format!(
             "You do not have permission to create a folder in \"{}\". Choose a location you \
              can write to, such as a folder in your home directory.",
+            "你没有权限在“{}”中创建文件夹。请选择可写入的位置，例如主目录中的文件夹。",
             folder.display()
         )
     })

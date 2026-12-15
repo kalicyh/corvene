@@ -57,7 +57,7 @@ impl Render for ApplyPatchDialog {
                 .items_center()
                 .gap(SPACING_HALF())
                 .child(octicon(Octicon::CheckCircleFill, t.color_new).flex_none())
-                .child("The patch applies cleanly.")
+                .child(crate::tr("The patch applies cleanly."))
         } else {
             let reason = preview
                 .check_error
@@ -74,10 +74,10 @@ impl Render for ApplyPatchDialog {
                         .flex()
                         .flex_col()
                         .min_w_0()
-                        .child(
+                        .child(crate::tr(
                             "The patch does not apply cleanly. Corvene will try a three-way \
                              merge, which can leave conflicts for you to resolve.",
-                        )
+                        ))
                         .when_some(reason, |d, reason| {
                             d.child(
                                 div()
@@ -120,7 +120,7 @@ impl Render for ApplyPatchDialog {
                     .flex_none()
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
-                    .child("binary"),
+                    .child(crate::tr("binary")),
             };
             div()
                 .id(("apply-patch-file", ix))
@@ -164,7 +164,7 @@ impl Render for ApplyPatchDialog {
                 .child(checkbox_row(
                     "apply-patch-commits",
                     as_commits,
-                    "Create a commit for each patch (git am)",
+                    crate::tr("Create a commit for each patch (git am)"),
                     move |checked, _, cx| {
                         weak.update(cx, |this, cx| {
                             this.as_commits = checked;
@@ -193,8 +193,8 @@ impl Render for ApplyPatchDialog {
                             .child(self.name.clone()),
                     )
                     .child(div().text_color(t.text_secondary).child(match file_count {
-                        1 => "changes 1 file".to_string(),
-                        n => format!("changes {n} files"),
+                        1 => crate::tr("changes 1 file").to_string(),
+                        n => crate::tr_format!("changes {n} files", "更改 {n} 个文件"),
                     })),
             )
             .child(status)
@@ -205,14 +205,16 @@ impl Render for ApplyPatchDialog {
         let (repo, patch) = (self.repo, self.patch.clone());
         let label: SharedString = match (as_commits, commit_count) {
             (true, 1) => mac_or("Apply as Commit", "Apply as commit").into(),
-            (true, n) if IS_MAC => format!("Apply as {n} Commits").into(),
-            (true, n) => format!("Apply as {n} commits").into(),
+            (true, n) if IS_MAC => {
+                crate::tr_format!("Apply as {n} Commits", "应用为 {n} 个提交").into()
+            }
+            (true, n) => crate::tr_format!("Apply as {n} commits", "应用为 {n} 个提交").into(),
             (false, _) => mac_or("Apply Patch", "Apply patch").into(),
         };
         let buttons = vec![
             DialogButton {
                 id: "apply-patch-cancel",
-                label: "Cancel".into(),
+                label: crate::tr("Cancel").into(),
                 primary: false,
                 disabled: false,
                 on_click: Box::new(close),

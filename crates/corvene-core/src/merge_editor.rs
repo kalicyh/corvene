@@ -302,7 +302,9 @@ impl Dispatcher {
                 }) => {
                     session.previews = previews.map(Arc::new);
                     if inputs.entries.is_empty() {
-                        session.message = Some("This file is no longer in conflict.".to_string());
+                        session.message = Some(
+                            crate::i18n::tr("This file is no longer in conflict.").to_string(),
+                        );
                     }
                     let text: Arc<str> = Arc::from(inputs.working.as_deref().unwrap_or(""));
                     session.text = text.clone();
@@ -525,7 +527,11 @@ impl Dispatcher {
                     Self::show_conflicts(id, cx);
                 }
             }
-            Err(err) => Self::show_error("Could not mark the file as resolved", &err, cx),
+            Err(err) => Self::show_error(
+                crate::i18n::tr("Could not mark the file as resolved"),
+                &err,
+                cx,
+            ),
         }
     }
 

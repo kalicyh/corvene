@@ -33,10 +33,12 @@ impl Render for InvalidatedTokenDialog {
         let close = |_: &mut Window, cx: &mut App| Dispatcher::close_popup(cx);
         let enterprise = !self.account.is_dotcom();
         let content = paragraph(vec![
-            "Your account token has been invalidated and you have been signed out from your "
-                .into(),
+            crate::tr(
+                "Your account token has been invalidated and you have been signed out from your ",
+            )
+            .into(),
             Inline::Element(code_ref(self.account.host(), cx).into_any_element()),
-            " account. Do you want to sign in again?".into(),
+            crate::tr(" account. Do you want to sign in again?").into(),
         ]);
         dialog_with_kind(
             "invalidated-token",
@@ -46,14 +48,14 @@ impl Render for InvalidatedTokenDialog {
             vec![
                 DialogButton {
                     id: "invalidated-token-no",
-                    label: "No".into(),
+                    label: crate::tr("No").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 DialogButton {
                     id: "invalidated-token-yes",
-                    label: "Yes".into(),
+                    label: crate::tr("Yes").into(),
                     primary: true,
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
@@ -94,14 +96,14 @@ impl Render for WorkflowPushRejectedDialog {
             .flex_col()
             .gap(crate::theme::sizes::SPACING())
             .child(paragraph(vec![
-                "The push was rejected by the server for containing a modification to the workflow file "
+                crate::tr("The push was rejected by the server for containing a modification to the workflow file ")
                     .into(),
                 Inline::Element(code_ref(self.rejected_path.clone(), cx).into_any_element()),
-                ". In order to be able to push to workflow files Corvene needs to request additional permissions."
+                crate::tr(". In order to be able to push to workflow files Corvene needs to request additional permissions.")
                     .into(),
             ]))
             .child(paragraph(vec![
-                "Would you like to sign in again to grant Corvene permission to update workflow files?"
+                crate::tr("Would you like to sign in again to grant Corvene permission to update workflow files?")
                     .into(),
             ]));
         dialog_with_kind(
@@ -113,7 +115,7 @@ impl Render for WorkflowPushRejectedDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "workflow-push-rejected-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
@@ -179,15 +181,14 @@ impl Render for SamlReauthRequiredDialog {
             .flex()
             .flex_col()
             .gap(crate::theme::sizes::SPACING())
-            .child(paragraph(vec![format!(
-                "The \"{}\" organization has enabled or enforced SAML SSO. To access this \
+            .child(paragraph(vec![crate::tr_format!("The \"{}\" organization has enabled or enforced SAML SSO. To access this \
                  repository, you must sign in again and grant Corvene permission to access the \
-                 organization's repositories.",
+                 organization's repositories.", "组织“{}”已启用或强制使用 SAML SSO。请重新登录并授权 Corvene 访问该组织的仓库，然后再访问此仓库。",
                 self.organization
             )
             .into()]))
             .child(paragraph(vec![
-                "Would you like to sign in again to grant Corvene permission to access the repository?"
+                crate::tr("Would you like to sign in again to grant Corvene permission to access the repository?")
                     .into(),
             ]));
         dialog_with_kind(
@@ -199,7 +200,7 @@ impl Render for SamlReauthRequiredDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "saml-reauth-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

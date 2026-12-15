@@ -107,7 +107,7 @@ impl BlameView {
     fn header(&self, id: u64, blame: &BlameState, cx: &Context<Self>) -> Div {
         let t = cx.ghd();
         let revision = match (&blame.target.rev, &blame.commit) {
-            (None, _) => "Working tree".to_string(),
+            (None, _) => crate::tr("Working tree").to_string(),
             (Some(_), Some(sha)) => format!("at {}", &sha[..sha.len().min(7)]),
             (Some(rev), None) => format!("at {rev}"),
         };
@@ -115,10 +115,10 @@ impl BlameView {
             let (attributed, total) = (blame.result.attributed(), blame.result.lines.len());
             match (attributed * 100).checked_div(total) {
                 Some(percent) => (
-                    format!("Blaming… {percent}%"),
+                    crate::tr_format!("Blaming… {percent}%", "正在追溯… {percent}%"),
                     Some(attributed as f32 / total as f32),
                 ),
-                None => ("Blaming…".to_string(), None),
+                None => (crate::tr("Blaming…").to_string(), None),
             }
         });
         let options = self
@@ -156,7 +156,7 @@ impl BlameView {
                 d.child(
                     button(div().id("blame-back"))
                         .a11y_button("Back")
-                        .child("‹ Back")
+                        .child(crate::tr("‹ Back"))
                         .on_click(move |_, _, cx| Dispatcher::blame_back(id, cx)),
                 )
             })
@@ -164,7 +164,7 @@ impl BlameView {
                 div()
                     .flex_none()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Blame"),
+                    .child(crate::tr("Blame")),
             )
             .child(
                 div()
@@ -203,7 +203,7 @@ impl BlameView {
             }))
             .children(options.map(|options| {
                 button(div().id("blame-options"))
-                    .icon_button_label("Blame Options")
+                    .icon_button_label(crate::tr("Blame Options"))
                     .child(octicon(Octicon::Gear, t.text))
                     .child(octicon(Octicon::TriangleDown, t.text))
                     .on_mouse_down(MouseButton::Left, move |ev, window, cx| {
@@ -213,7 +213,7 @@ impl BlameView {
             }))
             .child(
                 button(div().id("blame-close"))
-                    .icon_button_label("Close Blame")
+                    .icon_button_label(crate::tr("Close Blame"))
                     .child(octicon(Octicon::X, t.text))
                     .on_click(move |_, _, cx| Dispatcher::close_blame(id, cx)),
             )
@@ -246,20 +246,24 @@ fn options_menu(
         })
     };
     let items = vec![
-        item("Ignore Whitespace", options.ignore_whitespace, |o, v| {
-            o.ignore_whitespace = v
-        }),
-        item("Detect Moved Lines", options.detect_moves, |o, v| {
-            o.detect_moves = v
-        }),
         item(
-            "Detect Lines Copied from Other Files",
+            crate::tr("Ignore Whitespace"),
+            options.ignore_whitespace,
+            |o, v| o.ignore_whitespace = v,
+        ),
+        item(
+            crate::tr("Detect Moved Lines"),
+            options.detect_moves,
+            |o, v| o.detect_moves = v,
+        ),
+        item(
+            crate::tr("Detect Lines Copied from Other Files"),
             options.detect_copies,
             |o, v| o.detect_copies = v,
         ),
         MenuItem::separator(),
         item(
-            "Skip Revisions in .git-blame-ignore-revs",
+            crate::tr("Skip Revisions in .git-blame-ignore-revs"),
             options.ignore_revs_file,
             |o, v| o.ignore_revs_file = v,
         ),
@@ -284,18 +288,18 @@ fn gutter_menu(
     let items = vec![
         MenuItem::new(
             if uncommitted {
-                "Show in Changes"
+                crate::tr("Show in Changes")
             } else {
-                "Show in History"
+                crate::tr("Show in History")
             },
             move |_, cx| Dispatcher::show_blamed_commit(id, show.clone(), cx),
         ),
-        MenuItem::new("Blame Previous Revision", move |_, cx| {
+        MenuItem::new(crate::tr("Blame Previous Revision"), move |_, cx| {
             Dispatcher::blame_previous_revision(id, line, top_line, cx)
         })
         .enabled(has_previous),
         MenuItem::separator(),
-        MenuItem::new("Copy SHA", move |_, cx| {
+        MenuItem::new(crate::tr("Copy SHA"), move |_, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(sha.clone()))
         })
         .enabled(!uncommitted),
@@ -351,7 +355,7 @@ impl Render for BlameView {
         let blame_for_header = blame.clone();
         let body = match (&blame.message, &blame.contents) {
             (Some(message), _) => Self::message(message.clone(), &t).into_any_element(),
-            (None, None) => Self::message("Loading…".to_string(), &t).into_any_element(),
+            (None, None) => Self::message(crate::tr("Loading…").to_string(), &t).into_any_element(),
             (None, Some(lines)) => {
                 let lines = lines.clone();
                 self.highlight(&blame.target.path, &lines, cx);
@@ -568,7 +572,7 @@ fn gutter_cell(
     let uncommitted = commit.is_uncommitted();
     // the summary on hover, with the old path across a rename
     let mut tip = if uncommitted {
-        "Not committed yet".to_string()
+        crate::tr("Not committed yet").to_string()
     } else {
         format!(
             "{}\n{} · {}",
@@ -587,7 +591,7 @@ fn gutter_cell(
                 div()
                     .text_color(t.text_secondary)
                     .italic()
-                    .child("Not committed yet"),
+                    .child(crate::tr("Not committed yet")),
             );
         }
         Dispatcher::request_avatar_for_email(&commit.author_email, cx);

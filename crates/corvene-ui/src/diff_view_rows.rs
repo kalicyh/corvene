@@ -74,12 +74,18 @@ impl RangeType {
             RangeType::Deletions => mac_or("Removed", "removed"),
             RangeType::Mixed => mac_or("Modified", "modified"),
         };
-        let plural = if lines > 1 { "s" } else { "" };
+        let plural = crate::plural_suffix(lines > 1);
         let suffix = if confirm { "…" } else { "" };
         if IS_MAC {
-            format!("Discard {kind} Line{plural}{suffix}")
+            crate::tr_format!(
+                "Discard {kind} Line{plural}{suffix}",
+                "丢弃{kind}行{plural}{suffix}"
+            )
         } else {
-            format!("Discard {kind} line{plural}{suffix}")
+            crate::tr_format!(
+                "Discard {kind} line{plural}{suffix}",
+                "丢弃{kind}行{plural}{suffix}"
+            )
         }
     }
 
@@ -92,11 +98,11 @@ impl RangeType {
             RangeType::Deletions => mac_or("Removed", "removed"),
             RangeType::Mixed => mac_or("Modified", "modified"),
         };
-        let plural = if lines > 1 { "s" } else { "" };
+        let plural = crate::plural_suffix(lines > 1);
         if IS_MAC {
-            format!("Stash {kind} Line{plural}")
+            crate::tr_format!("Stash {kind} Line{plural}", "贮藏{kind}行{plural}")
         } else {
-            format!("Stash {kind} line{plural}")
+            crate::tr_format!("Stash {kind} line{plural}", "贮藏{kind}行{plural}")
         }
     }
 }
@@ -950,19 +956,19 @@ fn expansion_handle(
     let (icon, title, target, direction) = match kind {
         HunkExpansionType::Up => (
             Octicon::FoldUp,
-            "Expand Up",
+            crate::tr("Expand Up"),
             row.hunk_index,
             ExpansionKind::Up,
         ),
         HunkExpansionType::Down => (
             Octicon::FoldDown,
-            "Expand Down",
+            crate::tr("Expand Down"),
             row.hunk_index.saturating_sub(1),
             ExpansionKind::Down,
         ),
         HunkExpansionType::Short => (
             Octicon::Fold,
-            "Expand All",
+            crate::tr("Expand All"),
             row.hunk_index,
             ExpansionKind::Up,
         ),
@@ -1037,15 +1043,19 @@ fn mark_bar(
                 t.diff_moved_bar
             };
             let tip = match (kind, counterpart) {
-                (DiffLineKind::Delete, Some(n)) => format!("Moved to line {n}"),
-                (DiffLineKind::Add, Some(n)) => format!("Moved from line {n}"),
-                _ => "Moved".to_string(),
+                (DiffLineKind::Delete, Some(n)) => {
+                    crate::tr_format!("Moved to line {n}", "移至第 {n} 行")
+                }
+                (DiffLineKind::Add, Some(n)) => {
+                    crate::tr_format!("Moved from line {n}", "从第 {n} 行移入")
+                }
+                _ => crate::tr("Moved").to_string(),
             };
             (color, tip)
         }
         LineMark::Stylistic => (
             t.diff_stylistic_bar,
-            "Stylistic change: only whitespace or formatting differs".to_string(),
+            crate::tr("Stylistic change: only whitespace or formatting differs").to_string(),
         ),
     };
     div()
@@ -1168,7 +1178,7 @@ pub fn render_row(ctx: &RowContext, ix: usize, row: &Row, cx: &App) -> AnyElemen
                 .italic()
                 .ml(zpx(4.))
                 .text_color(t.diff_alt_text)
-                .child("No newline at end of file")
+                .child(crate::tr("No newline at end of file"))
                 .into_any_element(),
         );
     }
@@ -2103,7 +2113,7 @@ fn split_content(
                 .italic()
                 .ml(zpx(4.))
                 .text_color(t.diff_alt_text)
-                .child("No newline at end of file")
+                .child(crate::tr("No newline at end of file"))
                 .into_any_element(),
         );
     }

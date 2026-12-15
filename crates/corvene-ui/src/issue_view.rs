@@ -60,7 +60,7 @@ impl IssueView {
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
         let comment = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder("Leave a comment")
+                .placeholder(crate::tr("Leave a comment"))
                 .rows(5)
         });
         cx.observe(&comment, |_, _, cx| cx.notify()).detach();
@@ -80,27 +80,32 @@ impl IssueView {
         let (id, row) = (s.id, &s.row);
         let number = row.number;
         let (state_text, state_icon, state_color) = if row.open {
-            ("Open", Octicon::IssueOpened, t.pr_open_icon)
+            (crate::tr("Open"), Octicon::IssueOpened, t.pr_open_icon)
         } else if row.not_planned() {
-            ("Closed as not planned", Octicon::Skip, t.text_secondary)
+            (
+                crate::tr("Closed as not planned"),
+                Octicon::Skip,
+                t.text_secondary,
+            )
         } else {
             (
-                "Closed",
+                crate::tr("Closed"),
                 Octicon::IssueClosed,
                 github_list::closed_color(&t),
             )
         };
         let opened = github_list::date_text(row.created_at.as_deref());
-        let mut meta = format!("{} opened this issue", row.author);
+        let mut meta = crate::tr_format!("{} opened this issue", "{} 创建了此议题", row.author);
         if !opened.is_empty() {
             meta.push(' ');
             meta.push_str(&opened);
         }
         if row.comments > 0 {
-            meta.push_str(&format!(
+            meta.push_str(&crate::tr_format!(
                 " • {} comment{}",
+                "• {} 条评论{}",
                 row.comments,
-                if row.comments == 1 { "" } else { "s" }
+                crate::plural_suffix(row.comments != 1)
             ));
         }
         let html_url = row.html_url.clone();
@@ -188,11 +193,10 @@ impl IssueView {
                                 }),
                             )
                             .child(
-                                button("issue-view-on-github", "View on GitHub", cx).on_click(
-                                    move |_, _, cx| {
+                                button("issue-view-on-github", crate::tr("View on GitHub"), cx)
+                                    .on_click(move |_, _, cx| {
                                         Dispatcher::open_issue_on_github(id, number, cx)
-                                    },
-                                ),
+                                    }),
                             )
                             .child(more),
                     ),
@@ -221,7 +225,7 @@ impl IssueView {
                                 .text_size(FONT_SIZE())
                                 .text_color(t.text_secondary)
                                 .child(octicon(Octicon::Lock, t.text_secondary))
-                                .child("Locked"),
+                                .child(crate::tr("Locked")),
                         )
                     }),
             )
@@ -280,12 +284,12 @@ impl IssueView {
                             MenuItem::new(
                                 if meta_loaded {
                                     if labels {
-                                        "No labels"
+                                        crate::tr("No labels")
                                     } else {
-                                        "No one to assign"
+                                        crate::tr("No one to assign")
                                     }
                                 } else {
-                                    "Loading…"
+                                    crate::tr("Loading…")
                                 },
                                 |_, _| {},
                             )
@@ -304,7 +308,7 @@ impl IssueView {
             .gap(zpx(4.))
             .child(picker(
                 "issue-labels-picker",
-                "Labels",
+                crate::tr("Labels"),
                 all_labels,
                 current_labels,
                 true,
@@ -314,7 +318,7 @@ impl IssueView {
                     div()
                         .text_size(FONT_SIZE_SM())
                         .text_color(t.text_secondary)
-                        .child("None yet"),
+                        .child(crate::tr("None yet")),
                 )
             })
             .children(row.labels.iter().enumerate().map(|(ix, label)| {
@@ -329,7 +333,7 @@ impl IssueView {
             .child(div().w(SPACING()))
             .child(picker(
                 "issue-assignees-picker",
-                "Assignees",
+                crate::tr("Assignees"),
                 all_assignees,
                 current_assignees,
                 false,
@@ -339,7 +343,7 @@ impl IssueView {
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
                     .child(if row.assignees.is_empty() {
-                        "No one assigned".to_string()
+                        crate::tr("No one assigned").to_string()
                     } else {
                         row.assignees.join(", ")
                     }),
@@ -355,7 +359,7 @@ impl IssueView {
             div()
                 .text_color(t.text_secondary)
                 .italic()
-                .child("No description provided.")
+                .child(crate::tr("No description provided."))
                 .into_any_element()
         } else {
             // `1333-markdown-math`
@@ -386,7 +390,7 @@ impl IssueView {
                     octicon(Octicon::SyncClockwise, t.text_secondary),
                     "issue-comments-spin",
                 )),
-                "Loading comments…",
+                crate::tr("Loading comments…"),
                 &t,
             ));
         } else if let Some(err) = &c.error {
@@ -398,23 +402,31 @@ impl IssueView {
                     .items_start()
                     .child(status_line(
                         Some(octicon(Octicon::Alert, t.text_secondary).into_any_element()),
-                        &format!("Could not load the comments: {err}"),
+                        &crate::tr_format!(
+                            "Could not load the comments: {err}",
+                            "无法加载评论。{err}"
+                        ),
                         &t,
                     ))
-                    .child(button("issue-comments-retry", "Retry", cx).on_click(
-                        move |_, _, cx| Dispatcher::load_issue_conversation(id, number, cx),
-                    )),
+                    .child(
+                        button("issue-comments-retry", crate::tr("Retry"), cx).on_click(
+                            move |_, _, cx| Dispatcher::load_issue_conversation(id, number, cx),
+                        ),
+                    ),
             );
         }
         if c.next_page.is_some() && !c.loading {
             let label = if c.loading_more {
-                "Loading…".to_string()
+                crate::tr("Loading…").to_string()
             } else {
                 let left = row.comments.saturating_sub(c.comments.len() as u64);
                 if left > 0 {
-                    format!("Load more comments ({left} hidden)")
+                    crate::tr_format!(
+                        "Load more comments ({left} hidden)",
+                        "加载更多评论（已隐藏 {left} 条）"
+                    )
                 } else {
-                    "Load more comments".to_string()
+                    crate::tr("Load more comments").to_string()
                 }
             };
             col = col.child(
@@ -427,7 +439,7 @@ impl IssueView {
         if row.locked {
             col = col.child(status_line(
                 Some(octicon(Octicon::Lock, t.text_secondary).into_any_element()),
-                "This conversation has been locked and limited to collaborators.",
+                crate::tr("This conversation has been locked and limited to collaborators."),
                 &t,
             ));
         }
@@ -445,7 +457,7 @@ impl IssueView {
             div()
                 .italic()
                 .text_color(cx.ghd().text_secondary)
-                .child("No description provided.")
+                .child(crate::tr("No description provided."))
                 .into_any_element()
         } else {
             crate::markdown::github_markdown(
@@ -566,7 +578,7 @@ impl IssueView {
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Add a comment"),
+                    .child(crate::tr("Add a comment")),
             )
             .child(editor)
             .child(
@@ -584,14 +596,18 @@ impl IssueView {
                     })
                     .child(state_button)
                     .child(
-                        primary_button("issue-comment-post", "Comment", !can_comment, cx).on_click(
-                            move |_, _, cx| {
-                                if can_comment {
-                                    let text = take_text(cx);
-                                    Dispatcher::comment_on_issue(id, number, text, None, cx)
-                                }
-                            },
-                        ),
+                        primary_button(
+                            "issue-comment-post",
+                            crate::tr("Comment"),
+                            !can_comment,
+                            cx,
+                        )
+                        .on_click(move |_, _, cx| {
+                            if can_comment {
+                                let text = take_text(cx);
+                                Dispatcher::comment_on_issue(id, number, text, None, cx)
+                            }
+                        }),
                     ),
             )
     }
@@ -792,7 +808,7 @@ impl Render for IssueView {
                 .justify_center()
                 .text_color(t.text_secondary)
                 .child(if loaded {
-                    "Select an issue to see it here"
+                    crate::tr("Select an issue to see it here")
                 } else {
                     ""
                 })

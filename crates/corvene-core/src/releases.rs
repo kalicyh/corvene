@@ -176,7 +176,7 @@ pub fn local_release_notes(commits: &[Commit]) -> String {
         out.push_str("* ");
         out.push_str(commit.summary.trim());
         if !commit.author.name.trim().is_empty() {
-            out.push_str(" by ");
+            out.push_str(crate::i18n::tr(" by "));
             out.push_str(commit.author.name.trim());
         }
         out.push('\n');
@@ -487,9 +487,10 @@ impl Dispatcher {
         };
         let Some((endpoint, token, _)) = Self::api_for_repository(id, &gh, cx) else {
             Self::show_error(
-                "Could not create release",
-                format!(
+                crate::i18n::tr("Could not create release"),
+                crate::tr_format!(
                     "Sign in to {} first.",
+                    "请先登录 {}。",
                     corvene_github::Endpoint::from_api_base(&gh.endpoint).host()
                 ),
                 cx,
@@ -519,8 +520,8 @@ impl Dispatcher {
         };
         let Some(remote) = remote else {
             Self::show_error(
-                "Could not create release",
-                "The repository has no remote to publish the tag to.",
+                crate::i18n::tr("Could not create release"),
+                crate::i18n::tr("The repository has no remote to publish the tag to."),
                 cx,
             );
             return;
@@ -540,7 +541,13 @@ impl Dispatcher {
                         &draft.tag,
                         askpass.as_ref(),
                     )
-                    .map_err(|e| format!("Could not push the tag {}: {e}", draft.tag))?;
+                    .map_err(|e| {
+                        crate::tr_format!(
+                            "Could not push the tag {}: {e}",
+                            "无法推送标签 {}。{e}",
+                            draft.tag
+                        )
+                    })?;
                 } else if draft.new_tag
                     && let Some(sha) = &draft.target_sha
                 {
@@ -553,8 +560,9 @@ impl Dispatcher {
                             })
                             .unwrap_or(true);
                     if !on_remote {
-                        return Err(format!(
+                        return Err(crate::tr_format!(
                             "Push the branch first: {} is not on {} yet, so GitHub cannot tag it.",
+                            "请先推送分支。{} 尚未出现在 {} 上，GitHub 无法为其创建标签。",
                             &sha[..sha.len().min(7)],
                             remote.name
                         ));
@@ -604,7 +612,7 @@ impl Dispatcher {
                     Self::refresh_repository(id, cx);
                     Self::load_branch_list_tags(id, cx);
                 }
-                Err(err) => Self::show_error("Could not create release", err, cx),
+                Err(err) => Self::show_error(crate::i18n::tr("Could not create release"), err, cx),
             },
         );
     }

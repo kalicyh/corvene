@@ -56,19 +56,21 @@ impl Render for MoveToApplicationsFolderDialog {
                     cx.notify();
                 }),
             )
-            .child(format!(
+            .child(crate::tr_format!(
                 "We've detected that you're not running {name} from the Applications folder of \
                  your machine. This could cause problems with the app, including impacting your \
-                 ability to sign in."
+                 ability to sign in.",
+                "检测到 {name} 未从本机的“应用程序”文件夹运行，可能会出现无法登录等问题。"
             ))
-            .child(format!(
+            .child(crate::tr_format!(
                 "Do you want to move {name} to the Applications folder now? This will also \
-                 restart the app."
+                 restart the app.",
+                "现在将 {name} 移至“应用程序”文件夹吗？应用也将重新启动。"
             ))
             .child(checkbox_row_focus(
                 "move-to-applications-dont-ask",
                 !ask_again,
-                "Do not show this message again",
+                crate::tr("Do not show this message again"),
                 self.focus_visible,
                 move |checked, _, cx| {
                     weak.update(cx, |this, cx| {
@@ -90,12 +92,15 @@ impl Render for MoveToApplicationsFolderDialog {
             "move-to-applications-folder",
             DialogKind::Warning,
             backdrop_dismissable,
-            format!("Move {name} to the Applications folder?"),
+            crate::tr_format!(
+                "Move {name} to the Applications folder?",
+                "将 {name} 移至“应用程序”文件夹？"
+            ),
             content,
             vec![
                 DialogButton {
                     id: "move-to-applications-not-now",
-                    label: "Not Now".into(),
+                    label: crate::tr("Not Now").into(),
                     primary: false,
                     disabled: false,
                     // `onNotNow`
@@ -106,7 +111,7 @@ impl Render for MoveToApplicationsFolderDialog {
                 },
                 DialogButton {
                     id: "move-to-applications-ok",
-                    label: "Move and Restart".into(),
+                    label: crate::tr("Move and Restart").into(),
                     primary: true,
                     disabled: false,
                     // `onSubmit`

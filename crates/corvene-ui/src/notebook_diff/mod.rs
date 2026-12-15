@@ -359,10 +359,10 @@ impl NotebookDiffView {
             cx,
         );
         self.notice = (!ok).then(|| {
-            SharedString::from(
+            SharedString::from(crate::tr(
                 "This change cannot be committed on its own without breaking the notebook's \
                  JSON. Select the cell next to it too, or use the JSON view.",
-            )
+            ))
         });
         cx.notify();
     }
@@ -395,8 +395,8 @@ impl NotebookDiffView {
             }
             Err(_) => {
                 self.notice = Some(
-                    "This change cannot be discarded on its own without breaking the notebook's \
-                     JSON."
+                    crate::tr("This change cannot be discarded on its own without breaking the notebook's \
+                     JSON.")
                         .into(),
                 );
             }
@@ -449,17 +449,29 @@ impl NotebookDiffView {
                     parts.push(format!("{n} {}", if n == 1 { one } else { many }));
                 }
             };
-            push(s.modified, "cell changed", "cells changed");
-            push(s.added, "added", "added");
-            push(s.deleted, "removed", "removed");
+            push(
+                s.modified,
+                crate::tr("cell changed"),
+                crate::tr("cells changed"),
+            );
+            push(s.added, crate::tr("added"), crate::tr("added"));
+            push(s.deleted, crate::tr("removed"), crate::tr("removed"));
             push(s.moved, "moved", "moved");
-            push(s.outputs, "output changed", "outputs changed");
-            push(s.hidden, "hidden change", "hidden changes");
+            push(
+                s.outputs,
+                crate::tr("output changed"),
+                crate::tr("outputs changed"),
+            );
+            push(
+                s.hidden,
+                crate::tr("hidden change"),
+                crate::tr("hidden changes"),
+            );
             if parts.is_empty() {
-                parts.push("No changes to the cells".into());
+                parts.push(crate::tr("No changes to the cells").into());
             }
         } else {
-            parts.push("Comparing cells…".into());
+            parts.push(crate::tr("Comparing cells…").into());
         }
         let any_change = summary.is_some_and(|s| s.modified + s.added + s.deleted + s.moved > 0);
         let chip = |id: &'static str, label: &'static str, shown: bool, tip: &'static str| {
@@ -564,36 +576,36 @@ impl NotebookDiffView {
                     .child(
                         chip(
                             "notebook-show-counts",
-                            "Execution counts",
+                            crate::tr("Execution counts"),
                             !filters.hide_execution_counts,
-                            "Show execution count changes",
+                            crate::tr("Show execution count changes"),
                         )
                         .on_click(set(|f| f.hide_execution_counts = !f.hide_execution_counts)),
                     )
                     .child(
                         chip(
                             "notebook-show-metadata",
-                            "Metadata",
+                            crate::tr("Metadata"),
                             !filters.hide_metadata,
-                            "Show metadata changes",
+                            crate::tr("Show metadata changes"),
                         )
                         .on_click(set(|f| f.hide_metadata = !f.hide_metadata)),
                     )
                     .child(
                         chip(
                             "notebook-show-outputs",
-                            "Outputs",
+                            crate::tr("Outputs"),
                             !filters.hide_outputs,
-                            "Show outputs",
+                            crate::tr("Show outputs"),
                         )
                         .on_click(set(|f| f.hide_outputs = !f.hide_outputs)),
                     )
                     .child(
                         chip(
                             "notebook-show-unchanged",
-                            "Unchanged cells",
+                            crate::tr("Unchanged cells"),
                             !filters.collapse_unchanged,
-                            "Show the cells that did not change",
+                            crate::tr("Show the cells that did not change"),
                         )
                         .on_click(set(|f| f.collapse_unchanged = !f.collapse_unchanged)),
                     )
@@ -601,19 +613,21 @@ impl NotebookDiffView {
                         button(
                             "notebook-previous-change",
                             Octicon::ChevronUp,
-                            "Previous Change",
+                            crate::tr("Previous Change"),
                         )
                         .when(any_change, |d| {
                             d.on_click(cx.listener(|this, _, _, cx| this.step_change(false, cx)))
                         }),
                     )
                     .child(
-                        button("notebook-next-change", Octicon::ChevronDown, "Next Change").when(
-                            any_change,
-                            |d| {
-                                d.on_click(cx.listener(|this, _, _, cx| this.step_change(true, cx)))
-                            },
-                        ),
+                        button(
+                            "notebook-next-change",
+                            Octicon::ChevronDown,
+                            crate::tr("Next Change"),
+                        )
+                        .when(any_change, |d| {
+                            d.on_click(cx.listener(|this, _, _, cx| this.step_change(true, cx)))
+                        }),
                     ),
             )
             .when_some(kernel, |d, (old, new)| {
@@ -625,8 +639,9 @@ impl NotebookDiffView {
                         .text_size(FONT_SIZE_SM())
                         .bg(t.file_warning_background)
                         .text_color(t.file_warning)
-                        .child(format!(
+                        .child(crate::tr_format!(
                             "Kernel changed: {} → {}",
+                            "内核已更改（{} → {}）",
                             old.as_deref().unwrap_or("none"),
                             new.as_deref().unwrap_or("none")
                         )),
@@ -745,7 +760,10 @@ impl Shared {
         let t = cx.ghd().clone();
         let mut lines: Vec<String> = Vec::new();
         if let Some((old, new)) = &self.aligned.language {
-            lines.push(format!("Language: {old} → {new}"));
+            lines.push(crate::tr_format!(
+                "Language: {old} → {new}",
+                "语言从 {old} 变为 {new}"
+            ));
         }
         if let Some(((a, b), (c, d))) = self.aligned.format {
             lines.push(format!("nbformat {a}.{b} → {c}.{d}"));
@@ -798,7 +816,7 @@ impl Shared {
                                     weak.update(cx, |this, cx| this.toggle_outside(cx)).ok();
                                 })
                             }))
-                            .child("Notebook"),
+                            .child(crate::tr("Notebook")),
                     )
                     .children(lines.into_iter().map(|l| {
                         div()
@@ -827,7 +845,7 @@ impl Render for NotebookDiffView {
                 .items_center()
                 .justify_center()
                 .text_color(t.text_secondary)
-                .child("Comparing the notebook's cells…")
+                .child(crate::tr("Comparing the notebook's cells…"))
                 .into_any_element(),
             Some(aligned) => {
                 let (previous, current) = match &*self.diff {

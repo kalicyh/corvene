@@ -35,10 +35,10 @@ pub struct SignInHostDialog {
 /// The dialog's title.
 pub fn title(kind: HostKind) -> &'static str {
     match kind {
-        HostKind::GitHub => "Sign in to GitHub.com",
-        HostKind::GitLab => "Sign in to GitLab",
-        HostKind::Gitea => "Sign in to Gitea or Forgejo",
-        HostKind::Bitbucket => "Sign in to Bitbucket",
+        HostKind::GitHub => crate::tr("Sign in to GitHub.com"),
+        HostKind::GitLab => crate::tr("Sign in to GitLab"),
+        HostKind::Gitea => crate::tr("Sign in to Gitea or Forgejo"),
+        HostKind::Bitbucket => crate::tr("Sign in to Bitbucket"),
     }
 }
 
@@ -46,21 +46,21 @@ pub fn title(kind: HostKind) -> &'static str {
 pub fn token_help(kind: HostKind) -> &'static str {
     match kind {
         HostKind::GitHub => {
-            "Create a token with the repo, workflow, read:user and user:email scopes."
+            crate::tr("Create a token with the repo, workflow, read:user and user:email scopes.")
         }
-        HostKind::GitLab => {
+        HostKind::GitLab => crate::tr(
             "Create a personal access token with the api, read_user and write_repository \
-             scopes, then paste it here."
-        }
-        HostKind::Gitea => {
+             scopes, then paste it here.",
+        ),
+        HostKind::Gitea => crate::tr(
             "Create an access token with read and write access to repositories and read \
-             access to the user, then paste it here."
-        }
-        HostKind::Bitbucket => {
+             access to the user, then paste it here.",
+        ),
+        HostKind::Bitbucket => crate::tr(
             "Create an Atlassian API token for Bitbucket with the read:user, \
              read:repository, write:repository, read:pullrequest and write:pullrequest \
-             scopes, then enter it with your Atlassian account's email."
-        }
+             scopes, then enter it with your Atlassian account's email.",
+        ),
     }
 }
 
@@ -92,7 +92,7 @@ impl SignInHostDialog {
             .map(|app| app.client_id)
             .unwrap_or_default();
         let client_id = cx.new(|cx| {
-            let mut input = InputState::new(window, cx).placeholder("Application ID");
+            let mut input = InputState::new(window, cx).placeholder(crate::tr("Application ID"));
             input.set_value(built_in, window, cx);
             input
         });
@@ -223,7 +223,7 @@ impl Render for SignInHostDialog {
 
         let address_field = (kind != HostKind::Bitbucket).then(|| {
             labeled(
-                "Server address",
+                crate::tr("Server address"),
                 text_box("sign-in-host-address", &self.address, None, window, cx),
                 cx,
             )
@@ -234,12 +234,14 @@ impl Render for SignInHostDialog {
                 .flex()
                 .flex_col()
                 .gap(SPACING())
-                .child(format!(
+                .child(crate::tr_format!(
                     "Authorise Corvene on the {host_name} page that opened in your browser. It \
-                     sends you back here when you are done."
+                     sends you back here when you are done.",
+                    "请在浏览器打开的 {host_name} 页面中授权 Corvene。完成后将返回这里。"
                 ))
-                .child(div().text_color(t.text_secondary).child(format!(
-                    "Waiting for {host_name} to send the sign-in back to Corvene…"
+                .child(div().text_color(t.text_secondary).child(crate::tr_format!(
+                    "Waiting for {host_name} to send the sign-in back to Corvene…",
+                    "正在等待 {host_name} 将登录结果返回 Corvene…"
                 )))
                 .into_any_element()
         } else {
@@ -257,27 +259,31 @@ impl Render for SignInHostDialog {
                         .when_some(token_url, |d, url| {
                             d.child(
                                 div().flex().child(
-                                    button("sign-in-host-create-token", "Create a token", cx)
-                                        .child(
-                                            octicon(Octicon::LinkExternal, t.secondary_button_text)
-                                                .ml(SPACING_HALF()),
-                                        )
-                                        .on_click(move |_, _, cx| Dispatcher::open_url(&url, cx)),
+                                    button(
+                                        "sign-in-host-create-token",
+                                        crate::tr("Create a token"),
+                                        cx,
+                                    )
+                                    .child(
+                                        octicon(Octicon::LinkExternal, t.secondary_button_text)
+                                            .ml(SPACING_HALF()),
+                                    )
+                                    .on_click(move |_, _, cx| Dispatcher::open_url(&url, cx)),
                                 ),
                             )
                         })
                         .when(kind == HostKind::Bitbucket, |d| {
                             d.child(labeled(
-                                "Atlassian account email",
+                                crate::tr("Atlassian account email"),
                                 text_box("sign-in-host-email", &self.email, None, window, cx),
                                 cx,
                             ))
                         })
                         .child(labeled(
                             match kind {
-                                HostKind::Bitbucket => "API token",
-                                HostKind::Gitea => "Access token",
-                                _ => "Personal access token",
+                                HostKind::Bitbucket => crate::tr("API token"),
+                                HostKind::Gitea => crate::tr("Access token"),
+                                _ => crate::tr("Personal access token"),
                             },
                             password_text_box("sign-in-host-token", &self.token, window, cx),
                             cx,
@@ -310,13 +316,12 @@ impl Render for SignInHostDialog {
                         .flex_col()
                         .gap(SPACING())
                         .children(address_field)
-                        .child(format!(
-                            "Corvene will open {host_name} in your browser. Authorise Corvene \
-                             there to sign in."
+                        .child(crate::tr_format!("Corvene will open {host_name} in your browser. Authorise Corvene \
+                             there to sign in.", "Corvene 将在浏览器中打开 {host_name}。请在那里授权 Corvene 以登录。"
                         ))
                         .when(kind != HostKind::Bitbucket, |d| {
                             d.child(labeled(
-                                "OAuth application ID",
+                                crate::tr("OAuth application ID"),
                                 text_box(
                                     "sign-in-host-client-id",
                                     &self.client_id,
@@ -327,9 +332,8 @@ impl Render for SignInHostDialog {
                                 cx,
                             ))
                             .child(
-                                div().text_color(t.text_secondary).child(format!(
-                                    "Register an application on the server with the redirect URI \
-                                     http://127.0.0.1/{}{}, not confidential, then enter its ID.",
+                                div().text_color(t.text_secondary).child(crate::tr_format!("Register an application on the server with the redirect URI \
+                                     http://127.0.0.1/{}{}, not confidential, then enter its ID.", "在服务器上注册非机密应用，将重定向 URI 设为 http://127.0.0.1/{}{}，然后输入应用 ID。",
                                     if scopes.is_empty() {
                                         ""
                                     } else {
@@ -386,7 +390,7 @@ impl Render for SignInHostDialog {
         };
         let mut buttons = vec![DialogButton {
             id: "sign-in-host-cancel",
-            label: "Cancel".into(),
+            label: crate::tr("Cancel").into(),
             primary: false,
             disabled: false,
             on_click: Box::new(close),

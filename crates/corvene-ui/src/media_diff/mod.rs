@@ -611,7 +611,7 @@ fn format_delta(d: f64) -> String {
     if d >= 60. {
         format!("{sign}{}", format_time(d))
     } else {
-        format!("{sign}{d:.1} s")
+        crate::tr_format!("{sign}{d:.1} s", "{sign}{d:.1} 秒")
     }
 }
 
@@ -621,25 +621,37 @@ impl MediaDiffView {
         match (self.kind(), self.compares()) {
             (MediaKind::Video, true) => vec![
                 ("2-up", Mode::Video(VideoDiffMode::TwoUp)),
-                ("Swipe", Mode::Video(VideoDiffMode::Swipe)),
-                ("Onion Skin", Mode::Video(VideoDiffMode::OnionSkin)),
-                ("Difference", Mode::Video(VideoDiffMode::Difference)),
-                ("Info", Mode::Video(VideoDiffMode::Info)),
+                (crate::tr("Swipe"), Mode::Video(VideoDiffMode::Swipe)),
+                (
+                    crate::tr("Onion Skin"),
+                    Mode::Video(VideoDiffMode::OnionSkin),
+                ),
+                (
+                    crate::tr("Difference"),
+                    Mode::Video(VideoDiffMode::Difference),
+                ),
+                (crate::tr("Info"), Mode::Video(VideoDiffMode::Info)),
             ],
             (MediaKind::Video, false) => vec![
-                ("Video", Mode::Video(VideoDiffMode::TwoUp)),
-                ("Info", Mode::Video(VideoDiffMode::Info)),
+                (crate::tr("Video"), Mode::Video(VideoDiffMode::TwoUp)),
+                (crate::tr("Info"), Mode::Video(VideoDiffMode::Info)),
             ],
             (MediaKind::Audio, true) => vec![
-                ("Stacked", Mode::Audio(AudioDiffMode::Stacked)),
-                ("Overlay", Mode::Audio(AudioDiffMode::Overlay)),
-                ("Spectrogram", Mode::Audio(AudioDiffMode::Spectrogram)),
-                ("Info", Mode::Audio(AudioDiffMode::Info)),
+                (crate::tr("Stacked"), Mode::Audio(AudioDiffMode::Stacked)),
+                (crate::tr("Overlay"), Mode::Audio(AudioDiffMode::Overlay)),
+                (
+                    crate::tr("Spectrogram"),
+                    Mode::Audio(AudioDiffMode::Spectrogram),
+                ),
+                (crate::tr("Info"), Mode::Audio(AudioDiffMode::Info)),
             ],
             (MediaKind::Audio, false) => vec![
-                ("Waveform", Mode::Audio(AudioDiffMode::Stacked)),
-                ("Spectrogram", Mode::Audio(AudioDiffMode::Spectrogram)),
-                ("Info", Mode::Audio(AudioDiffMode::Info)),
+                (crate::tr("Waveform"), Mode::Audio(AudioDiffMode::Stacked)),
+                (
+                    crate::tr("Spectrogram"),
+                    Mode::Audio(AudioDiffMode::Spectrogram),
+                ),
+                (crate::tr("Info"), Mode::Audio(AudioDiffMode::Info)),
             ],
         }
     }
@@ -803,9 +815,9 @@ impl MediaDiffView {
         if analysed {
             chips.push((
                 match changes.len() {
-                    0 => "No changes found".to_string(),
+                    0 => crate::tr("No changes found").to_string(),
                     1 => "1 change".to_string(),
-                    n => format!("{n} changes"),
+                    n => crate::tr_format!("{n} changes", "{n} 处更改"),
                 },
                 false,
             ));
@@ -919,7 +931,7 @@ impl MediaDiffView {
                     (false, Some(at)) => chip
                         .cursor_pointer()
                         .hover(|d| d.bg(t.box_hover_background))
-                        .ghd_tooltip("Go to the first change (])")
+                        .ghd_tooltip(crate::tr("Go to the first change (])"))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.seek(at, cx);
                             this.reveal(at);
@@ -970,10 +982,13 @@ impl MediaDiffView {
                     d.cursor_pointer().hover(move |s| s.bg(hover))
                 })
                 .when(!enabled, |d| d.opacity(0.5))
-                .a11y_button(format!("Hear the {label} version"))
+                .a11y_button(crate::tr_format!(
+                    "Hear the {label} version",
+                    "试听{label}版本"
+                ))
                 .ghd_tooltip(match side {
-                    Side::Old => "Hear the old version (A)",
-                    Side::New => "Hear the new version (B)",
+                    Side::Old => crate::tr("Hear the old version (A)"),
+                    Side::New => crate::tr("Hear the new version (B)"),
                 })
                 .child(div().size(zpx(7.)).rounded_full().bg(color))
                 .child(label)
@@ -1005,7 +1020,11 @@ impl MediaDiffView {
                 })
                 .size_full(),
             )
-            .ghd_tooltip(format!("Volume {}%", (volume * 100.).round()))
+            .ghd_tooltip(crate::tr_format!(
+                "Volume {}%",
+                "音量 {}%",
+                (volume * 100.).round()
+            ))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, ev: &MouseDownEvent, _, cx| {
@@ -1040,7 +1059,7 @@ impl MediaDiffView {
                 self.icon_button(
                     "media-prev-change",
                     Octicon::MediaPrevChange,
-                    "Previous change ([)",
+                    crate::tr("Previous change ([)"),
                     false,
                     changes,
                     cx,
@@ -1067,9 +1086,9 @@ impl MediaDiffView {
                         Octicon::MediaPlay
                     },
                     if playing {
-                        "Pause (Space)"
+                        crate::tr("Pause (Space)")
                     } else {
-                        "Play (Space)"
+                        crate::tr("Play (Space)")
                     },
                     false,
                     duration > 0.,
@@ -1093,7 +1112,7 @@ impl MediaDiffView {
                 self.icon_button(
                     "media-next-change",
                     Octicon::MediaNextChange,
-                    "Next change (])",
+                    crate::tr("Next change (])"),
                     false,
                     changes,
                     cx,
@@ -1129,9 +1148,17 @@ impl MediaDiffView {
                         .rounded(BORDER_RADIUS())
                         .border_1()
                         .border_color(t.box_border)
-                        .child(listen(Side::Old, "Old", self.diff.previous.is_some()))
+                        .child(listen(
+                            Side::Old,
+                            crate::tr("Old"),
+                            self.diff.previous.is_some(),
+                        ))
                         .child(div().w(px(1.)).h_full().bg(t.box_border))
-                        .child(listen(Side::New, "New", self.diff.current.is_some())),
+                        .child(listen(
+                            Side::New,
+                            crate::tr("New"),
+                            self.diff.current.is_some(),
+                        )),
                 )
             })
             .child(
@@ -1139,9 +1166,11 @@ impl MediaDiffView {
                     "media-loop",
                     Octicon::MediaLoop,
                     if self.player.loop_range().is_some() {
-                        "Stop looping the range (L); shift-drag the timeline to change it"
+                        crate::tr(
+                            "Stop looping the range (L); shift-drag the timeline to change it",
+                        )
                     } else {
-                        "Loop (L); shift-drag the timeline to loop a range"
+                        crate::tr("Loop (L); shift-drag the timeline to loop a range")
                     },
                     looping,
                     true,
@@ -1168,8 +1197,10 @@ impl MediaDiffView {
                     })
                     .cursor_pointer()
                     .hover(|d| d.bg(t.box_hover_background))
-                    .a11y_button("Playback speed")
-                    .ghd_tooltip("Speed: click for faster, shift-click for slower (< / >)")
+                    .a11y_button(crate::tr("Playback speed"))
+                    .ghd_tooltip(crate::tr(
+                        "Speed: click for faster, shift-click for slower (< / >)",
+                    ))
                     .child(format!("{}\u{00d7}", trim_speed(speed)))
                     .on_click(cx.listener(|this, ev: &ClickEvent, _, cx| {
                         let slower = ev.modifiers().shift;
@@ -1191,7 +1222,11 @@ impl MediaDiffView {
                         } else {
                             Octicon::MediaVolume
                         },
-                        if muted { "Unmute (M)" } else { "Mute (M)" },
+                        if muted {
+                            crate::tr("Unmute (M)")
+                        } else {
+                            crate::tr("Mute (M)")
+                        },
                         false,
                         true,
                         cx,
@@ -1344,9 +1379,15 @@ pub(crate) fn undecodable(
             .unwrap_or("this")
             .to_ascii_uppercase();
         if corvene_core::corvene_media::ffmpeg_available() {
-            format!("This {ext} file could not be decoded.")
+            crate::tr_format!(
+                "This {ext} file could not be decoded.",
+                "无法解码此 {ext} 文件。"
+            )
         } else {
-            format!("Nothing on this system plays {ext} files. Install ffmpeg to preview them.")
+            crate::tr_format!(
+                "Nothing on this system plays {ext} files. Install ffmpeg to preview them.",
+                "此系统无法播放 {ext} 文件。安装 ffmpeg 即可预览。"
+            )
         }
     })
 }

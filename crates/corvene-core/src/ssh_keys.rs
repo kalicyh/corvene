@@ -67,9 +67,13 @@ pub fn default_key_title() -> String {
 fn upload_error(err: &corvene_github::GitHubError) -> String {
     match err {
         corvene_github::GitHubError::Api { status: 422, .. } => {
-            "GitHub already has this key (on this account or another one).".to_string()
+            crate::i18n::tr("GitHub already has this key (on this account or another one).")
+                .to_string()
         }
-        other => format!("Could not add the key to GitHub: {other}"),
+        other => crate::tr_format!(
+            "Could not add the key to GitHub: {other}",
+            "无法将密钥添加到 GitHub。{other}"
+        ),
     }
 }
 
@@ -94,7 +98,7 @@ impl Dispatcher {
     pub fn create_ssh_key_with(options: SshKeyOptions, cx: &mut dyn Host) {
         Self::close_popup_if(|p| matches!(p, Popup::CreateSshKey), cx);
         let git = Self::state(cx).read(cx).git.clone();
-        Self::set_ssh_key_state(Some("Creating the key…"), None, cx);
+        Self::set_ssh_key_state(Some(crate::i18n::tr("Creating the key…")), None, cx);
         let upload = options.upload.clone();
         spawn_bg(
             cx,
@@ -109,28 +113,38 @@ impl Dispatcher {
                     && let Some(file) = corvene_platform::ssh_key::ssh_key_file()
                     && let Err(err) = corvene_platform::ssh_key::add_to_agent(&file, passphrase)
                 {
-                    notes.push(format!("Could not add it to ssh-agent: {err}"));
+                    notes.push(crate::tr_format!(
+                        "Could not add it to ssh-agent: {err}",
+                        "无法添加到 ssh-agent。{err}"
+                    ));
                 }
                 if cfg!(target_os = "macos")
                     && options.remember_in_keychain
                     && passphrase.is_some()
                     && let Err(err) = corvene_platform::ssh_key::remember_in_keychain()
                 {
-                    notes.push(format!("Could not update ~/.ssh/config: {err}"));
+                    notes.push(crate::tr_format!(
+                        "Could not update ~/.ssh/config: {err}",
+                        "无法更新 ~/.ssh/config。{err}"
+                    ));
                 }
                 Ok::<_, String>(notes)
             },
             move |result, cx| match result {
                 Err(err) => {
                     Self::set_ssh_key_state(None, None, cx);
-                    Self::show_error("Could not create an SSH key", err, cx);
+                    Self::show_error(crate::i18n::tr("Could not create an SSH key"), err, cx);
                 }
                 Ok(notes) => {
                     info!("ssh key created");
                     let text = if notes.is_empty() {
-                        "Created ~/.ssh/id_ed25519.".to_string()
+                        crate::i18n::tr("Created ~/.ssh/id_ed25519.").to_string()
                     } else {
-                        format!("Created ~/.ssh/id_ed25519. {}", notes.join(" "))
+                        crate::tr_format!(
+                            "Created ~/.ssh/id_ed25519. {}",
+                            "已创建 ~/.ssh/id_ed25519。{}",
+                            notes.join(" ")
+                        )
                     };
                     Self::set_ssh_key_state(None, Some((notes.is_empty(), text)), cx);
                     if let Some((endpoint, title)) = upload {
@@ -144,18 +158,28 @@ impl Dispatcher {
     /// Add to ssh-agent: `ssh-add` the key in use (a key with a passphrase
     /// fails here; Create SSH Key adds a new one with its passphrase).
     pub fn add_ssh_key_to_agent(cx: &mut dyn Host) {
-        Self::set_ssh_key_state(Some("Adding the key to ssh-agent…"), None, cx);
+        Self::set_ssh_key_state(
+            Some(crate::i18n::tr("Adding the key to ssh-agent…")),
+            None,
+            cx,
+        );
         spawn_bg(
             cx,
             || {
                 let file = corvene_platform::ssh_key::ssh_key_file()
-                    .ok_or_else(|| "no home directory".to_string())?;
+                    .ok_or_else(|| crate::i18n::tr("no home directory").to_string())?;
                 corvene_platform::ssh_key::add_to_agent(&file, None)
             },
             |result, cx| {
                 let status = match result {
-                    Ok(()) => (true, "Added to ssh-agent.".to_string()),
-                    Err(err) => (false, format!("Could not add it to ssh-agent: {err}")),
+                    Ok(()) => (true, crate::i18n::tr("Added to ssh-agent.").to_string()),
+                    Err(err) => (
+                        false,
+                        crate::tr_format!(
+                            "Could not add it to ssh-agent: {err}",
+                            "无法添加到 ssh-agent。{err}"
+                        ),
+                    ),
                 };
                 Self::set_ssh_key_state(None, Some(status), cx);
             },
@@ -183,7 +207,11 @@ impl Dispatcher {
             .cloned()
         };
         let Some(account) = account else {
-            Self::show_error("Could not add the SSH key", "Sign in to GitHub first.", cx);
+            Self::show_error(
+                crate::i18n::tr("Could not add the SSH key"),
+                crate::i18n::tr("Sign in to GitHub first."),
+                cx,
+            );
             return;
         };
         let Some(token) = corvene_platform::keychain::token(&account.host(), &account.login)
@@ -191,9 +219,10 @@ impl Dispatcher {
             .flatten()
         else {
             Self::show_error(
-                "Could not add the SSH key",
-                format!(
+                crate::i18n::tr("Could not add the SSH key"),
+                crate::tr_format!(
                     "The sign-in of {} is missing; sign in again.",
+                    "{} 的登录信息缺失，请重新登录。",
                     account.login
                 ),
                 cx,
@@ -201,8 +230,9 @@ impl Dispatcher {
             return;
         };
         Self::set_ssh_key_state(
-            Some(&format!(
+            Some(&crate::tr_format!(
                 "Adding the key to {}…",
+                "正在将密钥添加到 {}…",
                 account.friendly_endpoint()
             )),
             None,
@@ -234,7 +264,13 @@ impl Dispatcher {
                     info!(%login, "ssh key added to the account");
                     Self::set_ssh_key_state(
                         None,
-                        Some((true, format!("Added to GitHub as {login}."))),
+                        Some((
+                            true,
+                            crate::tr_format!(
+                                "Added to GitHub as {login}.",
+                                "已以 {login} 的身份添加到 GitHub。"
+                            ),
+                        )),
                         cx,
                     );
                 }

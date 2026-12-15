@@ -1123,14 +1123,14 @@ pub fn filter_text_box(
                     .absolute()
                     .size_0()
                     .overflow_hidden()
-                    .a11y_live("Input cleared"),
+                    .a11y_live(crate::tr("Input cleared")),
             )
         })
         .when(has_value, |d| {
             d.child(
                 div()
                     .id("clear-button")
-                    .icon_button_label("Clear")
+                    .icon_button_label(crate::tr("Clear"))
                     .absolute()
                     .right(zpx(0.))
                     .top(zpx(-1.))
@@ -1172,8 +1172,8 @@ pub fn password_text_box(
             with_directed_tooltip(
                 div()
                     .id("toggle-password-visibility")
-                    .a11y_button("Toggle password visibility"),
-                "Toggle password visibility",
+                    .a11y_button(crate::tr("Toggle password visibility")),
+                crate::tr("Toggle password visibility"),
                 TooltipDirection::North,
             )
             .aria_toggled(if shown { Toggled::True } else { Toggled::False })
@@ -1925,7 +1925,7 @@ pub fn with_user_info_tooltip(
     let (name, email): (SharedString, SharedString) = (name.into(), email.into());
     if name.is_empty() {
         let text = if email.is_empty() {
-            SharedString::from("Unknown user")
+            SharedString::from(crate::tr("Unknown user"))
         } else {
             email
         };
@@ -2070,13 +2070,13 @@ impl<E: StatefulInteractiveElement> ListRowA11y for E {}
 pub fn status_label(status: &corvene_core::FileStatus) -> &'static str {
     use corvene_core::FileStatusKind::*;
     match status.kind {
-        New | Untracked => "New",
-        Modified => "Modified",
-        Deleted => "Deleted",
-        Copied => "Copied",
-        Renamed => "Renamed",
-        Conflicted if status.conflict_markers == Some(0) => "Resolved",
-        Conflicted => "Conflicted",
+        New | Untracked => crate::tr("New"),
+        Modified => crate::tr("Modified"),
+        Deleted => crate::tr("Deleted"),
+        Copied => crate::tr("Copied"),
+        Renamed => crate::tr("Renamed"),
+        Conflicted if status.conflict_markers == Some(0) => crate::tr("Resolved"),
+        Conflicted => crate::tr("Conflicted"),
     }
 }
 
@@ -2390,24 +2390,24 @@ pub fn android_storage_note(note: StorageNote, cx: &App) -> Option<AnyElement> {
         let can_ask =
             !in_place && bridge.is_some_and(|bridge| bridge.can_request_all_files_access());
         let text = match (note, in_place) {
-            (StorageNote::NewRepository, false) => {
+            (StorageNote::NewRepository, false) => crate::tr(
                 "Corvene keeps repositories in its own storage. Uninstalling Corvene deletes \
-                 them, so push what you want to keep."
-            }
-            (StorageNote::NewRepository, true) => {
+                 them, so push what you want to keep.",
+            ),
+            (StorageNote::NewRepository, true) => crate::tr(
                 "Corvene keeps repositories in its own storage, which uninstalling Corvene \
                  deletes. A path under /storage/emulated/0 puts the repository on shared \
                  storage instead, where Termux and other apps reach it (without symbolic \
-                 links and file modes)."
-            }
-            (StorageNote::AddLocal, false) => {
+                 links and file modes).",
+            ),
+            (StorageNote::AddLocal, false) => crate::tr(
                 "Choose… imports a repository: the folder is copied into Corvene's own storage, \
-                 which uninstalling Corvene deletes."
-            }
-            (StorageNote::AddLocal, true) => {
+                 which uninstalling Corvene deletes.",
+            ),
+            (StorageNote::AddLocal, true) => crate::tr(
                 "A repository on shared storage is used in place (without symbolic links and \
-                 file modes). One picked from another app is copied into Corvene's own storage."
-            }
+                 file modes). One picked from another app is copied into Corvene's own storage.",
+            ),
         };
         let mut parts: Vec<Inline> = vec![text.into()];
         if can_ask {
@@ -2417,12 +2417,12 @@ pub fn android_storage_note(note: StorageNote, cx: &App) -> Option<AnyElement> {
                     "android-all-files-access",
                     match note {
                         StorageNote::AddLocal => {
-                            "Allow \"All files access\" to use folders in place."
+                            crate::tr("Allow \"All files access\" to use folders in place.")
                         }
-                        StorageNote::NewRepository => {
+                        StorageNote::NewRepository => crate::tr(
                             "Allow \"All files access\" to use shared storage, which Termux \
-                             reaches too."
-                        }
+                             reaches too.",
+                        ),
                     },
                     cx,
                 )
@@ -2634,16 +2634,22 @@ pub fn signing_fields(
         .flex()
         .flex_col()
         .gap(SPACING_HALF())
-        .child(checkbox_row(ids.0, sign, "Sign commits", on_sign, cx))
+        .child(checkbox_row(
+            ids.0,
+            sign,
+            crate::tr("Sign commits"),
+            on_sign,
+            cx,
+        ))
         .child(labeled(
-            "Signing key",
+            crate::tr("Signing key"),
             text_box(ids.2, key, None, window, cx),
             cx,
         ))
         .child(checkbox_row(
             ids.1,
             ssh,
-            "The key is an SSH key (gpg.format = ssh)",
+            crate::tr("The key is an SSH key (gpg.format = ssh)"),
             on_ssh,
             cx,
         ))
@@ -2651,9 +2657,22 @@ pub fn signing_fields(
             div()
                 .text_size(FONT_SIZE_SM())
                 .text_color(t.text_secondary)
-                .child(
+                .child(crate::tr(
                     "A GPG key ID, or an SSH public key file or key. Git signs each commit \
                      with it while Sign commits is on.",
-                ),
+                )),
         )
+}
+
+/// For inputs retained across languages, such as a sidebar filter.
+pub(crate) fn localized_input(
+    window: &mut Window,
+    cx: &mut Context<InputState>,
+    placeholder: &'static str,
+) -> InputState {
+    cx.observe_global_in::<crate::LanguageChanged>(window, move |input, window, cx| {
+        input.set_placeholder(crate::tr(placeholder), window, cx);
+    })
+    .detach();
+    InputState::new(window, cx).placeholder(crate::tr(placeholder))
 }

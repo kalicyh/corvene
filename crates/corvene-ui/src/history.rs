@@ -128,7 +128,7 @@ impl CommitDragElement {
                 .when(!mac, |d| {
                     d.items_center().child(octicon(Octicon::Plus, t.text))
                 })
-                .child("Copy to")
+                .child(crate::tr("Copy to"))
                 .child(
                     div()
                         .ml(SPACING_THIRD())
@@ -137,11 +137,16 @@ impl CommitDragElement {
                 )
                 .into_any_element(),
             DropTarget::Commit => div()
-                .child(format!("Squash {} commits", self.drag.shas.len() + 1))
+                .child(crate::tr_format!(
+                    "Squash {} commits",
+                    "压缩 {0} 个提交",
+                    self.drag.shas.len() + 1
+                ))
                 .into_any_element(),
             DropTarget::InsertionPoint { count } => div()
-                .child(format!(
+                .child(crate::tr_format!(
                     "Move {} here",
+                    "将 {} 移动到此处",
                     if count == 1 { "commit" } else { "commits" }
                 ))
                 .into_any_element(),
@@ -312,10 +317,14 @@ impl HistorySidebar {
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
         let compare = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(mac_or(
-                "Select Branch to Compare…",
-                "Select branch to compare…",
-            ))
+            crate::widgets::localized_input(
+                window,
+                cx,
+                crate::context_menu::platform_label(
+                    "Select Branch to Compare…",
+                    "Select branch to compare…",
+                ),
+            )
         });
         // GHD `compareState.filterText`: the box edits the repository's
         // filter text, and shows it when it changes elsewhere (a
@@ -344,7 +353,11 @@ impl HistorySidebar {
         // `886`: the box edits the repository's history filter and follows
         // it when it changes elsewhere (another repository, cleared)
         let filter = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(mac_or("Search Commits", "Search commits"))
+            crate::widgets::localized_input(
+                window,
+                cx,
+                crate::context_menu::platform_label("Search Commits", "Search commits"),
+            )
         });
         cx.subscribe(&filter, |this: &mut Self, input, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::Change)
@@ -462,12 +475,12 @@ impl HistorySidebar {
                                 .flex_1()
                                 .min_w_0()
                                 .truncate()
-                                .child(format!("History of {name}")),
+                                .child(crate::tr_format!("History of {name}", "{name} 的历史记录")),
                         )
                         .child(
                             div()
                                 .id("file-history-clear")
-                                .icon_button_label("Show the whole history")
+                                .icon_button_label(crate::tr("Show the whole history"))
                                 .size(zpx(20.))
                                 .flex_none()
                                 .flex()
@@ -497,11 +510,15 @@ impl HistorySidebar {
             .flags
             .bool(corvene_core::flags::ids::HISTORY_SEARCH_TERMS);
         let tooltip = if terms {
-            "Words match the message, author or SHA. Narrow with author:name, \
-             committer:name, path:file-or-folder, before:date or after:date."
+            crate::tr(
+                "Words match the message, author or SHA. Narrow with author:name, \
+             committer:name, path:file-or-folder, before:date or after:date.",
+            )
         } else {
-            "Words match the message, author or SHA. Narrow with author:name, \
-             before:date or after:date."
+            crate::tr(
+                "Words match the message, author or SHA. Narrow with author:name, \
+             before:date or after:date.",
+            )
         };
         div()
             .id("history-filter-box")
@@ -595,7 +612,7 @@ impl HistorySidebar {
                 .collect();
             if !tags.is_empty() {
                 groups.push(crate::branch_list::BranchGroup {
-                    title: "Tags",
+                    title: crate::tr("Tags"),
                     branches: tags,
                 });
             }
@@ -883,13 +900,13 @@ impl HistorySidebar {
             .border_b_1()
             .border_color(t.box_border)
             .child(tab(
-                format!("Behind ({behind})"),
+                crate::tr_format!("Behind ({behind})", "落后（{behind}）"),
                 mode == ComparisonMode::Behind,
                 true,
                 ComparisonMode::Behind,
             ))
             .child(tab(
-                format!("Ahead ({ahead})"),
+                crate::tr_format!("Ahead ({ahead})", "领先（{ahead}）"),
                 mode == ComparisonMode::Ahead,
                 false,
                 ComparisonMode::Ahead,
@@ -966,14 +983,14 @@ impl HistorySidebar {
                     .child(tab(
                         "ref-compare-range",
                         format!(".. ({head_only})"),
-                        "Commits only the second ref has (base..head)",
+                        crate::tr("Commits only the second ref has (base..head)"),
                         RefRange::Range,
                         true,
                     ))
                     .child(tab(
                         "ref-compare-symmetric",
                         format!("... ({})", base_only + head_only),
-                        "Commits only one of the refs has (base...head)",
+                        crate::tr("Commits only one of the refs has (base...head)"),
                         RefRange::Symmetric,
                         false,
                     )),
@@ -981,7 +998,7 @@ impl HistorySidebar {
             .child(
                 div()
                     .id("ref-compare-swap")
-                    .icon_button_label("Swap the refs")
+                    .icon_button_label(crate::tr("Swap the refs"))
                     .flex_none()
                     .size(zpx(25.))
                     .flex()
@@ -1001,7 +1018,7 @@ impl HistorySidebar {
             .child(
                 div()
                     .id("ref-compare-close")
-                    .icon_button_label("Back to History")
+                    .icon_button_label(crate::tr("Back to History"))
                     .flex_none()
                     .size(zpx(25.))
                     .flex()
@@ -1103,8 +1120,9 @@ impl HistorySidebar {
                 .child(
                     div()
                         .id("compare-conflicts")
-                        .a11y_button(format!(
+                        .a11y_button(crate::tr_format!(
                             "{n} conflicting {}",
+                            "{n} 个冲突{}",
                             if n == 1 { "file" } else { "files" }
                         ))
                         .h(ROW_HEIGHT())
@@ -1120,8 +1138,9 @@ impl HistorySidebar {
                             cx.notify();
                         }))
                         .child(octicon(Octicon::Alert, t.color_modified))
-                        .child(div().flex_1().child(format!(
+                        .child(div().flex_1().child(crate::tr_format!(
                             "{n} conflicting {}",
+                            "{n} 个冲突{}",
                             if n == 1 { "file" } else { "files" }
                         )))
                         .child(octicon(
@@ -1220,7 +1239,11 @@ impl HistorySidebar {
         let op = self.merge_option;
         let bold = |text: String| div().font_weight(FontWeight::SEMIBOLD).child(text);
         let row = || div().flex().flex_row().flex_wrap().items_center();
-        let plural = if behind == 1 { "commit" } else { "commits" };
+        let plural = if behind == 1 {
+            crate::tr("commit")
+        } else {
+            crate::tr("commits")
+        };
         let rebase_message = || {
             row()
                 .child("This will update\u{a0}")
@@ -1240,8 +1263,9 @@ impl HistorySidebar {
                     t.color_modified,
                     Some(
                         div()
-                            .child(format!(
+                            .child(crate::tr_format!(
                                 "Checking for ability to {} automatically…",
+                                "正在检查能否自动{}…",
                                 op.lower()
                             ))
                             .into_any_element(),
@@ -1252,7 +1276,9 @@ impl HistorySidebar {
                     t.color_deleted,
                     Some(
                         div()
-                            .child("Unable to merge unrelated histories in this repository")
+                            .child(crate::tr(
+                                "Unable to merge unrelated histories in this repository",
+                            ))
                             .into_any_element(),
                     ),
                 ),
@@ -1262,8 +1288,9 @@ impl HistorySidebar {
                     Some(
                         row()
                             .child("There will be\u{a0}")
-                            .child(bold(format!(
+                            .child(bold(crate::tr_format!(
                                 "{n} conflicted {}",
+                                "{n} 个冲突{}",
                                 if n == 1 { "file" } else { "files" }
                             )))
                             .child("\u{a0}when merging\u{a0}")
@@ -1294,9 +1321,9 @@ impl HistorySidebar {
             || merge_status == Some(Mergeability::Invalid)
             || Dispatcher::merge_blocked_by_conflicts(id, cx);
         let label = match op {
-            MultiCommitOperationKind::Squash => "Squash and merge",
-            MultiCommitOperationKind::Rebase => "Rebase",
-            _ => "Create a merge commit",
+            MultiCommitOperationKind::Squash => crate::tr("Squash and merge"),
+            MultiCommitOperationKind::Rebase => crate::tr("Rebase"),
+            _ => crate::tr("Create a merge commit"),
         };
         let weak = cx.weak_entity();
         div()
@@ -1375,9 +1402,15 @@ impl HistorySidebar {
                                 }
                                 let position = ev.mouse_position().unwrap_or_default();
                                 let options = [
-                                    (MultiCommitOperationKind::Merge, "Create a merge commit"),
-                                    (MultiCommitOperationKind::Squash, "Squash and merge"),
-                                    (MultiCommitOperationKind::Rebase, "Rebase"),
+                                    (
+                                        MultiCommitOperationKind::Merge,
+                                        crate::tr("Create a merge commit"),
+                                    ),
+                                    (
+                                        MultiCommitOperationKind::Squash,
+                                        crate::tr("Squash and merge"),
+                                    ),
+                                    (MultiCommitOperationKind::Rebase, crate::tr("Rebase")),
                                 ];
                                 let items: Vec<MenuItem> = options
                                     .iter()
@@ -1500,27 +1533,27 @@ impl HistorySidebar {
         let mut items = vec![
             MenuItem::new(
                 if IS_MAC {
-                    format!("Cherry-pick {count} Commits…")
+                    crate::tr_format!("Cherry-pick {count} Commits…", "拣选 {count} 个提交…")
                 } else {
-                    format!("Cherry-pick {count} commits…")
+                    crate::tr_format!("Cherry-pick {count} commits…", "拣选 {count} 个提交…")
                 },
                 move |_, cx| Dispatcher::start_cherry_pick_flow(id, s1.clone(), cx),
             )
             .enabled(!busy),
             MenuItem::new(
                 if IS_MAC {
-                    format!("Squash {count} Commits…")
+                    crate::tr_format!("Squash {count} Commits…", "压缩 {count} 个提交…")
                 } else {
-                    format!("Squash {count} commits…")
+                    crate::tr_format!("Squash {count} commits…", "压缩 {count} 个提交…")
                 },
                 move |_, cx| Dispatcher::request_squash(id, s2.clone(), onto.clone(), cx),
             )
             .enabled(!busy && !comparing),
             MenuItem::new(
                 if IS_MAC {
-                    format!("Reorder {count} Commits…")
+                    crate::tr_format!("Reorder {count} Commits…", "重新排序 {count} 个提交…")
                 } else {
-                    format!("Reorder {count} commits…")
+                    crate::tr_format!("Reorder {count} commits…", "重新排序 {count} 个提交…")
                 },
                 move |_, cx| {
                     weak.update(cx, |this, cx| {
@@ -1536,9 +1569,15 @@ impl HistorySidebar {
             items.push(
                 MenuItem::new(
                     if IS_MAC {
-                        format!("Revert Changes in {count} Commits Without Committing")
+                        crate::tr_format!(
+                            "Revert Changes in {count} Commits Without Committing",
+                            "还原 {count} 个提交中的更改但暂不提交"
+                        )
                     } else {
-                        format!("Revert changes in {count} commits without committing")
+                        crate::tr_format!(
+                            "Revert changes in {count} commits without committing",
+                            "还原 {count} 个提交中的更改但暂不提交"
+                        )
                     },
                     move |_, cx| Dispatcher::revert_commits_without_committing(id, s4.clone(), cx),
                 )
@@ -1550,9 +1589,15 @@ impl HistorySidebar {
             items.push(
                 MenuItem::new(
                     if IS_MAC {
-                        format!("Cherry-pick {count} Commits Without Committing")
+                        crate::tr_format!(
+                            "Cherry-pick {count} Commits Without Committing",
+                            "拣选 {count} 个提交但暂不提交"
+                        )
                     } else {
-                        format!("Cherry-pick {count} commits without committing")
+                        crate::tr_format!(
+                            "Cherry-pick {count} commits without committing",
+                            "拣选 {count} 个提交但暂不提交"
+                        )
                     },
                     move |_, cx| Dispatcher::cherry_pick_without_committing(id, s5.clone(), cx),
                 )
@@ -1563,9 +1608,9 @@ impl HistorySidebar {
             // `821`
             items.push(MenuItem::new(
                 if IS_MAC {
-                    format!("Create {count} Patch Files…")
+                    crate::tr_format!("Create {count} Patch Files…", "创建 {count} 个补丁文件…")
                 } else {
-                    format!("Create {count} patch files…")
+                    crate::tr_format!("Create {count} patch files…", "创建 {count} 个补丁文件…")
                 },
                 move |_, cx| create_patch_files(id, s6.clone(), cx),
             ));
@@ -1586,9 +1631,15 @@ impl HistorySidebar {
             items.push(
                 MenuItem::new(
                     if IS_MAC {
-                        format!("Create Branch from {count} Commits…")
+                        crate::tr_format!(
+                            "Create Branch from {count} Commits…",
+                            "从 {count} 个提交创建分支…"
+                        )
                     } else {
-                        format!("Create branch from {count} commits…")
+                        crate::tr_format!(
+                            "Create branch from {count} commits…",
+                            "从 {count} 个提交创建分支…"
+                        )
                     },
                     move |_, cx| {
                         Dispatcher::show_popup(
@@ -1605,7 +1656,7 @@ impl HistorySidebar {
         }
         if copy_items {
             items.push(MenuItem::separator());
-            items.push(MenuItem::new("Copy SHAs", move |_, cx| {
+            items.push(MenuItem::new(crate::tr("Copy SHAs"), move |_, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(shas_text.clone()))
             }));
         }
@@ -1846,7 +1897,7 @@ impl HistorySidebar {
                     }
                 },
             ),
-            MenuItem::new("Create Tag…", {
+            MenuItem::new(crate::tr("Create Tag…"), {
                 let sha = sha.clone();
                 move |_, cx| {
                     Dispatcher::show_popup(
@@ -1886,7 +1937,13 @@ impl HistorySidebar {
             if commit.tags.len() == 1 {
                 let tag = commit.tags[0].clone();
                 let (enabled, action) = delete(&tag);
-                items.push(MenuItem::new(format!("Delete tag {tag}"), action).enabled(enabled));
+                items.push(
+                    MenuItem::new(
+                        crate::tr_format!("Delete tag {tag}", "删除标签 {tag}"),
+                        action,
+                    )
+                    .enabled(enabled),
+                );
             } else {
                 let entries = commit
                     .tags
@@ -1896,7 +1953,7 @@ impl HistorySidebar {
                         MenuItem::new(tag.clone(), action).enabled(enabled)
                     })
                     .collect();
-                items.push(MenuItem::submenu("Delete tag…", entries));
+                items.push(MenuItem::submenu(crate::tr("Delete tag…"), entries));
             }
         }
         // `346-releases`: a release for one of the commit's tags, or a new
@@ -1940,7 +1997,7 @@ impl HistorySidebar {
             let head = current_ref(id, cx);
             let base = commit.short_sha().to_string();
             items.push(MenuItem::separator());
-            items.push(MenuItem::new("Compare with…", move |_, cx| {
+            items.push(MenuItem::new(crate::tr("Compare with…"), move |_, cx| {
                 Dispatcher::show_compare_refs(id, Some(base.clone()), head.clone(), cx)
             }));
         }
@@ -2034,7 +2091,7 @@ impl HistorySidebar {
         }
         items.extend([
             MenuItem::separator(),
-            MenuItem::new("Copy SHA", {
+            MenuItem::new(crate::tr("Copy SHA"), {
                 let sha = sha.clone();
                 move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(sha.clone()))
             }),
@@ -2082,7 +2139,7 @@ impl HistorySidebar {
             .enabled(!commit.tags.is_empty()),
         );
         items.push(
-            MenuItem::new("View on GitHub", {
+            MenuItem::new(crate::tr("View on GitHub"), {
                 let url = commit_url;
                 move |_, cx| {
                     if let Some(url) = &url {
@@ -2223,10 +2280,10 @@ impl HistorySidebar {
                     .flex_row()
                     .items_center()
                     .gap(zpx(3.))
-                    .child("Use")
+                    .child(crate::tr("Use"))
                     .child(kbd("↑", cx))
                     .child(kbd("↓", cx))
-                    .child("to choose a new location."),
+                    .child(crate::tr("to choose a new location.")),
             )
             .child(
                 div()
@@ -2234,9 +2291,9 @@ impl HistorySidebar {
                     .flex_row()
                     .items_center()
                     .gap(zpx(3.))
-                    .child("Press")
+                    .child(crate::tr("Press"))
                     .child(kbd("⏎", cx))
-                    .child("to confirm."),
+                    .child(crate::tr("to confirm.")),
             )
     }
 
@@ -2380,7 +2437,7 @@ impl HistorySidebar {
                 if filter.loading || !filter.searched {
                     String::new()
                 } else {
-                    "No commits match".to_string()
+                    crate::tr("No commits match").to_string()
                 }
             });
             let message: String = match rs.map(|r| &r.compare.form) {
@@ -2390,10 +2447,16 @@ impl HistorySidebar {
                 {
                     match mode {
                         ComparisonMode::Ahead => {
-                            format!("The compared branch ({branch}) is up to date with your branch")
+                            crate::tr_format!(
+                                "The compared branch ({branch}) is up to date with your branch",
+                                "比较分支（{branch}）已包含你分支上的最新提交"
+                            )
                         }
                         ComparisonMode::Behind => {
-                            format!("Your branch is up to date with the compared branch ({branch})")
+                            crate::tr_format!(
+                                "Your branch is up to date with the compared branch ({branch})",
+                                "你的分支已包含比较分支（{branch}）上的最新提交"
+                            )
                         }
                     }
                 }
@@ -2402,13 +2465,19 @@ impl HistorySidebar {
                     base, head, range, ..
                 }) if !compare_loading => match range {
                     corvene_core::ref_compare::RefRange::Range => {
-                        format!("{head} has no commits that {base} does not have")
+                        crate::tr_format!(
+                            "{head} has no commits that {base} does not have",
+                            "{head} 没有超出 {base} 的提交"
+                        )
                     }
                     corvene_core::ref_compare::RefRange::Symmetric => {
-                        format!("{base} and {head} have the same commits")
+                        crate::tr_format!(
+                            "{base} and {head} have the same commits",
+                            "{base} 和 {head} 的提交相同"
+                        )
                     }
                 },
-                _ if loaded && exhausted && !compare_loading => "No history".to_string(),
+                _ if loaded && exhausted && !compare_loading => crate::tr("No history").to_string(),
                 _ => String::new(),
             };
             return div()
@@ -2461,7 +2530,7 @@ impl HistorySidebar {
             .id("commit-list")
             // GHD `ariaLabel="Commits"` on the list
             .role(Role::List)
-            .aria_label("Commits")
+            .aria_label(crate::tr("Commits"))
             .key_context(if folds.is_some() {
                 "HistoryList FileTree"
             } else {
@@ -2788,7 +2857,7 @@ pub fn commit_attribution(avatar_users: &[&corvene_core::AvatarUser]) -> CommitA
             authors: vec![first.name.clone(), second.name.clone()],
         },
         users => CommitAttribution {
-            text: format!("{} people", users.len()),
+            text: crate::tr_format!("{} people", "{} 人", users.len()),
             authors: Vec::new(),
         },
     }
@@ -2873,7 +2942,7 @@ fn unpushed_indicator(
     tags_to_push: &std::collections::HashSet<String>,
 ) -> Option<SharedString> {
     if local.contains(&commit.sha) {
-        return Some("This commit has not been pushed to the remote repository".into());
+        return Some(crate::tr("This commit has not been pushed to the remote repository").into());
     }
     let tags = commit
         .tags
@@ -2881,9 +2950,10 @@ fn unpushed_indicator(
         .filter(|t| tags_to_push.contains(*t))
         .count();
     (tags > 0).then(|| {
-        SharedString::from(format!(
+        SharedString::from(crate::tr_format!(
             "This commit has {tags} tag{} to push",
-            if tags > 1 { "s" } else { "" }
+            "此提交有 {tags} 个标签{}待推送",
+            crate::plural_suffix(tags > 1)
         ))
     })
 }
@@ -2940,7 +3010,11 @@ fn stack_mark(
         None if st.boundary.as_deref() == Some(sha) => {
             // the default branch moved on since this branch left it
             let tooltip = (!st.base_at_boundary).then(|| {
-                let mut lines = vec![format!("{} begins here (it has moved on since)", st.base)];
+                let mut lines = vec![crate::tr_format!(
+                    "{} begins here (it has moved on since)",
+                    "{} 从此处开始（之后已有新的提交）",
+                    st.base
+                )];
                 lines.extend(labelled.iter().filter(|l| **l != st.base).cloned());
                 SharedString::from(lines.join("\n"))
             });
@@ -2972,7 +3046,7 @@ fn commit_row_contents_with(
     let (badge_bg, badge_text) =
         badge.unwrap_or((t.list_item_badge_background, t.list_item_badge_text));
     let summary = if commit.summary.is_empty() {
-        "Empty commit message".to_string()
+        crate::tr("Empty commit message").to_string()
     } else {
         // GHD `RichText`: emoji shortcodes as emoji
         corvene_core::text_tokens::with_emoji(&commit.summary)
@@ -3198,11 +3272,11 @@ pub(crate) fn tags_tooltip(cx: &App) -> bool {
 /// button's `.active` look), disabled while comparing.
 fn first_parent_button(on: bool, comparing: bool, cx: &App) -> AnyElement {
     let label = if comparing {
-        "First-parent history does not apply to a comparison"
+        crate::tr("First-parent history does not apply to a comparison")
     } else if on {
-        "Showing first-parent commits only"
+        crate::tr("Showing first-parent commits only")
     } else {
-        "Show first-parent commits only"
+        crate::tr("Show first-parent commits only")
     };
     history_toggle(
         "history-first-parent",
@@ -3219,11 +3293,11 @@ fn first_parent_button(on: bool, comparing: bool, cx: &App) -> AnyElement {
 /// its look.
 fn all_branches_button(on: bool, comparing: bool, cx: &App) -> AnyElement {
     let label = if comparing {
-        "All branches does not apply to a comparison"
+        crate::tr("All branches does not apply to a comparison")
     } else if on {
-        "Showing the commits of all branches"
+        crate::tr("Showing the commits of all branches")
     } else {
-        "Show the commits of all branches"
+        crate::tr("Show the commits of all branches")
     };
     history_toggle(
         "history-all-branches",
@@ -3348,7 +3422,7 @@ impl Render for CommitTooltip {
                             .flex_col()
                             .when(!user.name.is_empty(), |d| d.child(user.name.clone()))
                             .child(if user.email.is_empty() && user.name.is_empty() {
-                                "Unknown user".to_string()
+                                crate::tr("Unknown user").to_string()
                             } else {
                                 user.email.clone()
                             }),
@@ -3356,7 +3430,7 @@ impl Render for CommitTooltip {
             }))
             .child(
                 row()
-                    .child(label().child("Date:"))
+                    .child(label().child(crate::tr("Date:")))
                     .child(crate::format::format_date_time(self.commit.author.date())),
             )
             .when_some(self.unpushed.clone(), |d, unpushed| {
@@ -3612,12 +3686,14 @@ fn commit_row(
                     .justify_center()
                     .cursor_pointer()
                     .role(Role::Button)
-                    .aria_label(SharedString::from(format!(
+                    .aria_label(SharedString::from(crate::tr_format!(
                         "{} {count} merged commits",
+                        "{}{count} 个已合并的提交",
                         if open { "Fold" } else { "Unfold" }
                     )))
-                    .tooltip(crate::widgets::tooltip(format!(
+                    .tooltip(crate::widgets::tooltip(crate::tr_format!(
                         "{count} merged {}",
+                        "{count} 个已合并的{}",
                         if count == 1 { "commit" } else { "commits" }
                     )))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -4016,7 +4092,7 @@ fn create_patch_files(id: u64, shas: Vec<String>, cx: &mut App) {
         files: false,
         directories: true,
         multiple: false,
-        prompt: Some("Save Patches".into()),
+        prompt: Some(crate::tr("Save Patches").into()),
     });
     cx.spawn(async move |cx: &mut AsyncApp| {
         if let Ok(Ok(Some(paths))) = receiver.await

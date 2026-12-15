@@ -46,8 +46,8 @@ impl Dispatcher {
     pub fn move_to_applications_folder(cx: &mut dyn Host) {
         let Some(bundle) = corvene_platform::app_location::running_bundle() else {
             Self::show_error(
-                "Could not move Corvene",
-                "Corvene is not running from an app bundle.",
+                crate::i18n::tr("Could not move Corvene"),
+                crate::i18n::tr("Corvene is not running from an app bundle."),
                 cx,
             );
             return;
@@ -64,13 +64,17 @@ impl Dispatcher {
                     ) {
                         Ok(()) => cx.quit(),
                         Err(err) => Self::show_error(
-                            "Corvene was moved but could not restart",
-                            format!("Open it from {}. ({err})", dest.display()),
+                            crate::i18n::tr("Corvene was moved but could not restart"),
+                            crate::tr_format!(
+                                "Open it from {}. ({err})",
+                                "请从 {} 打开。（{err}）",
+                                dest.display()
+                            ),
                             cx,
                         ),
                     }
                 }
-                Err(err) => Self::show_error("Could not move Corvene", err, cx),
+                Err(err) => Self::show_error(crate::i18n::tr("Could not move Corvene"), err, cx),
             },
         );
     }
@@ -83,7 +87,7 @@ impl Dispatcher {
     pub fn install_cli(cx: &mut dyn Host) {
         let Some(packaged) = corvene_platform::cli::packaged_path() else {
             Self::show_error(
-                "Could not install the command line tool",
+                crate::i18n::tr("Could not install the command line tool"),
                 corvene_platform::cli::NOT_PACKAGED,
                 cx,
             );
@@ -99,9 +103,11 @@ impl Dispatcher {
                     info!(path = %installed.display(), "installed the command line tool");
                     Self::show_popup(Popup::CLIInstalled { path: installed }, cx);
                 }
-                Err(message) => {
-                    Self::show_error("Could not install the command line tool", message, cx)
-                }
+                Err(message) => Self::show_error(
+                    crate::i18n::tr("Could not install the command line tool"),
+                    message,
+                    cx,
+                ),
             },
         );
     }

@@ -32,13 +32,22 @@ pub fn fork_settings_description_parts(
     };
     [
         (
-            "Pull requests targeting ",
-            " will be shown in the pull request list.",
+            crate::tr("Pull requests targeting "),
+            crate::tr(" will be shown in the pull request list."),
         ),
-        ("Issues will be created in ", "."),
-        ("\"View on GitHub\" will open ", " in the browser."),
-        ("New branches will be based on ", "'s default branch."),
-        ("Autocompletion of user and issues will be based on ", "."),
+        (crate::tr("Issues will be created in "), "."),
+        (
+            crate::tr("\"View on GitHub\" will open "),
+            crate::tr(" in the browser."),
+        ),
+        (
+            crate::tr("New branches will be based on "),
+            crate::tr("'s default branch."),
+        ),
+        (
+            crate::tr("Autocompletion of user and issues will be based on "),
+            ".",
+        ),
     ]
     .into_iter()
     .map(|(lead, tail)| (lead, name.clone(), tail))
@@ -166,14 +175,15 @@ impl Render for CreateForkDialog {
                 .flex_col()
                 .gap(SPACING())
                 .child(paragraph(vec![
-                    "It looks like you don’t have write access to ".into(),
+                    crate::tr("It looks like you don’t have write access to ").into(),
                     bold(github.full_name()),
-                    ". If you should, please check with a repository administrator.".into(),
+                    crate::tr(". If you should, please check with a repository administrator.")
+                        .into(),
                 ]))
                 .child(paragraph(vec![
-                    "Do you want to create a fork of this repository at ".into(),
+                    crate::tr("Do you want to create a fork of this repository at ").into(),
                     bold(fork_name.clone()),
-                    " to continue?".into(),
+                    crate::tr(" to continue?").into(),
                 ]))
                 .into_any_element(),
             Some(error) => div()
@@ -182,13 +192,13 @@ impl Render for CreateForkDialog {
                 .flex_col()
                 .gap(SPACING())
                 .child(paragraph(vec![
-                    "Creating your fork ".into(),
+                    crate::tr("Creating your fork ").into(),
                     bold(fork_name.clone()),
-                    " failed. You can try ".into(),
+                    crate::tr(" failed. You can try ").into(),
                     Inline::Element(
                         link_button(
                             "create-fork-manually",
-                            "creating the fork manually on GitHub",
+                            crate::tr("creating the fork manually on GitHub"),
                             cx,
                         )
                         .on_click({
@@ -215,7 +225,7 @@ impl Render for CreateForkDialog {
         let buttons = if self.error.is_some() {
             vec![DialogButton {
                 id: "create-fork-close",
-                label: "Close".into(),
+                label: crate::tr("Close").into(),
                 primary: true,
                 disabled: false,
                 on_click: Box::new(close),
@@ -225,7 +235,7 @@ impl Render for CreateForkDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "create-fork-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: self.loading,
                     on_click: Box::new(close),
                 },
@@ -244,7 +254,7 @@ impl Render for CreateForkDialog {
             dialog_with_kind(
                 "create-fork",
                 DialogKind::Error,
-                "Do you want to fork this repository?",
+                crate::tr("Do you want to fork this repository?"),
                 content,
                 buttons,
                 close,
@@ -255,7 +265,7 @@ impl Render for CreateForkDialog {
         } else {
             dialog(
                 "create-fork",
-                "Do you want to fork this repository?",
+                crate::tr("Do you want to fork this repository?"),
                 content,
                 buttons,
                 close,
@@ -311,16 +321,17 @@ impl Render for ChooseForkSettingsDialog {
             .w(crate::theme::fit_width(440.))
             .flex()
             .flex_col()
-            .child(
-                div()
-                    .mb(SPACING())
-                    .child("This repository is a fork. How do you plan to use it?"),
-            )
+            .child(div().mb(SPACING()).child(crate::tr(
+                "This repository is a fork. How do you plan to use it?",
+            )))
             .child(
                 segmented_option(
                     "fork-target-parent",
-                    "To contribute to the parent project",
-                    format!("We will help you contribute to the {parent_name} repository"),
+                    crate::tr("To contribute to the parent project"),
+                    crate::tr_format!(
+                        "We will help you contribute to the {parent_name} repository",
+                        "我们将帮助你为 {parent_name} 仓库代码"
+                    ),
                     selected == ForkContributionTarget::Parent,
                     true,
                     false,
@@ -334,8 +345,11 @@ impl Render for ChooseForkSettingsDialog {
             .child(
                 segmented_option(
                     "fork-target-self",
-                    "For my own purposes",
-                    format!("We will help you contribute to the {own_name} repository"),
+                    crate::tr("For my own purposes"),
+                    crate::tr_format!(
+                        "We will help you contribute to the {own_name} repository",
+                        "我们将帮助你为 {own_name} 仓库代码"
+                    ),
                     selected == ForkContributionTarget::Own,
                     false,
                     true,
@@ -350,19 +364,19 @@ impl Render for ChooseForkSettingsDialog {
         let repo = self.repo;
         dialog(
             "fork-settings",
-            "How are you planning to use this fork?",
+            crate::tr("How are you planning to use this fork?"),
             content,
             OkCancelButtonGroup {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "fork-settings-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "fork-settings-ok",
-                    label: "Continue".into(),
+                    label: crate::tr("Continue").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::set_fork_contribution_target(repo, selected, cx);
@@ -441,24 +455,24 @@ impl Render for UpstreamAlreadyExistsDialog {
             .flex_col()
             .gap(SPACING())
             .child(paragraph(vec![
-                "The repository ".into(),
+                crate::tr("The repository ").into(),
                 chip(name),
-                " is a fork of ".into(),
+                crate::tr(" is a fork of ").into(),
                 chip(parent.full_name()),
-                ", but its ".into(),
+                crate::tr(", but its ").into(),
                 chip(corvene_core::forks::UPSTREAM_REMOTE_NAME.to_string()),
-                " remote points elsewhere.".into(),
+                crate::tr(" remote points elsewhere.").into(),
             ]))
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(SPACING_HALF())
-                    .child(bullet("Current: ", self.existing_url.clone()))
-                    .child(bullet("Expected: ", expected_url)),
+                    .child(bullet(crate::tr("Current: "), self.existing_url.clone()))
+                    .child(bullet(crate::tr("Expected: "), expected_url)),
             )
             .child(paragraph(vec![
-                "Would you like to update the remote to use the expected URL?".into(),
+                crate::tr("Would you like to update the remote to use the expected URL?").into(),
             ]));
         dialog_with_kind(
             "upstream-already-exists",
@@ -468,7 +482,7 @@ impl Render for UpstreamAlreadyExistsDialog {
             vec![
                 DialogButton {
                     id: "upstream-already-exists-ignore",
-                    label: "Ignore".into(),
+                    label: crate::tr("Ignore").into(),
                     primary: true,
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
@@ -478,7 +492,7 @@ impl Render for UpstreamAlreadyExistsDialog {
                 },
                 DialogButton {
                     id: "upstream-already-exists-update",
-                    label: "Update".into(),
+                    label: crate::tr("Update").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(move |_, cx| {

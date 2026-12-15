@@ -135,7 +135,10 @@ impl Dispatcher {
                         .map_err(|err| err.to_string())?
                         .is_some()
                     {
-                        return Err(format!("{name} is not a branch, tag or commit."));
+                        return Err(crate::tr_format!(
+                            "{name} is not a branch, tag or commit.",
+                            "{name} 不是分支、标签或提交。"
+                        ));
                     }
                 }
                 let counts = corvene_git::symmetric_ahead_behind(
@@ -184,7 +187,7 @@ impl Dispatcher {
                             cx.notify();
                         });
                         if !refresh {
-                            Self::show_error("Could not compare", message, cx);
+                            Self::show_error(crate::i18n::tr("Could not compare"), message, cx);
                         } else {
                             // a ref went away: back to the history
                             Self::exit_compare(id, cx);

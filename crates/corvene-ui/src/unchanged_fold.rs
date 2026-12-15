@@ -23,10 +23,14 @@ pub fn fold_row(
 ) -> AnyElement {
     let t = cx.ghd();
     let hover = t.box_hover_background;
-    let label = format!("{n} unchanged {}", if n == 1 { noun } else { plural });
+    let label = crate::tr_format!(
+        "{n} unchanged {}",
+        "{n} 个未更改的{}",
+        if n == 1 { noun } else { plural }
+    );
     let button = div()
         .id(id.into())
-        .a11y_button(format!("Show {label}"))
+        .a11y_button(crate::tr_format!("Show {label}", "显示{label}"))
         .w_full()
         .flex()
         .flex_row()

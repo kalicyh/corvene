@@ -38,7 +38,8 @@ impl CompareRefsDialog {
     ) -> Self {
         let input = |value: Option<String>, window: &mut Window, cx: &mut Context<Self>| {
             let input = cx.new(|cx| {
-                let mut input = InputState::new(window, cx).placeholder("Branch, tag or commit");
+                let mut input =
+                    InputState::new(window, cx).placeholder(crate::tr("Branch, tag or commit"));
                 if let Some(value) = value {
                     input.set_value(value, window, cx);
                 }
@@ -143,8 +144,8 @@ impl CompareRefsDialog {
                 names
             };
             for (label, kind) in [
-                ("Branches", BranchKind::Local),
-                ("Remote Branches", BranchKind::Remote),
+                (crate::tr("Branches"), BranchKind::Local),
+                (crate::tr("Remote Branches"), BranchKind::Remote),
             ] {
                 let names = names(kind);
                 if !names.is_empty() {
@@ -159,7 +160,7 @@ impl CompareRefsDialog {
             && !tags.is_empty()
         {
             items.push(MenuItem::submenu(
-                "Tags",
+                crate::tr("Tags"),
                 tags.iter().map(|(name, _)| pick(name.clone())).collect(),
             ));
         }
@@ -193,7 +194,11 @@ impl CompareRefsDialog {
                 .child(
                     div()
                         .id(SharedString::from(format!("{id}-pick")))
-                        .icon_button_label(format!("Choose the {}", label.to_lowercase()))
+                        .icon_button_label(crate::tr_format!(
+                            "Choose the {}",
+                            "选择{}",
+                            label.to_lowercase()
+                        ))
                         .flex_none()
                         .size(TEXT_FIELD_HEIGHT())
                         .flex()
@@ -233,25 +238,43 @@ impl Render for CompareRefsDialog {
         let hint = if base.is_empty() || head.is_empty() {
             String::new()
         } else if symmetric {
-            format!("Commits only one of them has: {base}{separator}{head}")
+            crate::tr_format!(
+                "Commits only one of them has: {base}{separator}{head}",
+                "仅有一方包含的提交（{base}{separator}{head}）"
+            )
         } else {
-            format!("Commits {head} has and {base} has not: {base}{separator}{head}")
+            crate::tr_format!(
+                "Commits {head} has and {base} has not: {base}{separator}{head}",
+                "{head} 包含但 {base} 不包含的提交（{base}{separator}{head}）"
+            )
         };
         let t = cx.ghd().clone();
         dialog(
             "compare-refs",
-            "Compare",
+            crate::tr("Compare"),
             crate::dialog::own_enter(div())
                 .w(crate::theme::fit_width(420.))
                 .flex()
                 .flex_col()
                 .gap(SPACING())
-                .child(self.field("compare-refs-base", "Base", &self.base, window, cx))
-                .child(self.field("compare-refs-head", "Compare", &self.head, window, cx))
+                .child(self.field(
+                    "compare-refs-base",
+                    crate::tr("Base"),
+                    &self.base,
+                    window,
+                    cx,
+                ))
+                .child(self.field(
+                    "compare-refs-head",
+                    crate::tr("Compare"),
+                    &self.head,
+                    window,
+                    cx,
+                ))
                 .child(checkbox_row(
                     "compare-refs-symmetric",
                     symmetric,
-                    "Also list the commits only the base has (...)",
+                    crate::tr("Also list the commits only the base has (...)"),
                     move |checked, _, cx| {
                         let _ = this.update(cx, |this, cx| {
                             this.symmetric = checked;
@@ -271,13 +294,13 @@ impl Render for CompareRefsDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "compare-refs-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "compare-refs-ok",
-                    label: "Compare".into(),
+                    label: crate::tr("Compare").into(),
                     disabled,
                     on_click: Box::new(move |_, cx| {
                         let _ = submit.update(cx, |this, cx| this.submit(cx));

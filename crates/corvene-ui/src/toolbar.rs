@@ -231,8 +231,9 @@ pub fn toolbar_models(
             .or_else(|| repo.map(|r| r.name()))
             .unwrap_or_default()
             .into();
-        let worktree_tooltip = (state.foldout != Some(Foldout::Worktree))
-            .then(|| format!("Current worktree is {title}").into());
+        let worktree_tooltip = (state.foldout != Some(Foldout::Worktree)).then(|| {
+            crate::tr_format!("Current worktree is {title}", "当前工作树是 {title}").into()
+        });
         ToolbarButtonModel {
             id: "toolbar-worktree",
             title_italic: false,
@@ -300,7 +301,10 @@ pub fn toolbar_models(
             .map(|r| {
                 let mut text = r.path.to_string_lossy().into_owned();
                 if let Some(parent) = fork_parent(r, state) {
-                    text.push_str(&format!("\nFork of {parent}"));
+                    text.push_str(&crate::tr_format!(
+                        "\nFork of {parent}",
+                        "\n复刻自 {parent}"
+                    ));
                 }
                 text.into()
             }),
@@ -376,9 +380,10 @@ pub fn toolbar_models(
             ),
             Some(Tip::Detached { sha }) => (
                 Octicon::GitCommit,
-                "Detached HEAD",
-                format!(
+                crate::tr("Detached HEAD"),
+                crate::tr_format!(
                     "On {}",
+                    "位于 {0}",
                     head_tag(sha).unwrap_or_else(|| sha.chars().take(7).collect())
                 )
                 .into(),
@@ -429,7 +434,7 @@ pub fn toolbar_models(
             ),
             (None, Some(source)) => (
                 Octicon::SyncClockwise,
-                format!("Merging {source}").into(),
+                crate::tr_format!("Merging {source}", "正在合并 {source}").into(),
                 branch_title,
             ),
             (None, None) => (branch_icon, branch_desc.into(), branch_title),
@@ -437,25 +442,33 @@ pub fn toolbar_models(
     // `BranchDropdown` tooltip (none while open)
     let branch_tooltip: Option<SharedString> = match (&switching_to_tooltip, info.map(|i| &i.tip)) {
         _ if state.foldout == Some(Foldout::Branch) => None,
-        (Some(target), _) => Some(format!("Checking out {target}").into()),
+        (Some(target), _) => {
+            Some(crate::tr_format!("Checking out {target}", "正在检出 {target}").into())
+        }
         (None, _) if merging_from.is_some() => Some(
-            format!(
+            crate::tr_format!(
                 "Merging {} into {branch_title}",
+                "正在将 {} 合并到 {branch_title}",
                 merging_from.as_deref().unwrap_or_default()
             )
             .into(),
         ),
         (None, Some(Tip::Valid { branch })) => Some(branch.name.clone().into()),
-        (None, Some(Tip::Unborn { name })) => Some(format!("Current branch is {name}").into()),
+        (None, Some(Tip::Unborn { name })) => {
+            Some(crate::tr_format!("Current branch is {name}", "当前分支是 {name}").into())
+        }
         (None, Some(Tip::Detached { .. })) if detached_friendly => Some(
-            format!(
+            crate::tr_format!(
                 "Currently on a detached HEAD at {}\nNot on any branch. Create a branch to keep \
                  new commits.",
+                "当前 HEAD 分离，位于 {}\n未处于任何分支上。请创建分支以保留新提交。",
                 branch_title.trim_start_matches("On ")
             )
             .into(),
         ),
-        (None, Some(Tip::Detached { .. })) => Some("Currently on a detached HEAD".into()),
+        (None, Some(Tip::Detached { .. })) => {
+            Some(crate::tr("Currently on a detached HEAD").into())
+        }
         _ => None,
     };
     let branch = ToolbarButtonModel {
@@ -519,8 +532,8 @@ pub fn toolbar_models(
         .map(|t| t.remote.clone())
         .unwrap_or_else(|| remote_name.clone());
     let last_fetched: SharedString = match repo_state.and_then(|s| s.last_fetched) {
-        Some(at) => format!("Last fetched {}", relative(at)).into(),
-        None => "Never fetched".into(),
+        Some(at) => crate::tr_format!("Last fetched {}", "上次获取于{}", relative(at)).into(),
+        None => crate::tr("Never fetched").into(),
     };
     let progress = repo_state.and_then(|s| s.push_pull_progress.clone());
     let is_github = repo.is_some_and(|r| r.github.is_some());
@@ -564,9 +577,9 @@ pub fn toolbar_models(
         // GHD `RevertProgress`, drawn instead of the push / pull button
         ToolbarButtonModel {
             icon: Octicon::SyncClockwise,
-            title: "Reverting…".into(),
+            title: crate::tr("Reverting…").into(),
             description: if p.title.is_empty() {
-                "Hang on…".into()
+                crate::tr("Hang on…").into()
             } else {
                 p.title.into()
             },
@@ -581,7 +594,7 @@ pub fn toolbar_models(
             description: p
                 .description
                 .clone()
-                .unwrap_or_else(|| "Hang on…".to_string())
+                .unwrap_or_else(|| crate::tr("Hang on…").to_string())
                 .into(),
             title: p.title.clone().into(),
             // `tooltip={progress.description}`
@@ -610,8 +623,8 @@ pub fn toolbar_models(
     } else if !has_remote {
         ToolbarButtonModel {
             icon: Octicon::Upload,
-            description: "Publish this repository to GitHub".into(),
-            title: "Publish repository".into(),
+            description: crate::tr("Publish this repository to GitHub").into(),
+            title: crate::tr("Publish repository").into(),
             ..base
         }
     } else {
@@ -619,17 +632,17 @@ pub fn toolbar_models(
             Some(Tip::Unborn { .. }) => ToolbarButtonModel {
                 icon: Octicon::SyncClockwise,
                 description: last_fetched,
-                title: format!("Fetch {remote_name}").into(),
+                title: crate::tr_format!("Fetch {remote_name}", "获取 {remote_name}").into(),
                 ..base
             },
             Some(Tip::Detached { .. }) | Some(Tip::Unknown) | None => ToolbarButtonModel {
                 icon: Octicon::Upload,
                 description: if rebase_in_progress {
-                    "Rebase in progress".into()
+                    crate::tr("Rebase in progress").into()
                 } else {
-                    "Cannot publish detached HEAD".into()
+                    crate::tr("Cannot publish detached HEAD").into()
                 },
-                title: "Publish branch".into(),
+                title: crate::tr("Publish branch").into(),
                 disabled: true,
                 ..base
             },
@@ -641,11 +654,12 @@ pub fn toolbar_models(
             {
                 ToolbarButtonModel {
                     icon: Octicon::Alert,
-                    description: format!("Deleted on {gone}").into(),
-                    title: "Publish branch".into(),
+                    description: crate::tr_format!("Deleted on {gone}", "已从 {gone} 删除").into(),
+                    title: crate::tr("Publish branch").into(),
                     tooltip: Some(
-                        format!(
+                        crate::tr_format!(
                             "{} was deleted on {gone}. Publishing pushes it there again.",
+                            "{} 已从 {gone} 删除。发布会再次将其推送至该位置。",
                             branch.name
                         )
                         .into(),
@@ -657,13 +671,18 @@ pub fn toolbar_models(
             Some(Tip::Valid { .. }) if upstream.is_none() => ToolbarButtonModel {
                 icon: Octicon::Upload,
                 description: if let Some(target) = push_target {
-                    format!("Publish this branch to {}", target.remote).into()
+                    crate::tr_format!(
+                        "Publish this branch to {}",
+                        "将此分支发布到 {}",
+                        target.remote
+                    )
+                    .into()
                 } else if is_github {
-                    "Publish this branch to GitHub".into()
+                    crate::tr("Publish this branch to GitHub").into()
                 } else {
-                    "Publish this branch to the remote".into()
+                    crate::tr("Publish this branch to the remote").into()
                 },
-                title: "Publish branch".into(),
+                title: crate::tr("Publish branch").into(),
                 arrow: true,
                 ..base
             },
@@ -672,14 +691,15 @@ pub fn toolbar_models(
                 // `1222-push-target-guard`: where a push of this branch goes
                 let target = mismatch.as_ref().filter(|_| push_target.is_none());
                 let push_description: SharedString = match target {
-                    Some(m) => format!("To {}", m.upstream).into(),
+                    Some(m) => crate::tr_format!("To {}", "到 {}", m.upstream).into(),
                     None => last_fetched.clone(),
                 };
                 if ab.ahead == 0 && ab.behind == 0 {
                     ToolbarButtonModel {
                         icon: Octicon::SyncClockwise,
                         description: last_fetched,
-                        title: format!("Fetch {remote_name}").into(),
+                        title: crate::tr_format!("Fetch {remote_name}", "获取 {remote_name}")
+                            .into(),
                         tooltip: target.map(mismatch_tooltip),
                         ..base
                     }
@@ -690,7 +710,11 @@ pub fn toolbar_models(
                         icon: Octicon::ArrowUp,
                         tooltip: target.map(mismatch_tooltip),
                         description: push_description,
-                        title: format!("Force push {remote_name}").into(),
+                        title: crate::tr_format!(
+                            "Force push {remote_name}",
+                            "强制推送 {remote_name}"
+                        )
+                        .into(),
                         badge: Some(ab),
                         arrow: true,
                         ..base
@@ -701,9 +725,13 @@ pub fn toolbar_models(
                         icon: Octicon::ArrowDown,
                         description: last_fetched,
                         title: if pull_with_rebase {
-                            format!("Pull {remote_name} with rebase").into()
+                            crate::tr_format!(
+                                "Pull {remote_name} with rebase",
+                                "变基拉取 {remote_name}"
+                            )
+                            .into()
                         } else {
-                            format!("Pull {remote_name}").into()
+                            crate::tr_format!("Pull {remote_name}", "拉取 {remote_name}").into()
                         },
                         badge: Some(ab),
                         arrow: true,
@@ -715,7 +743,11 @@ pub fn toolbar_models(
                     ToolbarButtonModel {
                         icon: Octicon::ArrowUp,
                         description: push_description,
-                        title: format!("Push {push_remote_name}").into(),
+                        title: crate::tr_format!(
+                            "Push {push_remote_name}",
+                            "推送 {push_remote_name}"
+                        )
+                        .into(),
                         badge: Some(ab),
                         arrow: true,
                         load_push_size: push_size.is_some() && target.is_none(),
@@ -737,7 +769,7 @@ pub fn toolbar_models(
             .and_then(|s| s.network_cancelled_at)
             .is_some_and(|at| at.elapsed() < corvene_core::remote::CANCELLED_NOTE)
     {
-        push_pull.description = "Cancelled".into();
+        push_pull.description = crate::tr("Cancelled").into();
     }
 
     let mut buttons = vec![repository];
@@ -755,17 +787,23 @@ pub fn toolbar_models(
 /// `1101-push-size-tooltip`: "≈ 1.2 MiB to push (340 MiB in Git LFS)".
 fn push_size_tooltip(size: Option<corvene_git::PushSize>) -> SharedString {
     let Some(size) = size else {
-        return "Working out how much to push…".into();
+        return crate::tr("Working out how much to push…").into();
     };
     let bytes = |n: u64| crate::format::format_bytes(i64::try_from(n).unwrap_or(i64::MAX), 1);
-    let total = format!(
+    let total = crate::tr_format!(
         "≈ {} to push",
+        "约有 {} 待推送",
         bytes(size.bytes.saturating_add(size.lfs_bytes))
     );
     if size.lfs_files == 0 {
         total.into()
     } else {
-        format!("{total} ({} in Git LFS)", bytes(size.lfs_bytes)).into()
+        crate::tr_format!(
+            "{total} ({} in Git LFS)",
+            "{total}（Git LFS 中有 {}）",
+            bytes(size.lfs_bytes)
+        )
+        .into()
     }
 }
 
@@ -810,14 +848,18 @@ fn incoming_tooltip(
         return None;
     }
     let mut lines = vec![if behind == 1 {
-        "1 commit to pull:".to_string()
+        crate::tr("1 commit to pull:").to_string()
     } else {
-        format!("{} commits to pull:", ahead_behind_count(behind, state))
+        crate::tr_format!(
+            "{} commits to pull:",
+            "有 {} 个提交待拉取",
+            ahead_behind_count(behind, state)
+        )
     }];
     lines.extend(summaries.iter().map(|s| format!("• {s}")));
     let more = behind as usize - summaries.len().min(behind as usize);
     if more > 0 {
-        lines.push(format!("…and {more} more"));
+        lines.push(crate::tr_format!("…and {more} more", "…以及另外 {more} 个"));
     }
     Some(lines.join("\n").into())
 }
@@ -1184,7 +1226,7 @@ pub fn toolbar_button(
         let stop = div()
             .id("toolbar-push-pull-cancel")
             // the label is the tooltip too
-            .icon_button_label("Stop")
+            .icon_button_label(crate::tr("Stop"))
             .h(TOOLBAR_BUTTON_HEIGHT())
             .w(TOOLBAR_ARROW_WIDTH())
             .flex_none()
@@ -1225,7 +1267,7 @@ pub fn toolbar_button(
         .child(
             div()
                 .id("toolbar-push-pull-arrow")
-                .icon_button_label("Push, pull, fetch options")
+                .icon_button_label(crate::tr("Push, pull, fetch options"))
                 .h(TOOLBAR_BUTTON_HEIGHT())
                 .w(TOOLBAR_ARROW_WIDTH())
                 .flex_none()
@@ -1289,14 +1331,14 @@ fn open_in_buttons(cx: &App) -> Vec<AnyElement> {
         button(
             "toolbar-open-in-editor",
             Octicon::FileCode,
-            format!("Open in {editor}"),
+            crate::tr_format!("Open in {editor}", "在 {editor} 中打开"),
         )
         .on_click(move |_, _, cx| Dispatcher::open_in_editor(editor_path.clone(), cx))
         .into_any_element(),
         button(
             "toolbar-open-in-shell",
             Octicon::Terminal,
-            format!("Open in {shell}"),
+            crate::tr_format!("Open in {shell}", "在 {shell} 中打开"),
         )
         .on_click(move |_, _, cx| Dispatcher::open_in_shell(&path, cx))
         .into_any_element(),
@@ -1382,8 +1424,9 @@ fn account_button(cx: &App) -> Option<AnyElement> {
             .justify_end()
             .child(crate::widgets::with_directed_tooltip(
                 button,
-                format!(
+                crate::tr_format!(
                     "This repository uses @{} on {}",
+                    "此仓库使用 {1} 上的 @{0}",
                     current.login,
                     current.friendly_endpoint()
                 ),

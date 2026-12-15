@@ -76,9 +76,9 @@ impl Render for OversizedFilesDialog {
             .max_h(zpx(305.))
             .child({
                 // `<p>` with a `<strong>` sentence
-                let lead = "The following files are over 100MB. ";
-                let strong = "If you commit these files, you will no longer be able to push \
-                              this repository to GitHub.com.";
+                let lead = crate::tr("The following files are over 100MB. ");
+                let strong = crate::tr("If you commit these files, you will no longer be able to push \
+                              this repository to GitHub.com.");
                 div().mb(SPACING()).child(
                     StyledText::new(format!("{lead}{strong}")).with_highlights([(
                         lead.len()..lead.len() + strong.len(),
@@ -127,18 +127,18 @@ impl Render for OversizedFilesDialog {
                     .with_scrollbar(),
             )
             .child(crate::widgets::paragraph(vec![
-                "We recommend you avoid committing these files or use ".into(),
+                crate::tr("We recommend you avoid committing these files or use ").into(),
                 crate::widgets::link_button("oversized-files-lfs-link", "Git LFS", cx)
                     .on_click(|_, _, cx| Dispatcher::open_url(GIT_LFS_WEBSITE_URL, cx))
                     .into_any_element()
                     .into(),
-                " to store large files on GitHub.".into(),
+                crate::tr(" to store large files on GitHub.").into(),
             ]))
             // `784-suggest-lfs-tracking`
             .when(!self.lfs_patterns.is_empty(), |d| {
                 d.child(div().mt(SPACING()).text_color(t.text_secondary).child(
-                    "Tracking them in Git LFS adds the patterns to .gitattributes, which \
-                             goes into the commit with the files.",
+                    crate::tr("Tracking them in Git LFS adds the patterns to .gitattributes, which \
+                             goes into the commit with the files."),
                 ))
             })
             // `1308-ignore-oversized-files`
@@ -146,8 +146,8 @@ impl Render for OversizedFilesDialog {
                 self.ignore_tracked.as_ref().is_some_and(|t| !t.is_empty()),
                 |d| {
                     d.child(div().mt(SPACING()).text_color(t.text_secondary).child(
-                        "Ignore and Untrack also removes the tracked ones from the repository \
-                         in the commit; the files on disk stay.",
+                        crate::tr("Ignore and Untrack also removes the tracked ones from the repository \
+                         in the commit; the files on disk stay."),
                     ))
                 },
             );
@@ -161,7 +161,7 @@ impl Render for OversizedFilesDialog {
             destructive: true,
             cancel: GroupButtonSpec {
                 id: "oversized-files-cancel",
-                label: "Cancel".into(),
+                label: crate::tr("Cancel").into(),
                 disabled: false,
                 on_click: Box::new(close),
             },
@@ -184,7 +184,12 @@ impl Render for OversizedFilesDialog {
         let mut buttons = buttons;
         if !self.lfs_patterns.is_empty() {
             let label: SharedString = if self.lfs_patterns.len() <= 2 {
-                format!("Track {} in Git LFS", self.lfs_patterns.join(", ")).into()
+                crate::tr_format!(
+                    "Track {} in Git LFS",
+                    "使用 Git LFS 跟踪 {}",
+                    self.lfs_patterns.join(", ")
+                )
+                .into()
             } else {
                 mac_or(
                     "Track These Files in Git LFS",
@@ -215,7 +220,7 @@ impl Render for OversizedFilesDialog {
                 at,
                 DialogButton {
                     id: "oversized-files-ignore",
-                    label: "Add to .gitignore".into(),
+                    label: crate::tr("Add to .gitignore").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(move |_, cx| {

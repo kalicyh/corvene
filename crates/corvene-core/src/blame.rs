@@ -588,9 +588,15 @@ fn run_blame(
         Some(rev) => {
             let commit = corvene_git::resolve_commit(workdir, rev)
                 .map_err(|e| e.to_string())?
-                .ok_or_else(|| format!("{rev} is not a commit"))?;
-            let bytes = corvene_git::blob_bytes(git.clone(), workdir, &commit, path)
-                .map_err(|_| format!("{path} is not in commit {}", &commit[..7]))?;
+                .ok_or_else(|| crate::tr_format!("{rev} is not a commit", "{rev} 并非提交"))?;
+            let bytes =
+                corvene_git::blob_bytes(git.clone(), workdir, &commit, path).map_err(|_| {
+                    crate::tr_format!(
+                        "{path} is not in commit {}",
+                        "提交 {} 中没有 {path}",
+                        &commit[..7]
+                    )
+                })?;
             let key = commit.clone();
             (bytes, Some(commit), key)
         }
@@ -605,10 +611,10 @@ fn run_blame(
         }
     };
     if bytes.len() > BLAME_MAX_BYTES {
-        return Err("This file is too large to blame.".to_string());
+        return Err(crate::i18n::tr("This file is too large to blame.").to_string());
     }
     if bytes[..bytes.len().min(8000)].contains(&0) {
-        return Err("Binary files cannot be blamed.".to_string());
+        return Err(crate::i18n::tr("Binary files cannot be blamed.").to_string());
     }
     let lines = Arc::new(corvene_git::file_lines(&bytes));
     let line_count = lines.len();

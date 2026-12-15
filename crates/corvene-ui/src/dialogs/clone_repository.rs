@@ -154,7 +154,8 @@ impl CloneRepositoryDialog {
     ) -> Self {
         let clone_dir = state.read(cx).clone_dir();
         let url = cx.new(|cx| {
-            let mut s = InputState::new(window, cx).placeholder("URL or username/repository");
+            let mut s =
+                InputState::new(window, cx).placeholder(crate::tr("URL or username/repository"));
             if let Some(u) = &initial_url {
                 s = s.default_value(u.clone());
             }
@@ -162,12 +163,13 @@ impl CloneRepositoryDialog {
         });
         let path = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("repository path")
+                .placeholder(crate::tr("repository path"))
                 .default_value(clone_dir.display().to_string())
         });
         let prefill = PREFILL_FILTER.with(|f| f.borrow_mut().take());
         let filter = cx.new(|cx| {
-            let input = InputState::new(window, cx).placeholder("Filter your repositories");
+            let input =
+                InputState::new(window, cx).placeholder(crate::tr("Filter your repositories"));
             match prefill {
                 Some(text) => input.default_value(text),
                 None => input,
@@ -230,7 +232,7 @@ impl CloneRepositoryDialog {
             multi: Vec::new(),
             multi_conflicts: Vec::new(),
             clone_error: None,
-            alias: cx.new(|cx| InputState::new(window, cx).placeholder("optional")),
+            alias: cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("optional"))),
             visual_studio: None,
             in_visual_studio: false,
         };
@@ -447,9 +449,9 @@ impl CloneRepositoryDialog {
         if self.multi_active() {
             self.existing_repo = None;
             let parent = self.path.read(cx).value().trim().to_string();
-            self.path_error = parent
-                .is_empty()
-                .then_some("Choose the folder to clone the repositories into.");
+            self.path_error = parent.is_empty().then_some(crate::tr(
+                "Choose the folder to clone the repositories into.",
+            ));
             let targets = self.multi_targets(cx);
             let mut seen: Vec<&PathBuf> = Vec::new();
             self.multi_conflicts = targets
@@ -502,7 +504,7 @@ impl CloneRepositoryDialog {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Clone".into()),
+            prompt: Some(crate::tr("Clone").into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Ok(Some(paths))) = receiver.await
@@ -748,7 +750,7 @@ impl CloneRepositoryDialog {
                     let Some(cx) = cx.gpui_app() else { return };
                     weak.update(cx, |this, cx| {
                         this.resolving = false;
-                        this.resolve_error = Some(message);
+                        this.resolve_error = Some(crate::tr(message));
                         cx.notify();
                     })
                     .ok();
@@ -830,7 +832,9 @@ impl CloneRepositoryDialog {
                         div()
                             .flex()
                             .flex_col()
-                            .child("Repository URL or GitHub username and repository")
+                            .child(crate::tr(
+                                "Repository URL or GitHub username and repository",
+                            ))
                             .child(
                                 div()
                                     .flex()
@@ -857,7 +861,7 @@ impl CloneRepositoryDialog {
         let shallow = crate::widgets::checkbox_row(
             "clone-shallow",
             self.shallow,
-            "Shallow clone (only the latest commit)",
+            crate::tr("Shallow clone (only the latest commit)"),
             move |checked, _, cx| {
                 weak.update(cx, |this, cx| {
                     this.shallow = checked;
@@ -876,13 +880,13 @@ impl CloneRepositoryDialog {
                 .flex_wrap()
                 .gap(zpx(4.))
                 .text_color(t.text_secondary)
-                .child("This folder is already a Git repository.")
+                .child(crate::tr("This folder is already a Git repository."))
                 .child(
                     div()
                         .id("clone-add-existing")
                         .text_color(t.link)
                         .cursor_pointer()
-                        .child("Add this repository instead?")
+                        .child(crate::tr("Add this repository instead?"))
                         .on_click(move |_, _, cx| {
                             Dispatcher::close_popup(cx);
                             Dispatcher::add_repository(path.clone(), cx);
@@ -901,12 +905,17 @@ impl CloneRepositoryDialog {
                 .map(|dir| {
                     let t = cx.ghd();
                     let label = if self.in_visual_studio {
-                        format!(
+                        crate::tr_format!(
                             "Clone into {} instead",
+                            "改为克隆到 {}",
                             self.state.read(cx).clone_dir().display()
                         )
                     } else {
-                        format!("Clone into Visual Studio's folder ({})", dir.display())
+                        crate::tr_format!(
+                            "Clone into Visual Studio's folder ({})",
+                            "克隆到 Visual Studio 的文件夹（{}）",
+                            dir.display()
+                        )
                     };
                     div().mt(SPACING()).child(
                         div()
@@ -934,9 +943,8 @@ impl CloneRepositoryDialog {
             .children(add_existing)
             .when(self.multi_active(), |d| {
                 let t = cx.ghd();
-                d.child(div().mt(SPACING()).text_color(t.text_secondary).child(format!(
-                    "{} repositories selected; each is cloned into its own folder here, one after \
-                     the other.",
+                d.child(div().mt(SPACING()).text_color(t.text_secondary).child(crate::tr_format!("{} repositories selected; each is cloned into its own folder here, one after \
+                     the other.", "已选择 {} 个仓库，将在这里依次克隆到各自的文件夹中。",
                     self.multi.len()
                 )))
             })
@@ -949,7 +957,7 @@ impl CloneRepositoryDialog {
                         .bool(corvene_core::flags::ids::ALIAS_WHEN_ADDING),
                 |d| {
                     d.child(div().mt(SPACING()).child(labeled(
-                        "Alias",
+                        crate::tr("Alias"),
                         text_box("clone-alias", &self.alias, None, window, cx),
                         cx,
                     )))
@@ -978,7 +986,7 @@ impl CloneRepositoryDialog {
                 cx,
             ))
             .child(
-                button("clone-choose", "Choose…", cx)
+                button("clone-choose", crate::tr("Choose…"), cx)
                     .flex_none()
                     .on_click(cx.listener(|this, _, window, cx| this.choose(window, cx))),
             )
@@ -996,7 +1004,10 @@ impl CloneRepositoryDialog {
             // `CallToAction`: the text beside a 120 px Sign In button
             return crate::widgets::call_to_action(
                 "clone-sign-in",
-                format!("Sign in to your {host} account to access your repositories."),
+                crate::tr_format!(
+                    "Sign in to your {host} account to access your repositories.",
+                    "登录 {host} 账号以访问你的仓库。"
+                ),
                 mac_or("Sign In", "Sign in"),
                 move |_, cx| {
                     Dispatcher::show_popup(
@@ -1204,23 +1215,27 @@ fn validate_empty_folder(path: &Path) -> Option<&'static str> {
         return None;
     }
     if cfg!(target_os = "macos") && is_app_bundle_path(path) {
-        return Some(
+        return Some(crate::tr(
             "The local path cannot end in .app on macOS. Choose a different folder name to avoid creating an application bundle.",
-        );
+        ));
     }
     match std::fs::read_dir(path) {
         Ok(mut entries) => {
             if entries.next().is_some() {
-                Some("This folder contains files. Git can only clone to empty folders.")
+                Some(crate::tr(
+                    "This folder contains files. Git can only clone to empty folders.",
+                ))
             } else {
                 None
             }
         }
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
-        Err(err) if err.kind() == std::io::ErrorKind::NotADirectory => {
-            Some("There is already a file with this name. Git can only clone to a folder.")
-        }
-        Err(_) => Some("Unable to read path on disk. Please check the path and try again."),
+        Err(err) if err.kind() == std::io::ErrorKind::NotADirectory => Some(crate::tr(
+            "There is already a file with this name. Git can only clone to a folder.",
+        )),
+        Err(_) => Some(crate::tr(
+            "Unable to read path on disk. Please check the path and try again.",
+        )),
     }
 }
 
@@ -1253,7 +1268,9 @@ fn validate_clone_path(raw: &str, home: &Path) -> (PathBuf, Option<&'static str>
     if !path.is_absolute() {
         return (
             path,
-            Some("Enter a full path, such as ~/Documents/repository."),
+            Some(crate::tr(
+                "Enter a full path, such as ~/Documents/repository.",
+            )),
         );
     }
     if path.exists() {
@@ -1261,12 +1278,12 @@ fn validate_clone_path(raw: &str, home: &Path) -> (PathBuf, Option<&'static str>
         return (path, error);
     }
     let error = match path.ancestors().skip(1).find(|a| a.exists()) {
-        Some(parent) if !parent.is_dir() => {
-            Some("Part of this path is a file. Git can only clone into a folder.")
-        }
-        Some(parent) if !dir_writable(parent) => {
-            Some("You don't have permission to create a folder here. Choose another location.")
-        }
+        Some(parent) if !parent.is_dir() => Some(crate::tr(
+            "Part of this path is a file. Git can only clone into a folder.",
+        )),
+        Some(parent) if !dir_writable(parent) => Some(crate::tr(
+            "You don't have permission to create a folder here. Choose another location.",
+        )),
         _ => None,
     };
     (path, error)
@@ -1320,9 +1337,10 @@ impl Render for CloneRepositoryDialog {
         };
         // `293-clone-multiple`: the destinations in the way
         let conflicts = (!self.multi_conflicts.is_empty()).then(|| {
-            SharedString::from(format!(
+            SharedString::from(crate::tr_format!(
                 "These folders already exist and are not empty (or two repositories would share \
                  one): {}",
+                "以下文件夹已存在且非空，或有多个仓库使用同一文件夹。{}",
                 self.multi_conflicts.join(", ")
             ))
         });
@@ -1404,7 +1422,7 @@ impl Render for CloneRepositoryDialog {
                     destructive: false,
                     cancel: GroupButtonSpec {
                         id: "clone-cancel",
-                        label: "Cancel".into(),
+                        label: crate::tr("Cancel").into(),
                         disabled: false,
                         on_click: Box::new(close),
                     },
@@ -1413,13 +1431,21 @@ impl Render for CloneRepositoryDialog {
                         // `293-clone-multiple`
                         label: if self.multi_active() {
                             if cfg!(target_os = "macos") {
-                                format!("Clone {} Repositories", self.multi.len())
+                                crate::tr_format!(
+                                    "Clone {} Repositories",
+                                    "克隆 {} 个仓库",
+                                    self.multi.len()
+                                )
                             } else {
-                                format!("Clone {} repositories", self.multi.len())
+                                crate::tr_format!(
+                                    "Clone {} repositories",
+                                    "克隆 {} 个仓库",
+                                    self.multi.len()
+                                )
                             }
                             .into()
                         } else {
-                            "Clone".into()
+                            crate::tr("Clone").into()
                         },
                         disabled: !can_clone,
                         on_click: Box::new(move |_, cx| {

@@ -157,17 +157,18 @@ impl ReviewUi {
                                 .min_w_0()
                                 .truncate()
                                 .text_color(t.text_secondary)
-                                .child(format!(
+                                .child(crate::tr_format!(
                                     "{} resolved this conversation ({} comment{})",
+                                    "{} 已解决此对话（{} 条评论{}）",
                                     thread.resolved_by.as_deref().unwrap_or("Someone"),
                                     count,
-                                    if count == 1 { "" } else { "s" }
+                                    crate::plural_suffix(count != 1)
                                 )),
                         )
                         .child(
                             link_button(
                                 SharedString::from(format!("thread-unfold-{id}")),
-                                "Show",
+                                crate::tr("Show"),
                                 cx,
                             )
                             .on_click(move |_, _, cx| {
@@ -184,20 +185,22 @@ impl ReviewUi {
         // the header: Resolved / Outdated / Pending / moved
         let mut flags: Vec<AnyElement> = Vec::new();
         if thread.is_resolved {
-            flags.push(pill("Resolved", c(primer::PURPLE_500)).into_any_element());
+            flags.push(pill(crate::tr("Resolved"), c(primer::PURPLE_500)).into_any_element());
         }
         match anchor {
             ThreadAnchor::Outdated => {
-                flags.push(pill("Outdated", t.text_secondary).into_any_element())
+                flags.push(pill(crate::tr("Outdated"), t.text_secondary).into_any_element())
             }
             ThreadAnchor::Line { remapped: true, .. } => {
-                flags.push(pill("Lines moved", t.text_secondary).into_any_element())
+                flags.push(pill(crate::tr("Lines moved"), t.text_secondary).into_any_element())
             }
-            ThreadAnchor::File => flags.push(pill("File", t.text_secondary).into_any_element()),
+            ThreadAnchor::File => {
+                flags.push(pill(crate::tr("File"), t.text_secondary).into_any_element())
+            }
             _ => {}
         }
         if thread.is_pending() {
-            flags.push(pill("Pending", c(primer::YELLOW_700)).into_any_element());
+            flags.push(pill(crate::tr("Pending"), c(primer::YELLOW_700)).into_any_element());
         }
         if !flags.is_empty() || matches!(anchor, ThreadAnchor::Outdated) {
             let mut header = div()
@@ -240,11 +243,15 @@ impl ReviewUi {
                 let view = self.view.clone();
                 let fold_id = id.clone();
                 header = header.child(
-                    link_button(SharedString::from(format!("thread-fold-{id}")), "Hide", cx)
-                        .on_click(move |_, _, cx| {
-                            view.update(cx, |this, cx| this.toggle_thread_expanded(&fold_id, cx))
-                                .ok();
-                        }),
+                    link_button(
+                        SharedString::from(format!("thread-fold-{id}")),
+                        crate::tr("Hide"),
+                        cx,
+                    )
+                    .on_click(move |_, _, cx| {
+                        view.update(cx, |this, cx| this.toggle_thread_expanded(&fold_id, cx))
+                            .ok();
+                    }),
                 );
             }
             card = card.child(header);
@@ -290,11 +297,11 @@ impl ReviewUi {
                 div()
                     .text_color(t.text_secondary)
                     .child(if comment.pending {
-                        "pending".to_string()
+                        crate::tr("pending").to_string()
                     } else if when.is_empty() {
-                        "commented".to_string()
+                        crate::tr("commented").to_string()
                     } else {
-                        format!("commented {when}")
+                        crate::tr_format!("commented {when}", "于{when}评论")
                     }),
             )
             .child(div().flex_1());
@@ -306,7 +313,7 @@ impl ReviewUi {
                 .child(
                     link_button(
                         SharedString::from(format!("edit-{}", comment.id)),
-                        "Edit",
+                        crate::tr("Edit"),
                         cx,
                     )
                     .text_size(FONT_SIZE_SM())
@@ -324,7 +331,7 @@ impl ReviewUi {
                 .child(
                     link_button(
                         SharedString::from(format!("delete-{}", comment.id)),
-                        "Delete",
+                        crate::tr("Delete"),
                         cx,
                     )
                     .text_size(FONT_SIZE_SM())
@@ -352,7 +359,7 @@ impl ReviewUi {
                             .child(
                                 button(
                                     SharedString::from(format!("cancel-edit-{}", comment.id)),
-                                    "Cancel",
+                                    crate::tr("Cancel"),
                                     cx,
                                 )
                                 .on_click({
@@ -366,7 +373,7 @@ impl ReviewUi {
                             .child(
                                 primary_button(
                                     SharedString::from(format!("save-edit-{}", comment.id)),
-                                    "Save",
+                                    crate::tr("Save"),
                                     !self.can_write,
                                     cx,
                                 )
@@ -394,7 +401,7 @@ impl ReviewUi {
                 if blocks.is_empty() {
                     div()
                         .text_color(t.text_secondary)
-                        .child("(no text)")
+                        .child(crate::tr("(no text)"))
                         .into_any_element()
                 } else {
                     // `1333-markdown-math`: parsed again with math
@@ -447,16 +454,16 @@ impl ReviewUi {
                     div()
                         .text_color(t.text_secondary)
                         .text_size(FONT_SIZE_SM())
-                        .child("Sign in to reply."),
+                        .child(crate::tr("Sign in to reply.")),
                 )
                 .into_any_element();
         }
         match self.reply_boxes.get(&id) {
             Some(input) => {
                 let pending_label = if self.has_pending {
-                    "Add review comment"
+                    crate::tr("Add review comment")
                 } else {
-                    "Start a review"
+                    crate::tr("Start a review")
                 };
                 let view = self.view.clone();
                 let cancel_id = id.clone();
@@ -475,7 +482,7 @@ impl ReviewUi {
                         .child(
                             button(
                                 SharedString::from(format!("reply-cancel-{id}")),
-                                "Cancel",
+                                crate::tr("Cancel"),
                                 cx,
                             )
                             .on_click(move |_, _, cx| {
@@ -486,7 +493,7 @@ impl ReviewUi {
                         .child(
                             button(
                                 SharedString::from(format!("reply-single-{id}")),
-                                "Add single comment",
+                                crate::tr("Add single comment"),
                                 cx,
                             )
                             .on_click(move |_, _, cx| {
@@ -532,20 +539,21 @@ impl ReviewUi {
                     let view = self.view.clone();
                     let reply_id = id.clone();
                     row = row.child(
-                        button(SharedString::from(format!("reply-{id}")), "Reply…", cx).on_click(
-                            move |_, window, cx| {
-                                let input = cx.new(|cx| {
-                                    TextareaState::new(window, cx)
-                                        .placeholder("Leave a reply")
-                                        .rows(3)
-                                });
-                                window.focus(&input.read(cx).focus_handle(cx), cx);
-                                view.update(cx, |this, cx| {
-                                    this.open_reply_box(&reply_id, input, cx)
-                                })
+                        button(
+                            SharedString::from(format!("reply-{id}")),
+                            crate::tr("Reply…"),
+                            cx,
+                        )
+                        .on_click(move |_, window, cx| {
+                            let input = cx.new(|cx| {
+                                TextareaState::new(window, cx)
+                                    .placeholder(crate::tr("Leave a reply"))
+                                    .rows(3)
+                            });
+                            window.focus(&input.read(cx).focus_handle(cx), cx);
+                            view.update(cx, |this, cx| this.open_reply_box(&reply_id, input, cx))
                                 .ok();
-                            },
-                        ),
+                        }),
                     );
                 }
                 row = row.child(div().flex_1());
@@ -555,9 +563,9 @@ impl ReviewUi {
                     let resolve_id = id.clone();
                     let resolved = thread.is_resolved;
                     let label = if resolved {
-                        "Unresolve conversation"
+                        crate::tr("Unresolve conversation")
                     } else {
-                        "Resolve conversation"
+                        crate::tr("Resolve conversation")
                     };
                     let can = if resolved {
                         thread.viewer_can_unresolve
@@ -596,18 +604,21 @@ impl ReviewUi {
         let repo = self.repo;
         let (start, end) = target.range();
         let side = match target.side {
-            DiffSide::Left => " (old side)",
+            DiffSide::Left => crate::tr(" (old side)"),
             DiffSide::Right => "",
         };
         let title = if start == end {
-            format!("Comment on line {end}{side}")
+            crate::tr_format!("Comment on line {end}{side}", "评论第 {end} 行{side}")
         } else {
-            format!("Comment on lines {start} to {end}{side}")
+            crate::tr_format!(
+                "Comment on lines {start} to {end}{side}",
+                "评论第 {start} 至 {end} 行{side}"
+            )
         };
         let pending_label = if self.has_pending {
-            "Add review comment"
+            crate::tr("Add review comment")
         } else {
-            "Start a review"
+            crate::tr("Start a review")
         };
         let single_input = input.clone();
         let review_input = input.clone();
@@ -642,13 +653,13 @@ impl ReviewUi {
                 .flex_row()
                 .justify_end()
                 .gap(SPACING_HALF())
-                .child(
-                    button("composer-cancel", "Cancel", cx).on_click(move |_, _, cx| {
+                .child(button("composer-cancel", crate::tr("Cancel"), cx).on_click(
+                    move |_, _, cx| {
                         Dispatcher::set_review_composer(repo, None, cx);
-                    }),
-                )
+                    },
+                ))
                 .child(
-                    button("composer-single", "Add single comment", cx).on_click(
+                    button("composer-single", crate::tr("Add single comment"), cx).on_click(
                         move |_, _, cx| {
                             let text = single_input.read(cx).value().to_string();
                             Dispatcher::add_review_comment(repo, text, true, cx);
@@ -682,15 +693,17 @@ impl ReviewUi {
         let on_file = unplaced.len() - outdated;
         let mut what = Vec::new();
         if outdated > 0 {
-            what.push(format!(
+            what.push(crate::tr_format!(
                 "{outdated} outdated conversation{}",
-                if outdated == 1 { "" } else { "s" }
+                "{outdated} 个过时的对话{}",
+                crate::plural_suffix(outdated != 1)
             ));
         }
         if on_file > 0 {
-            what.push(format!(
+            what.push(crate::tr_format!(
                 "{on_file} conversation{} on the file",
-                if on_file == 1 { "" } else { "s" }
+                "文件上有 {on_file} 个对话{}",
+                crate::plural_suffix(on_file != 1)
             ));
         }
         let view = self.view.clone();

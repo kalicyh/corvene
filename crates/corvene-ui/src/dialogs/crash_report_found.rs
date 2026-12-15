@@ -37,9 +37,9 @@ impl Render for CrashReportFoundDialog {
             .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
             .collect();
         let intro = if names.len() == 1 {
-            "A crash report was saved on this Mac:"
+            crate::tr("A crash report was saved on this Mac:")
         } else {
-            "Crash reports were saved on this Mac:"
+            crate::tr("Crash reports were saved on this Mac:")
         };
         let newest = self.reports.first().cloned();
         let content = div()
@@ -55,27 +55,25 @@ impl Render for CrashReportFoundDialog {
                         .map(|n| div().flex().child(code_ref(n, cx))),
                 ),
             )
-            .child(
-                div()
-                    .text_color(t.text_secondary)
-                    .child("Reports stay on this Mac; Corvene never uploads them."),
-            );
+            .child(div().text_color(t.text_secondary).child(crate::tr(
+                "Reports stay on this Mac; Corvene never uploads them.",
+            )));
         dialog_with_kind(
             "crash-report-found",
             DialogKind::Warning,
-            "Corvene quit unexpectedly last time",
+            crate::tr("Corvene quit unexpectedly last time"),
             content,
             vec![
                 DialogButton {
                     id: "crash-report-dismiss",
-                    label: "Dismiss".into(),
+                    label: crate::tr("Dismiss").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(|_, cx| Dispatcher::close_popup(cx)),
                 },
                 DialogButton {
                     id: "crash-report-reveal",
-                    label: labels::REVEAL_IN_FILE_MANAGER.into(),
+                    label: crate::tr(labels::REVEAL_IN_FILE_MANAGER).into(),
                     primary: true,
                     disabled: newest.is_none(),
                     on_click: Box::new(move |_, cx| {

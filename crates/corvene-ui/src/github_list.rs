@@ -103,7 +103,7 @@ pub fn loading(what: &str, id: &'static str, t: &GhdTheme) -> Div {
         .pt(SPACING() * 2.)
         .text_color(t.text_secondary)
         .child(spin(octicon(Octicon::SyncClockwise, t.text_secondary), id))
-        .child(format!("Loading {what}…"))
+        .child(crate::tr_format!("Loading {what}…", "正在加载{what}…"))
 }
 
 /// A failed load: the message and a Retry link.
@@ -121,7 +121,7 @@ pub fn error(message: String, retry: impl Fn(&mut Window, &mut App) + 'static, c
         .text_color(t.text_secondary)
         .child(div().text_color(t.dialog_error).child(message))
         .child(
-            crate::widgets::link_button("github-list-retry", "Try again", cx)
+            crate::widgets::link_button("github-list-retry", crate::tr("Try again"), cx)
                 .on_click(move |_, window, cx| retry(window, cx)),
         )
 }
@@ -177,7 +177,10 @@ pub fn signed_out(what: &str, repository_name: String, endpoint: String, cx: &Ap
         .child(
             div()
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(format!("Sign in to see {what}")),
+                .child(crate::tr_format!(
+                    "Sign in to see {what}",
+                    "登录以查看{what}"
+                )),
         )
         .child(
             div()
@@ -188,15 +191,22 @@ pub fn signed_out(what: &str, repository_name: String, endpoint: String, cx: &Ap
                 .items_center()
                 .justify_center()
                 .gap(zpx(3.))
-                .child(format!("{what} in", what = capitalize(what)))
+                .child(crate::tr_format!(
+                    "{what} in",
+                    "{what}所在位置",
+                    what = capitalize(what)
+                ))
                 .child(crate::widgets::code_ref(repository_name, cx))
-                .child(format!("are loaded with a {service} account.")),
+                .child(crate::tr_format!(
+                    "are loaded with a {service} account.",
+                    "需要使用 {service} 账号加载。"
+                )),
         )
         .child(
             div().text_size(FONT_SIZE_SM()).text_color(t.text).child(
                 crate::widgets::link_button(
                     "github-list-sign-in",
-                    format!("Sign in to {service}"),
+                    crate::tr_format!("Sign in to {service}", "登录 {service}"),
                     cx,
                 )
                 .on_click(move |_, _, cx| Dispatcher::show_popup(Popup::SignIn { enterprise }, cx)),

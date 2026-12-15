@@ -82,16 +82,25 @@ pub fn edited_remotes_error(remotes: &[EditedRemote]) -> Option<String> {
         let name = remote.name.trim();
         if !corvene_git::remote_name_is_valid(name) {
             return Some(if name.is_empty() {
-                "A remote needs a name.".to_string()
+                crate::i18n::tr("A remote needs a name.").to_string()
             } else {
-                format!("{name} is not a valid remote name.")
+                crate::tr_format!(
+                    "{name} is not a valid remote name.",
+                    "{name} 不是有效的远程仓库名称。"
+                )
             });
         }
         if remote.url.trim().is_empty() {
-            return Some(format!("The remote {name} needs a URL."));
+            return Some(crate::tr_format!(
+                "The remote {name} needs a URL.",
+                "远程仓库 {name} 需要地址。"
+            ));
         }
         if kept[..i].iter().any(|other| other.name.trim() == name) {
-            return Some(format!("There is more than one remote named {name}."));
+            return Some(crate::tr_format!(
+                "There is more than one remote named {name}.",
+                "存在多个名为 {name} 的远程仓库。"
+            ));
         }
     }
     None
@@ -184,14 +193,26 @@ pub fn apply_remote_edits(
         };
         if let Err(err) = result {
             errors.push(match edit {
-                RemoteEdit::Add { name, .. } => format!("Could not add the remote {name}: {err}"),
+                RemoteEdit::Add { name, .. } => crate::tr_format!(
+                    "Could not add the remote {name}: {err}",
+                    "无法添加远程仓库 {name}。{err}"
+                ),
                 RemoteEdit::Rename { from, to } => {
-                    format!("Could not rename the remote {from} to {to}: {err}")
+                    crate::tr_format!(
+                        "Could not rename the remote {from} to {to}: {err}",
+                        "无法将远程仓库 {from} 重命名为 {to}。{err}"
+                    )
                 }
                 RemoteEdit::SetUrl { name, .. } => {
-                    format!("Could not change the URL of {name}: {err}")
+                    crate::tr_format!(
+                        "Could not change the URL of {name}: {err}",
+                        "无法更改 {name} 的地址。{err}"
+                    )
                 }
-                RemoteEdit::Remove { name } => format!("Could not remove the remote {name}: {err}"),
+                RemoteEdit::Remove { name } => crate::tr_format!(
+                    "Could not remove the remote {name}: {err}",
+                    "无法移除远程仓库 {name}。{err}"
+                ),
             });
         }
     }

@@ -125,16 +125,20 @@ pub fn sign_in_enterprise_content(
 ) -> Option<SignInEnterpriseContent> {
     sign_in_state?;
     Some(SignInEnterpriseContent {
-        title: "Sign in to your GitHub Enterprise".into(),
-        buttons: vec![("Cancel".into(), WelcomeAction::Advance(WelcomeStep::Start))],
+        title: crate::tr("Sign in to your GitHub Enterprise").into(),
+        buttons: vec![(
+            crate::tr("Cancel").into(),
+            WelcomeAction::Advance(WelcomeStep::Start),
+        )],
     })
 }
 
 /// GHD `BrowserRedirectMessage` (`ui/lib/authentication-form.tsx`), with
 /// the product name.
 fn browser_redirect_message(name: &str) -> String {
-    format!(
-        "Your browser will redirect you back to {name} once you've signed in. If your browser          asks for your permission to launch {name} please allow it to."
+    crate::tr_format!(
+        "Your browser will redirect you back to {name} once you've signed in. If your browser          asks for your permission to launch {name} please allow it to.",
+        "登录后浏览器将返回 {name}。如果浏览器请求允许启动 {name}，请允许。"
     )
 }
 
@@ -181,10 +185,12 @@ pub fn configure_git_content(
             .unwrap_or_else(|| a.login.clone())
     });
     ConfigureGitContent {
-        title: "Configure Git".into(),
-        text: "This is used to identify the commits you create. Anyone will be able to see \
-               this information if you publish commits."
-            .into(),
+        title: crate::tr("Configure Git").into(),
+        text: crate::tr(
+            "This is used to identify the commits you create. Anyone will be able to see \
+               this information if you publish commits.",
+        )
+        .into(),
         use_github_author_info: account.is_some(),
         manual_name: global_user_name
             .filter(|n| !n.is_empty())
@@ -197,8 +203,11 @@ pub fn configure_git_content(
             .or_else(|| account.map(|a| a.preferred_email()))
             .unwrap_or_default(),
         buttons: vec![
-            ("Finish".into(), WelcomeAction::Done),
-            ("Cancel".into(), WelcomeAction::Advance(WelcomeStep::Start)),
+            (crate::tr("Finish").into(), WelcomeAction::Done),
+            (
+                crate::tr("Cancel").into(),
+                WelcomeAction::Advance(WelcomeStep::Start),
+            ),
         ],
     }
 }
@@ -230,9 +239,9 @@ pub struct WelcomeView {
 
 impl WelcomeView {
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let name = cx.new(|cx| InputState::new(window, cx).placeholder("Your Name"));
+        let name = cx.new(|cx| crate::widgets::localized_input(window, cx, "Your Name"));
         let email = cx.new(|cx| InputState::new(window, cx).placeholder("your-email@example.com"));
-        let github_name = cx.new(|cx| InputState::new(window, cx).placeholder("Your Name"));
+        let github_name = cx.new(|cx| crate::widgets::localized_input(window, cx, "Your Name"));
         cx.observe(&email, |_, _, cx| cx.notify()).detach();
         let had_account = !state.read(cx).accounts.is_empty();
         let sign_in_focus = cx.focus_handle();
@@ -443,15 +452,16 @@ impl WelcomeView {
             .child(
                 welcome_radio_row("welcome-use-github", use_github, cx)
                     .on_click(github)
-                    .child(format!(
-                        "Use my GitHub{suffix} account name and email address"
+                    .child(crate::tr_format!(
+                        "Use my GitHub{suffix} account name and email address",
+                        "使用我的 GitHub{suffix} 账号名称和邮箱地址"
                     )),
             )
             .child(
                 welcome_radio_row("welcome-configure-manually", !use_github, cx)
                     .mt(px(5.))
                     .on_click(manual)
-                    .child("Configure manually"),
+                    .child(crate::tr("Configure manually")),
             )
     }
 
@@ -475,7 +485,7 @@ impl WelcomeView {
             }
         });
         welcome_field(
-            "Email",
+            crate::tr("Email"),
             // `#welcome select`: `--text-field-height`, 16.8 px text
             select_button(
                 "welcome-github-email",
@@ -546,15 +556,14 @@ impl WelcomeView {
                     .flex()
                     .flex_col()
                     .justify_center()
-                    .child(welcome_title_with_name("Welcome to", name.clone()))
+                    .child(welcome_title_with_name(crate::tr("Welcome to"), name.clone()))
                     .child(
                         welcome_text(if loading {
                             browser_redirect_message(&name)
                         } else {
-                            format!(
-                                "{name} is a seamless way to contribute to projects on GitHub \
+                            crate::tr_format!("{name} is a seamless way to contribute to projects on GitHub \
                                  and GitHub Enterprise. Sign in below to get started with your \
-                                 existing projects."
+                                 existing projects.", "使用 {name} 参与 GitHub 和 GitHub Enterprise 上的项目。登录后即可使用已有项目。"
                             )
                         })
                         .mt(px(10.)),
@@ -588,7 +597,7 @@ impl WelcomeView {
                                                     )),
                                                 )
                                             })
-                                            .child("Sign in to GitHub.com")
+                                            .child(crate::tr("Sign in to GitHub.com"))
                                             .child(
                                                 octicon(Octicon::LinkExternal, t.button_text)
                                                     .ml(px(10.)),
@@ -632,7 +641,7 @@ impl WelcomeView {
                                     .px(px(20.))
                                     .mr(px(20.))
                                     .mb(px(10.))
-                                    .child("Cancel")
+                                    .child(crate::tr("Cancel"))
                                     .on_click(move |_, window, cx| {
                                         enterprise_this.update(cx, |w, cx| {
                                             w.advance_to(WelcomeStep::Start, window, cx)
@@ -643,7 +652,7 @@ impl WelcomeView {
                                     .px(px(20.))
                                     .mr(px(20.))
                                     .mb(px(10.))
-                                    .child("Sign in to GitHub Enterprise")
+                                    .child(crate::tr("Sign in to GitHub Enterprise"))
                                     .on_click(move |_, window, cx| {
                                         enterprise_this.update(cx, |w, cx| {
                                             w.advance_to(
@@ -665,10 +674,10 @@ impl WelcomeView {
                             .line_height(px(WELCOME_FONT_MD() * 1.5))
                             .child(
                                 paragraph(vec![
-                                    "New to GitHub? ".into(),
+                                    crate::tr("New to GitHub? ").into(),
                                     link_button(
                                         "welcome-create-account",
-                                        "Create your free account.",
+                                        crate::tr("Create your free account."),
                                         cx,
                                     )
                                     .text_size(px(WELCOME_FONT_MD()))
@@ -687,7 +696,7 @@ impl WelcomeView {
                             )
                             .child(
                                 div().flex().child(
-                                    link_button("welcome-skip", "Skip this step", cx)
+                                    link_button("welcome-skip", crate::tr("Skip this step"), cx)
                                         .text_size(px(WELCOME_FONT_MD()))
                                         .text_color(t.text_secondary)
                                         .on_click(move |_, window, cx| {
@@ -709,27 +718,26 @@ impl WelcomeView {
                     .text_color(t.text_secondary)
                     .child(
                         paragraph(vec![
-                            "By creating an account, you agree to the ".into(),
+                            crate::tr("By creating an account, you agree to the ").into(),
                             footer_link(
                                 "welcome-terms",
-                                "Terms of Service",
+                                crate::tr("Terms of Service"),
                                 "https://github.com/site/terms",
                                 cx,
                             ),
-                            ". For more information about GitHub's privacy practices, see the "
+                            crate::tr(". For more information about GitHub's privacy practices, see the ")
                                 .into(),
                             footer_link(
                                 "welcome-privacy",
-                                "GitHub Privacy Statement.",
+                                crate::tr("GitHub Privacy Statement."),
                                 "https://github.com/site/privacy",
                                 cx,
                             ),
                         ])
                         .line_height(px(WELCOME_FONT_SM() * 1.5)),
                     )
-                    .child(div().child(format!(
-                        "{name} does not send usage metrics. Nothing about how you use the \
-                         app is collected or shared with anyone."
+                    .child(div().child(crate::tr_format!("{name} does not send usage metrics. Nothing about how you use the \
+                         app is collected or shared with anyone.", "{name} 不会发送使用指标，也不会收集或分享你的应用使用情况。"
                     ))),
             )
     }
@@ -778,7 +786,7 @@ impl WelcomeView {
                                     .flex()
                                     .flex_col()
                                     .child(welcome_field(
-                                        "Name",
+                                        crate::tr("Name"),
                                         if use_github {
                                             welcome_read_only_box(
                                                 "welcome-github-name",
@@ -797,7 +805,7 @@ impl WelcomeView {
                                         _ => d
                                             .child(
                                                 welcome_field(
-                                                    "Email",
+                                                    crate::tr("Email"),
                                                     welcome_text_box(
                                                         "welcome-email",
                                                         &self.email,
@@ -858,7 +866,7 @@ impl WelcomeView {
                                     .bg(rgb(0xf2f8fe))
                                     .text_size(px(WELCOME_FONT_SM()))
                                     .line_height(px(WELCOME_FONT_SM() * 1.5))
-                                    .child("Example commit"),
+                                    .child(crate::tr("Example commit")),
                             )
                             .child(
                                 // `.commit`: 12 px × scale, at most 280 px wide
@@ -878,7 +886,7 @@ impl WelcomeView {
                                                 div()
                                                     .font_weight(FontWeight::SEMIBOLD)
                                                     .truncate()
-                                                    .child("Fix all the things"),
+                                                    .child(crate::tr("Fix all the things")),
                                             )
                                             .child(
                                                 div()

@@ -58,8 +58,8 @@ impl CheckoutFromForkDialog {
         })
         .detach();
         let owner = cx.new(|cx| {
-            let mut field =
-                InputState::new(window, cx).placeholder("Owner, owner/name, owner:branch or URL");
+            let mut field = InputState::new(window, cx)
+                .placeholder(crate::tr("Owner, owner/name, owner:branch or URL"));
             field.set_value(input, window, cx);
             field
         });
@@ -70,7 +70,8 @@ impl CheckoutFromForkDialog {
             }
         })
         .detach();
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter branches"));
+        let filter =
+            cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Filter branches")));
         cx.observe(&filter, |_, _, cx| cx.notify()).detach();
         cx.subscribe(&filter, |this, _, ev: &InputEvent, cx| {
             if let InputEvent::PressEnter { .. } = ev {
@@ -208,7 +209,7 @@ impl Render for CheckoutFromForkDialog {
         let text = self.owner_text(cx);
         let looked_up = fork.looked_up.trim() == text && !text.is_empty();
 
-        let find = button("checkout-from-fork-find", "Find", cx)
+        let find = button("checkout-from-fork-find", crate::tr("Find"), cx)
             .on_click(cx.listener(|this, _, _, cx| this.find(cx)));
         let owner_row = div()
             .flex()
@@ -267,14 +268,14 @@ impl Render for CheckoutFromForkDialog {
                     github_list::loading("forks", "checkout-from-fork-spin", &t).into_any_element()
                 } else {
                     Self::message(
-                        "Type the owner of the fork and press Find.",
+                        crate::tr("Type the owner of the fork and press Find."),
                         t.text_secondary,
                     )
                     .into_any_element()
                 }
             } else {
                 labeled(
-                    "Forks",
+                    crate::tr("Forks"),
                     Self::list("checkout-from-fork-suggestions", rows, &t),
                     cx,
                 )
@@ -315,16 +316,19 @@ impl Render for CheckoutFromForkDialog {
                         .collect();
                     let more = (hidden > 0).then(|| {
                         Self::message(
-                            format!("{hidden} more branches; filter to find them."),
+                            crate::tr_format!(
+                                "{hidden} more branches; filter to find them.",
+                                "还有 {hidden} 个分支，请使用筛选查找。"
+                            ),
                             t.text_secondary,
                         )
                     });
                     let empty = rows.is_empty().then(|| {
                         Self::message(
                             if source.branches.is_empty() {
-                                "This fork has no branches."
+                                crate::tr("This fork has no branches.")
                             } else {
-                                "No branch matches the filter."
+                                crate::tr("No branch matches the filter.")
                             },
                             t.text_secondary,
                         )
@@ -346,7 +350,11 @@ impl Render for CheckoutFromForkDialog {
                         let name =
                             corvene_core::fork_checkout::fork_branch_name(&source.owner, b, &names);
                         Self::message(
-                            format!("Checks out {name}, tracking {b} on {}.", source.label),
+                            crate::tr_format!(
+                                "Checks out {name}, tracking {b} on {}.",
+                                "检出 {name}，跟踪 {} 上的 {b}。",
+                                source.label
+                            ),
                             t.text_secondary,
                         )
                     });
@@ -355,7 +363,7 @@ impl Render for CheckoutFromForkDialog {
                         .flex_col()
                         .gap(SPACING_HALF())
                         .child(labeled(
-                            format!("Branches of {}", source.label),
+                            crate::tr_format!("Branches of {}", "{} 的分支", source.label),
                             filter_text_box(
                                 "checkout-from-fork-filter",
                                 &self.filter,
@@ -379,11 +387,11 @@ impl Render for CheckoutFromForkDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(
+            .child(crate::tr(
                 "Check out a branch from another fork of this repository. A fork without a \
                  remote here gets one named after its owner.",
-            )
-            .child(labeled("Fork", owner_row, cx))
+            ))
+            .child(labeled(crate::tr("Fork"), owner_row, cx))
             .child(body)
             .when_some(fork.error.clone(), |d, error| {
                 d.child(Self::message(error, t.dialog_error))
@@ -398,14 +406,14 @@ impl Render for CheckoutFromForkDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "checkout-from-fork-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "checkout-from-fork-ok",
                     label: if fork.checking_out {
-                        "Checking out…".into()
+                        crate::tr("Checking out…").into()
                     } else {
                         mac_or("Check Out Branch", "Check out branch").into()
                     },

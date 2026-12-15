@@ -430,12 +430,8 @@ pub struct MenuItemConstructorOptions {
 /// GHD's label for this platform: `__DARWIN__ ? mac : other`. Off macOS
 /// labels are sentence case and carry `&` access keys (Electron's classic
 /// menu bar underlines the letter after `&`).
-const fn l(mac: &'static str, other: &'static str) -> &'static str {
-    if cfg!(target_os = "macos") {
-        mac
-    } else {
-        other
-    }
+fn l(mac: &'static str, other: &'static str) -> &'static str {
+    crate::context_menu::mac_or(mac, other)
 }
 
 /// The `__DARWIN__ ? mac : other` choice for built labels.
@@ -525,6 +521,7 @@ pub fn build_default_menu_template(labels: &MenuLabelsEvent) -> Vec<MenuItemCons
         if host.is_merge_request() {
             label
                 .replace("Pull Request", "Merge Request")
+                .replace("拉取请求", "合并请求")
                 .replace("&pull request", "&merge request")
                 .replace("pull request", "merge request")
         } else {
@@ -546,23 +543,23 @@ pub fn build_default_menu_template(labels: &MenuLabelsEvent) -> Vec<MenuItemCons
         template.push(submenu(
             "Corvene",
             vec![
-                item("About Corvene", About),
+                item(crate::tr("About Corvene"), About),
                 separator(),
-                item("Settings…", OpenSettings),
-                item("Flags…", OpenFlags),
-                item("Install Command Line Tool…", InstallCli),
+                item(crate::tr("Settings…"), OpenSettings),
+                item(crate::tr("Flags…"), OpenFlags),
+                item(crate::tr("Install Command Line Tool…"), InstallCli),
                 separator(),
                 MenuItemConstructorOptions {
-                    label: Some("Services".to_string()),
+                    label: Some(crate::tr("Services").to_string()),
                     system_menu: Some(SystemMenuType::Services),
                     ..Default::default()
                 },
                 separator(),
-                item("Hide Corvene", Hide),
-                item("Hide Others", HideOthers),
-                item("Show All", ShowAll),
+                item(crate::tr("Hide Corvene"), Hide),
+                item(crate::tr("Hide Others"), HideOthers),
+                item(crate::tr("Show All"), ShowAll),
                 separator(),
-                item("Quit Corvene", Quit),
+                item(crate::tr("Quit Corvene"), Quit),
             ],
         ));
     }
@@ -606,11 +603,11 @@ pub fn build_default_menu_template(labels: &MenuLabelsEvent) -> Vec<MenuItemCons
     if !cfg!(target_os = "macos") {
         file_items.extend([
             separator(),
-            item("&Options…", OpenSettings),
-            item("Fla&gs…", OpenFlags),
+            item(crate::tr("&Options…"), OpenSettings),
+            item(crate::tr("Fla&gs…"), OpenFlags),
         ]);
         if extras.install_cli {
-            file_items.push(item("Install command line &tool…", InstallCli));
+            file_items.push(item(crate::tr("Install command line &tool…"), InstallCli));
         }
         // Android applications are left, not quit
         if !cfg!(target_os = "android") {
@@ -705,9 +702,9 @@ pub fn build_default_menu_template(labels: &MenuLabelsEvent) -> Vec<MenuItemCons
         ]);
     }
     let filter_verb = if labels.is_changes_filter_visible {
-        "Hide"
+        crate::tr("Hide")
     } else {
-        "Show"
+        crate::tr("Show")
     };
     view.extend([
         separator(),
@@ -719,8 +716,11 @@ pub fn build_default_menu_template(labels: &MenuLabelsEvent) -> Vec<MenuItemCons
         // GHD's non-macOS label really reads "… Toggle Changes Filter"
         item(
             l_owned(
-                format!("{filter_verb} Changes Filter"),
-                format!("{filter_verb} Toggle Chan&ges Filter"),
+                crate::tr_format!("{filter_verb} Changes Filter", "{filter_verb}更改筛选器"),
+                crate::tr_format!(
+                    "{filter_verb} Toggle Chan&ges Filter",
+                    "{filter_verb}更改筛选器(&G)"
+                ),
             ),
             ToggleChangesFilter,
         ),
@@ -805,8 +805,8 @@ pub fn build_default_menu_template(labels: &MenuLabelsEvent) -> Vec<MenuItemCons
     if extras.tabs && !cfg!(target_os = "macos") {
         view.extend([
             separator(),
-            item("Show &next tab", NextTab),
-            item("Show previo&us tab", PreviousTab),
+            item(crate::tr("Show &next tab"), NextTab),
+            item(crate::tr("Show previo&us tab"), PreviousTab),
         ]);
     }
     template.push(submenu(l("View", "&View"), view));
@@ -841,7 +841,10 @@ pub fn build_default_menu_template(labels: &MenuLabelsEvent) -> Vec<MenuItemCons
     // Android: a repository in Corvene's own storage can move to shared
     // storage, where Termux reaches it (`corvene_core::shared_storage`)
     if cfg!(target_os = "android") {
-        repository.push(item("&Move to shared storage…", MoveToSharedStorage));
+        repository.push(item(
+            crate::tr("&Move to shared storage…"),
+            MoveToSharedStorage,
+        ));
     }
     if extras.browse_files {
         repository.push(item(l("Browse Files", "&Browse files"), BrowseFiles));
@@ -861,14 +864,14 @@ pub fn build_default_menu_template(labels: &MenuLabelsEvent) -> Vec<MenuItemCons
     repository.extend([
         item(
             l_owned(
-                format!("Open in {}", shell.unwrap_or("Shell")),
-                format!("O&pen in {}", shell.unwrap_or("shell")),
+                crate::tr_format!("Open in {}", "在 {0} 中打开", shell.unwrap_or("Shell")),
+                crate::tr_format!("O&pen in {}", "在 {0} 中打开(&P)", shell.unwrap_or("shell")),
             ),
             OpenInShell,
         ),
         item(
             if cfg!(windows) {
-                "Show in E&xplorer"
+                crate::tr("Show in E&xplorer")
             } else {
                 l("Show in Finder", "Show in your File Manager")
             },
@@ -876,8 +879,16 @@ pub fn build_default_menu_template(labels: &MenuLabelsEvent) -> Vec<MenuItemCons
         ),
         item(
             l_owned(
-                format!("Open in {}", editor.unwrap_or("External Editor")),
-                format!("&Open in {}", editor.unwrap_or("external editor")),
+                crate::tr_format!(
+                    "Open in {}",
+                    "在 {0} 中打开",
+                    editor.unwrap_or("External Editor")
+                ),
+                crate::tr_format!(
+                    "&Open in {}",
+                    "在 {0} 中打开(&O)",
+                    editor.unwrap_or("external editor")
+                ),
             ),
             OpenInEditor,
         ),
@@ -1050,8 +1061,14 @@ pub fn build_default_menu_template(labels: &MenuLabelsEvent) -> Vec<MenuItemCons
         separator(),
         item(
             l_owned(
-                format!("Update from {contribution_target_default_branch}"),
-                format!("&Update from {contribution_target_default_branch}"),
+                crate::tr_format!(
+                    "Update from {contribution_target_default_branch}",
+                    "从 {contribution_target_default_branch} 更新"
+                ),
+                crate::tr_format!(
+                    "&Update from {contribution_target_default_branch}",
+                    "从 {contribution_target_default_branch} 更新(&U)"
+                ),
             ),
             UpdateFromDefaultBranch,
         ),
@@ -1168,7 +1185,7 @@ pub fn build_default_menu_template(labels: &MenuLabelsEvent) -> Vec<MenuItemCons
 
     if cfg!(target_os = "macos") {
         template.push(submenu(
-            "Window",
+            crate::tr("Window"),
             window_items(extras.show_main_window, extras.tabs),
         ));
     }
@@ -1242,19 +1259,22 @@ fn remote_items(
 /// shows the main window again after ⌘W or the red close button.
 fn window_items(show_main_window: bool, tabs: bool) -> Vec<MenuItemConstructorOptions> {
     let mut items = vec![
-        item("Minimize", Minimize),
-        item("Zoom", Zoom),
-        item("Close Window", CloseWindow),
+        item(crate::tr("Minimize"), Minimize),
+        item(crate::tr("Zoom"), Zoom),
+        item(crate::tr("Close Window"), CloseWindow),
     ];
     // Corvene (`430-repository-tabs`): Safari's tab items
     if tabs {
         items.extend([
             separator(),
-            item("Show Next Tab", NextTab),
-            item("Show Previous Tab", PreviousTab),
+            item(crate::tr("Show Next Tab"), NextTab),
+            item(crate::tr("Show Previous Tab"), PreviousTab),
         ]);
     }
-    items.extend([separator(), item("Bring All to Front", BringAllToFront)]);
+    items.extend([
+        separator(),
+        item(crate::tr("Bring All to Front"), BringAllToFront),
+    ]);
     if show_main_window {
         items.extend([separator(), item("Corvene", ShowMainWindow)]);
     }
@@ -1271,14 +1291,14 @@ fn help_items(show_release_notes: bool) -> Vec<MenuItemConstructorOptions> {
             l("Contact GitHub Support…", "&Contact GitHub support…"),
             ContactSupport,
         ),
-        item("Show User Guides", ShowUserGuides),
+        item(crate::tr("Show User Guides"), ShowUserGuides),
         item(
             l("Show Keyboard Shortcuts", "Show keyboard shortcuts"),
             ShowKeyboardShortcuts,
         ),
         item(
             if cfg!(windows) {
-                "S&how logs in Explorer"
+                crate::tr("S&how logs in Explorer")
             } else {
                 l("Show Logs in Finder", "S&how logs in your File Manager")
             },
@@ -1304,7 +1324,7 @@ fn help_items(show_release_notes: bool) -> Vec<MenuItemConstructorOptions> {
         ]);
     }
     if !cfg!(target_os = "macos") {
-        items.extend([separator(), item("&About Corvene", About)]);
+        items.extend([separator(), item(crate::tr("&About Corvene"), About)]);
     }
     items
 }

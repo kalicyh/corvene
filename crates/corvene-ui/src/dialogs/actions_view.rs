@@ -142,11 +142,13 @@ impl ActionsDialog {
                     .flex_none(),
                 )
                 .child(div().flex_1().min_w_0().truncate().child(label.clone()))
-                .when(disabled, |d| d.child(pill("Disabled", t.text_secondary)))
+                .when(disabled, |d| {
+                    d.child(pill(crate::tr("Disabled"), t.text_secondary))
+                })
                 .ghd_tooltip(label)
         };
         let mut rows: Vec<AnyElement> =
-            vec![row(None, 0, "All workflows".into(), false).into_any_element()];
+            vec![row(None, 0, crate::tr("All workflows").into(), false).into_any_element()];
         for (ix, w) in v.workflows.iter().enumerate() {
             rows.push(row(Some(w.id), ix + 1, w.name.clone(), !w.is_active()).into_any_element());
         }
@@ -182,7 +184,7 @@ impl ActionsDialog {
                     .text_size(FONT_SIZE_SM())
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.text_secondary)
-                    .child("Workflows"),
+                    .child(crate::tr("Workflows")),
             )
             .child(
                 div()
@@ -207,7 +209,7 @@ impl ActionsDialog {
         let filter = v.filter.clone();
         // Branch
         let branches = v.branch_choices();
-        let mut items = vec![SelectItem::Option("All branches".into())];
+        let mut items = vec![SelectItem::Option(crate::tr("All branches").into())];
         if !branches.is_empty() {
             items.push(SelectItem::Separator);
             items.extend(
@@ -238,7 +240,7 @@ impl ActionsDialog {
             filter
                 .branch
                 .clone()
-                .unwrap_or_else(|| "All branches".into()),
+                .unwrap_or_else(|| crate::tr("All branches").into()),
             items,
             selected,
             false,
@@ -247,7 +249,7 @@ impl ActionsDialog {
         );
         // Status
         let mut items = vec![
-            SelectItem::Option("Any status".into()),
+            SelectItem::Option(crate::tr("Any status").into()),
             SelectItem::Separator,
         ];
         items.extend(
@@ -279,7 +281,7 @@ impl ActionsDialog {
             .as_deref()
             .and_then(|s| STATUS_FILTERS.iter().find(|(_, api)| *api == s))
             .map(|(label, _)| label.to_string())
-            .unwrap_or_else(|| "Any status".into());
+            .unwrap_or_else(|| crate::tr("Any status").into());
         let status = select_button_items(
             "actions-filter-status",
             status_label,
@@ -292,7 +294,7 @@ impl ActionsDialog {
         // Event
         let events = v.event_choices();
         let mut items = vec![
-            SelectItem::Option("Any event".into()),
+            SelectItem::Option(crate::tr("Any event").into()),
             SelectItem::Separator,
         ];
         items.extend(
@@ -318,7 +320,10 @@ impl ActionsDialog {
         });
         let event = select_button_items(
             "actions-filter-event",
-            filter.event.clone().unwrap_or_else(|| "Any event".into()),
+            filter
+                .event
+                .clone()
+                .unwrap_or_else(|| crate::tr("Any event").into()),
             items,
             selected,
             false,
@@ -341,10 +346,14 @@ impl ActionsDialog {
         let workflow = v.selected_workflow.and_then(|id| v.workflow(id));
         let title = workflow
             .map(|w| w.name.clone())
-            .unwrap_or_else(|| "All workflows".into());
+            .unwrap_or_else(|| crate::tr("All workflows").into());
         let subtitle = if v.runs_loaded && v.runs_error.is_none() {
             let n = v.total_runs;
-            Some(format!("{n} run{}", if n == 1 { "" } else { "s" }))
+            Some(crate::tr_format!(
+                "{n} run{}",
+                "{n} 次运行{}",
+                crate::plural_suffix(n != 1)
+            ))
         } else {
             None
         };
@@ -442,9 +451,9 @@ impl ActionsDialog {
         }
         if v.runs.is_empty() {
             let text = if v.filter.is_empty() {
-                "No runs yet."
+                crate::tr("No runs yet.")
             } else {
-                "No runs match the filters."
+                crate::tr("No runs match the filters.")
             };
             return div()
                 .flex_1()
@@ -457,7 +466,7 @@ impl ActionsDialog {
                     d.child(
                         crate::widgets::link_button(
                             "actions-clear-filters",
-                            "Clear the filters",
+                            crate::tr("Clear the filters"),
                             cx,
                         )
                         .on_click(|_, _, cx| {
@@ -508,12 +517,12 @@ impl ActionsDialog {
                                         octicon(Octicon::SyncClockwise, t.text_secondary),
                                         "actions-more-spin",
                                     ))
-                                    .child("Loading…")
+                                    .child(crate::tr("Loading…"))
                                     .into_any_element()
                             } else {
                                 crate::widgets::link_button(
                                     "actions-load-more-link",
-                                    "Load more runs",
+                                    crate::tr("Load more runs"),
                                     cx,
                                 )
                                 .on_click(|_, _, cx| Dispatcher::load_actions_runs(true, cx))
@@ -558,7 +567,7 @@ impl ActionsDialog {
                 if v.runs.is_empty() {
                     ""
                 } else {
-                    "Select a run to see its jobs."
+                    crate::tr("Select a run to see its jobs.")
                 },
                 t,
             ));
@@ -623,7 +632,7 @@ impl ActionsDialog {
                 github_list::error(message, |_, cx| Dispatcher::load_actions_jobs(true, cx), cx)
                     .into_any_element()
             } else if v.jobs.is_empty() {
-                github_list::message("This run has no jobs.", t).into_any_element()
+                github_list::message(crate::tr("This run has no jobs."), t).into_any_element()
             } else {
                 div()
                     .flex()
@@ -658,7 +667,7 @@ impl ActionsDialog {
                         .text_size(FONT_SIZE_SM())
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(t.text_secondary)
-                        .child("Jobs"),
+                        .child(crate::tr("Jobs")),
                 )
                 .child(div().pb(SPACING()).child(jobs))
                 .with_scrollbar(),
@@ -719,7 +728,7 @@ impl ActionsDialog {
             button("actions-run-menu", "", cx)
                 .flex_none()
                 .px(SPACING_HALF())
-                .icon_button_label("More actions")
+                .icon_button_label(crate::tr("More actions"))
                 .child(octicon(Octicon::KebabHorizontal, t.secondary_button_text))
                 .on_click(move |ev, window, cx| {
                     let (open, copy) = (url.clone(), url.clone());
@@ -801,7 +810,7 @@ impl ActionsDialog {
                         .id("actions-notice-dismiss")
                         .flex_none()
                         .cursor_pointer()
-                        .icon_button_label("Dismiss")
+                        .icon_button_label(crate::tr("Dismiss"))
                         .child(octicon(Octicon::X, fg))
                         .on_click(|_, _, cx| Dispatcher::dismiss_actions_notice(cx)),
                 ),
@@ -813,18 +822,26 @@ impl ActionsDialog {
 fn meta_grid(run: &RunRow, now: SystemTime, t: &GhdTheme) -> Div {
     let mut items: Vec<(Octicon, String, String)> = Vec::new();
     if let Some(branch) = &run.branch {
-        items.push((Octicon::GitBranch, "Branch".into(), branch.clone()));
+        items.push((
+            Octicon::GitBranch,
+            crate::tr("Branch").into(),
+            branch.clone(),
+        ));
     }
     if !run.event.is_empty() {
-        items.push((Octicon::Zap, "Event".into(), run.event.clone()));
+        items.push((Octicon::Zap, crate::tr("Event").into(), run.event.clone()));
     }
     if !run.actor.is_empty() {
-        items.push((Octicon::Person, "Triggered by".into(), run.actor.clone()));
+        items.push((
+            Octicon::Person,
+            crate::tr("Triggered by").into(),
+            run.actor.clone(),
+        ));
     }
     if !run.head_sha.is_empty() {
         items.push((
             Octicon::GitCommit,
-            "Commit".into(),
+            crate::tr("Commit").into(),
             run.head_sha[..run.head_sha.len().min(7)].to_string(),
         ));
     }
@@ -835,15 +852,15 @@ fn meta_grid(run: &RunRow, now: SystemTime, t: &GhdTheme) -> Div {
         now,
     );
     if !started.is_empty() {
-        items.push((Octicon::Clock, "Started".into(), started));
+        items.push((Octicon::Clock, crate::tr("Started").into(), started));
     }
     if let Some(ms) = run.duration_ms(now) {
         items.push((
             Octicon::Stopwatch,
             if run.is_active() {
-                "Running for".into()
+                crate::tr("Running for").into()
             } else {
-                "Duration".into()
+                crate::tr("Duration").into()
             },
             corvene_core::format_precise_duration(ms),
         ));
@@ -1147,7 +1164,7 @@ fn job_rows(
                 .p(zpx(2.))
                 .rounded(BORDER_RADIUS())
                 .cursor_pointer()
-                .icon_button_label("View log")
+                .icon_button_label(crate::tr("View log"))
                 .hover(move |s| s.bg(hover))
                 .child(octicon(Octicon::FileCode, t.text_secondary))
                 .on_click(move |_, _, cx| {
@@ -1230,7 +1247,7 @@ impl Render for ActionsDialog {
         let Some(v) = view else {
             return dialog_with_frame(
                 "dialog-actions",
-                "Actions",
+                crate::tr("Actions"),
                 div(),
                 Vec::new(),
                 DialogFrame {
@@ -1243,14 +1260,14 @@ impl Render for ActionsDialog {
             )
             .into_any_element();
         };
-        let title = format!("Actions · {}", v.github.full_name());
+        let title = crate::tr_format!("Actions · {}", "工作流 · {}", v.github.full_name());
         let body: AnyElement = if v.signed_out {
             div()
                 .h(body_height(viewport))
                 .flex()
                 .flex_col()
                 .child(github_list::signed_out(
-                    "workflow runs",
+                    crate::tr("workflow runs"),
                     v.github.full_name(),
                     v.github.endpoint.clone(),
                     cx,
@@ -1317,7 +1334,7 @@ impl Render for ActionsDialog {
         let refresh = div()
             .id("actions-refresh")
             .flex_none()
-            .icon_button_label("Refresh")
+            .icon_button_label(crate::tr("Refresh"))
             .cursor_pointer()
             .child(if v.runs_loading || v.workflows_loading || v.jobs_loading {
                 spin(
@@ -1343,13 +1360,13 @@ impl Render for ActionsDialog {
             .text_size(FONT_SIZE_SM())
             .text_color(t.text_secondary)
             .child(div().flex_1().min_w_0().truncate().child(if v.is_live() {
-                "Updating every few seconds while runs are in progress."
+                crate::tr("Updating every few seconds while runs are in progress.")
             } else {
                 ""
             }))
             .child(refresh)
             .child(
-                crate::widgets::link_button("actions-open-github", "Open on GitHub", cx)
+                crate::widgets::link_button("actions-open-github", crate::tr("Open on GitHub"), cx)
                     .flex_none()
                     .on_click(move |_, _, cx| Dispatcher::open_url(&open_url, cx)),
             );

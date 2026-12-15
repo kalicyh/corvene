@@ -55,15 +55,23 @@ impl Render for PromptSshSecretDialog {
         let (id, title, label, remember_label) = match self.kind {
             ReplyTo::Key => (
                 "ssh-key-passphrase-prompt",
-                "SSH Key Passphrase",
-                format!("Enter passphrase for key '{}':", self.subject),
-                "Remember passphrase",
+                crate::tr("SSH Key Passphrase"),
+                crate::tr_format!(
+                    "Enter passphrase for key '{}':",
+                    "输入密钥“{0}”的口令：",
+                    self.subject
+                ),
+                crate::tr("Remember passphrase"),
             ),
             ReplyTo::User => (
                 "ssh-user-password",
-                "SSH User Password",
-                format!("Enter password for '{}':", self.subject),
-                "Remember password",
+                crate::tr("SSH User Password"),
+                crate::tr_format!(
+                    "Enter password for '{}':",
+                    "输入“{0}”的密码：",
+                    self.subject
+                ),
+                crate::tr("Remember password"),
             ),
         };
         let value = self.secret.read(cx).value().to_string();
@@ -86,7 +94,7 @@ impl Render for PromptSshSecretDialog {
                     div()
                         .text_size(FONT_SIZE_SM())
                         .text_color(t.error)
-                        .child("That did not work. Try again."),
+                        .child(crate::tr("That did not work. Try again.")),
                 )
             })
             .child(checkbox_row(
@@ -110,7 +118,7 @@ impl Render for PromptSshSecretDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "ssh-secret-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::answer_ssh_prompt(request, None, cx)
@@ -118,7 +126,7 @@ impl Render for PromptSshSecretDialog {
                 },
                 ok: GroupButtonSpec {
                     id: "ssh-secret-ok",
-                    label: "OK".into(),
+                    label: crate::tr("OK").into(),
                     disabled: value.is_empty(),
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::answer_ssh_prompt(request, Some((value.clone(), remember)), cx)

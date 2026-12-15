@@ -64,7 +64,7 @@ impl FontDiffView {
         let mut entries: Vec<(String, String, Status, String)> = vec![
             (
                 COVERAGE.to_string(),
-                "Characters".to_string(),
+                crate::tr("Characters").to_string(),
                 if coverage_changed > 0 && both {
                     Status::Modified
                 } else {
@@ -73,18 +73,18 @@ impl FontDiffView {
                 face.new
                     .as_ref()
                     .or(face.old.as_ref())
-                    .map(|r| format!("{} code points", r.cmap.len()))
+                    .map(|r| crate::tr_format!("{} code points", "{} 个码位", r.cmap.len()))
                     .unwrap_or_default(),
             ),
             (
                 NAMES.to_string(),
-                "Names".to_string(),
+                crate::tr("Names").to_string(),
                 if names_changed > 0 && both {
                     Status::Modified
                 } else {
                     Status::Unchanged
                 },
-                format!("{} records", face.names.len()),
+                crate::tr_format!("{} records", "{} 条记录", face.names.len()),
             ),
         ];
         for r in &face.tables {
@@ -204,7 +204,7 @@ impl FontDiffView {
                 d.child(
                     div()
                         .text_color(t.text_secondary)
-                        .child("No name record changed."),
+                        .child(crate::tr("No name record changed.")),
                 )
             })
             .children(rows.into_iter().enumerate().map(|(i, r)| {
@@ -213,7 +213,7 @@ impl FontDiffView {
                     0 => "Unicode",
                     1 => "Mac",
                     3 => "Windows",
-                    _ => "Other",
+                    _ => crate::tr("Other"),
                 };
                 let value = |v: &Option<String>, bg: Option<Hsla>| {
                     div()
@@ -279,7 +279,7 @@ impl FontDiffView {
             .child(crate::widgets::checkbox_row(
                 "font-fields-all",
                 all,
-                "Show unchanged",
+                crate::tr("Show unchanged"),
                 move |on, _, cx| {
                     view.update(cx, |v, cx| {
                         let ui = &mut v.face_ui().tables;
@@ -306,12 +306,16 @@ impl FontDiffView {
         let Some(fields) = face.table_fields.get(tag) else {
             let row = face.tables.iter().find(|r| r.tag == tag);
             let text = match row {
-                Some(r) if r.status == Status::Modified => format!(
+                Some(r) if r.status == Status::Modified => crate::tr_format!(
                     "{tag} changed ({} → {} bytes). Its contents are compared in the Glyphs tab or are opaque data.",
+                    "{tag} 已更改（{} → {} 字节）。请在“字形”选项卡中比较内容，或查看原始数据。",
                     r.old_len.unwrap_or(0),
                     r.new_len.unwrap_or(0)
                 ),
-                _ => format!("{tag} is not listed field by field."),
+                _ => crate::tr_format!(
+                    "{tag} is not listed field by field.",
+                    "未逐字段列出 {tag}。"
+                ),
             };
             return div()
                 .p(SPACING())
@@ -356,9 +360,9 @@ impl FontDiffView {
                 .p(SPACING())
                 .text_color(t.text_secondary)
                 .child(if changed == 0 && both {
-                    "No field changed."
+                    crate::tr("No field changed.")
                 } else {
-                    "No fields match."
+                    crate::tr("No fields match.")
                 })
                 .into_any_element()
         } else {
@@ -411,8 +415,9 @@ impl FontDiffView {
                         div()
                             .text_size(FONT_SIZE_SM())
                             .text_color(t.text_secondary)
-                            .child(format!(
+                            .child(crate::tr_format!(
                                 "{changed} of {} fields changed{}",
+                                "共 {} 个字段，{changed} 个已更改{}",
                                 fields.len(),
                                 if truncated {
                                     " (first 40,000 read)"
@@ -571,9 +576,20 @@ fn coverage(face: &FaceDiff, both: bool, t: &GhdTheme) -> AnyElement {
                                 .text_size(FONT_SIZE_SM())
                                 .text_color(t.text_secondary)
                                 .child(if both && b.old_count != b.new_count {
-                                    format!("{} → {} of {}", b.old_count, b.new_count, b.size())
+                                    crate::tr_format!(
+                                        "{} → {} of {}",
+                                        "{} → {}，共 {} 个",
+                                        b.old_count,
+                                        b.new_count,
+                                        b.size()
+                                    )
                                 } else {
-                                    format!("{} of {}", b.new_count.max(b.old_count), b.size())
+                                    crate::tr_format!(
+                                        "{} of {}",
+                                        "{} / {}",
+                                        b.new_count.max(b.old_count),
+                                        b.size()
+                                    )
                                 }),
                         ),
                 )
@@ -594,15 +610,13 @@ fn coverage(face: &FaceDiff, both: bool, t: &GhdTheme) -> AnyElement {
                     )
                 })
                 .when(!b.remapped.is_empty(), |d| {
-                    d.child(
-                        div()
-                            .pl(zpx(16.))
-                            .text_color(t.color_modified)
-                            .child(format!(
-                                "now drawn by another glyph: {}",
-                                chars(&b.remapped)
-                            )),
-                    )
+                    d.child(div().pl(zpx(16.)).text_color(t.color_modified).child(
+                        crate::tr_format!(
+                            "now drawn by another glyph: {}",
+                            "改由其他字形绘制，{}",
+                            chars(&b.remapped)
+                        ),
+                    ))
                 })
         }))
         .into_any_element()

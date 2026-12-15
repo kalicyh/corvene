@@ -44,8 +44,10 @@ impl AboutDialog {
         if !corvene_core::updater::updates_enabled() {
             // `renderUpdateDetails` without `canCheckForUpdates`: a <p>, no button
             return section.child(div().mb(SPACING()).text_align(TextAlign::Center).child(
-                "The application is currently running in development and will not \
+                crate::tr(
+                    "The application is currently running in development and will not \
                          receive any updates.",
+                ),
             ));
         }
         let (status, last_check) = {
@@ -76,9 +78,13 @@ impl AboutDialog {
             } => {
                 let text = match total {
                     Some(total) if *total > 0 => {
-                        format!("Downloading update… {}%", (received * 100 / total).min(100))
+                        crate::tr_format!(
+                            "Downloading update… {}%",
+                            "正在下载更新… {}%",
+                            (received * 100 / total).min(100)
+                        )
                     }
-                    _ => "Downloading update…".to_string(),
+                    _ => crate::tr("Downloading update…").to_string(),
                 };
                 Some(info(text, true).into_any_element())
             }
@@ -123,13 +129,15 @@ impl AboutDialog {
             UpdateStatus::NotChecked => None,
         };
         let button = match &status {
-            UpdateStatus::Ready { .. } => {
-                crate::widgets::button("about-install-update", "Quit and Install Update", cx)
-                    .on_click(|_, _, cx| Dispatcher::install_update(cx))
-            }
+            UpdateStatus::Ready { .. } => crate::widgets::button(
+                "about-install-update",
+                crate::tr("Quit and Install Update"),
+                cx,
+            )
+            .on_click(|_, _, cx| Dispatcher::install_update(cx)),
             _ => {
                 let enabled = status.can_check();
-                crate::widgets::button("about-check-updates", "Check for Updates", cx)
+                crate::widgets::button("about-check-updates", crate::tr("Check for Updates"), cx)
                     .when(!enabled, |d| d.opacity(0.6))
                     .on_click(move |_, _, cx| {
                         if enabled {
@@ -160,8 +168,8 @@ impl Render for AboutDialog {
             .text_align(TextAlign::Center)
             .when(no_check_yet, |d| {
                 d.child(crate::widgets::dialog_error_banner(
-                    "Couldn't determine the last time an update check was performed. You may be \
-                     running an old version. Please try manually checking for updates.",
+                    crate::tr("Couldn't determine the last time an update check was performed. You may be \
+                     running an old version. Please try manually checking for updates."),
                     cx,
                 ))
             })
@@ -172,7 +180,7 @@ impl Render for AboutDialog {
                     .text_size(FONT_SIZE_MD())
                     .line_height(zpx(21.))
                     .font_weight(FontWeight::BOLD)
-                    .child("About Corvene"),
+                    .child(crate::tr("About Corvene")),
             )
             .child(
                 // "Version x (arch) (release notes)"; the version copies on click
@@ -190,14 +198,14 @@ impl Render for AboutDialog {
                                 ))
                             })
                             .child(if about_extras(cx) {
-                                format!("Version {version} ({})", std::env::consts::ARCH)
+                                crate::tr_format!("Version {version} ({})", "版本 {version}（{}）", std::env::consts::ARCH)
                             } else {
-                                format!("Version {version}")
+                                crate::tr_format!("Version {version}", "版本 {version}")
                             }),
                     )
                     .child("\u{a0}(")
                     .child(
-                        link_button("about-release-notes", "release notes", cx).on_click(
+                        link_button("about-release-notes", crate::tr("release notes"), cx).on_click(
                             |_, _, cx| {
                                 Dispatcher::open_url(
                                     corvene_core::release_notes::RELEASE_NOTES_URL,
@@ -218,7 +226,7 @@ impl Render for AboutDialog {
                     .items_center()
                     .child(
                         // GHD `onShowAcknowledgements`
-                        link_button("about-license", "License and Open Source Notices", cx)
+                        link_button("about-license", crate::tr("License and Open Source Notices"), cx)
                             .p(zpx(3.))
                             .on_click(|_, _, cx| {
                                 Dispatcher::show_popup(Popup::Acknowledgements, cx)
@@ -227,7 +235,7 @@ impl Render for AboutDialog {
                     // `402-about-extras`
                     .when(about_extras(cx), |d| {
                         d.child(
-                            link_button("about-source", "Source code", cx)
+                            link_button("about-source", crate::tr("Source code"), cx)
                                 .p(zpx(3.))
                                 .on_click(|_, _, cx| {
                                     Dispatcher::open_url(
@@ -240,11 +248,11 @@ impl Render for AboutDialog {
             );
         crate::dialog::dialog_with_frame(
             "dialog-about",
-            "About Corvene",
+            crate::tr("About Corvene"),
             content,
             vec![DialogButton {
                 id: "about-close",
-                label: "Close".into(),
+                label: crate::tr("Close").into(),
                 primary: true,
                 disabled: false,
                 on_click: Box::new(close),
@@ -299,8 +307,9 @@ impl Render for ConfirmRemoveRepositoryDialog {
         let content = div()
             .flex()
             .flex_col()
-            .child(div().mb(SPACING()).child(format!(
-                "Are you sure you want to remove the repository \"{name}\" from Corvene?"
+            .child(div().mb(SPACING()).child(crate::tr_format!(
+                "Are you sure you want to remove the repository \"{name}\" from Corvene?",
+                "确定从 Corvene 移除仓库“{name}”吗？"
             )))
             .child(
                 // `.description`: 11 px secondary text, the path as a <Ref>
@@ -311,7 +320,7 @@ impl Render for ConfirmRemoveRepositoryDialog {
                     .text_size(FONT_SIZE_SM())
                     .line_height(zpx(16.5))
                     .text_color(t.text_secondary)
-                    .child("The repository will be removed from Corvene:")
+                    .child(crate::tr("The repository will be removed from Corvene:"))
                     // `<Ref>` breaks anywhere (`word-break: break-all`) within
                     // the 364 px text column of the 450 px warning dialog
                     .child(crate::widgets::wrapped_ref(
@@ -336,9 +345,9 @@ impl Render for ConfirmRemoveRepositoryDialog {
                     trash,
                     // GHD `TrashNameLabel`
                     if cfg!(windows) {
-                        "Also move this repository to Recycle Bin"
+                        crate::tr("Also move this repository to Recycle Bin")
                     } else {
-                        "Also move this repository to Trash"
+                        crate::tr("Also move this repository to Trash")
                     },
                     self.focus_visible,
                     move |value, _, cx| {
@@ -360,16 +369,16 @@ impl Render for ConfirmRemoveRepositoryDialog {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "remove-repo-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "remove-repo-ok",
                     label: crate::dialog::confirm_label(
-                        "Remove",
-                        "Remove Repository",
-                        "Remove repository",
+                        crate::tr("Remove"),
+                        crate::tr("Remove Repository"),
+                        crate::tr("Remove repository"),
                         cx,
                     ),
                     disabled: false,
@@ -451,8 +460,9 @@ impl Render for IntegrationErrorDialog {
                 } else if *suggest_default_editor {
                     Some(DialogButton {
                         id: "editor-error-download",
-                        label: format!(
+                        label: crate::tr_format!(
                             "Download {}",
+                            "下载 {0}",
                             corvene_platform::editors::SUGGESTED_EDITOR_NAME
                         )
                         .into(),
@@ -512,7 +522,12 @@ impl Render for IntegrationErrorDialog {
                     },
                 }),
             ),
-            _ => ("dialog-integration-error", "Error", String::new(), None),
+            _ => (
+                "dialog-integration-error",
+                crate::tr("Error"),
+                String::new(),
+                None,
+            ),
         };
         let mut buttons = Vec::new();
         if let Some(secondary) = secondary {
@@ -520,7 +535,7 @@ impl Render for IntegrationErrorDialog {
         }
         buttons.push(DialogButton {
             id: "integration-error-close",
-            label: "Close".into(),
+            label: crate::tr("Close").into(),
             primary: true,
             disabled: false,
             on_click: Box::new(close),

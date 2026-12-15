@@ -290,7 +290,7 @@ pub(crate) fn rich_switch(view: &Entity<DiffView>, cx: &App) -> Option<impl Into
                     "notebook-view-script",
                     "notebook-view-json",
                 ],
-                &["Notebook", "Script", "JSON"],
+                &[crate::tr("Notebook"), crate::tr("Script"), "JSON"],
                 selected,
                 move |ix, cx| Dispatcher::set_notebook_diff_view(values[ix], cx),
                 cx,
@@ -301,11 +301,11 @@ pub(crate) fn rich_switch(view: &Entity<DiffView>, cx: &App) -> Option<impl Into
                 return None;
             }
             let mut values = vec![LatexView::Rendered, LatexView::Text];
-            let mut labels = vec!["Rendered", "Text"];
+            let mut labels = vec![crate::tr("Rendered"), crate::tr("Text")];
             let mut ids = vec!["latex-view-rendered", "latex-view-text"];
             if *kind == corvene_core::LatexKind::Document && latex_pages_available(s) {
                 values.push(LatexView::Pages);
-                labels.push("Pages");
+                labels.push(crate::tr("Pages"));
                 ids.push("latex-view-pages");
             }
             let current = match effective(&source, s) {
@@ -338,7 +338,7 @@ pub(crate) fn rich_switch(view: &Entity<DiffView>, cx: &App) -> Option<impl Into
             Some(view_switch_n(
                 "markdown-view-switch",
                 &["markdown-view-source", "markdown-view-preview"],
-                &["Source", "Preview"],
+                &[crate::tr("Source"), crate::tr("Preview")],
                 selected,
                 move |ix, cx| Dispatcher::set_markdown_diff_view(values[ix], cx),
                 cx,
@@ -348,7 +348,7 @@ pub(crate) fn rich_switch(view: &Entity<DiffView>, cx: &App) -> Option<impl Into
             Some(inspect_switch(
                 InspectKind::Lockfile,
                 s.settings.lockfile_diff_view,
-                "Dependencies",
+                crate::tr("Dependencies"),
                 cx,
             ))
         }
@@ -356,7 +356,7 @@ pub(crate) fn rich_switch(view: &Entity<DiffView>, cx: &App) -> Option<impl Into
             Some(inspect_switch(
                 InspectKind::Pretty,
                 s.settings.pretty_diff_view,
-                "Formatted",
+                crate::tr("Formatted"),
                 cx,
             ))
         }
@@ -368,7 +368,7 @@ pub(crate) fn rich_switch(view: &Entity<DiffView>, cx: &App) -> Option<impl Into
             Some(inspect_switch(
                 InspectKind::Signing,
                 s.settings.signing_diff_view,
-                "Fields",
+                crate::tr("Fields"),
                 cx,
             ))
         }
@@ -419,7 +419,7 @@ fn converted_switch(kind: corvene_core::ConvertedKind, source: bool, cx: &App) -
     view_switch_n(
         "converted-view-switch",
         &ids,
-        &[kind.view_label(), "Source"],
+        &[kind.view_label(), crate::tr("Source")],
         usize::from(source),
         move |ix, cx| Dispatcher::set_converted_source(kind, ix == 1, cx),
         cx,
@@ -444,9 +444,13 @@ fn compiled_switch(
         &["compiled-view-summary", "compiled-view-listing"]
     };
     let labels: &[&'static str] = if with_source {
-        &["Summary", "Listing", "Source"]
+        &[
+            crate::tr("Summary"),
+            crate::tr("Listing"),
+            crate::tr("Source"),
+        ]
     } else {
-        &["Summary", "Listing"]
+        &[crate::tr("Summary"), crate::tr("Listing")]
     };
     view_switch_n(
         "compiled-view-switch",
@@ -492,8 +496,8 @@ fn inspect_switch(
         ),
     };
     let labels = match kind {
-        InspectKind::Pretty => ["Source", read],
-        _ => [read, "Source"],
+        InspectKind::Pretty => [crate::tr("Source"), read],
+        _ => [read, crate::tr("Source")],
     };
     view_switch_n(
         switch,
@@ -786,10 +790,13 @@ impl DiffView {
     /// they are not ready.
     pub(super) fn rich_panel(&mut self, snap: &Snapshot, cx: &mut Context<Self>) -> AnyElement {
         if self.stacked_path.is_some() {
-            return self.panel("This file changed. Select it alone to see it rendered.", cx);
+            return self.panel(
+                crate::tr("This file changed. Select it alone to see it rendered."),
+                cx,
+            );
         }
         let Some(source) = snap.rich_source.clone() else {
-            return self.panel("This file has changed.", cx);
+            return self.panel(crate::tr("This file has changed."), cx);
         };
         match effective(&source, self.state.read(cx)) {
             Effective::Rendered => match &*source {
@@ -803,33 +810,35 @@ impl DiffView {
                         view.update(cx, |v, _| v.set_context(context));
                         view.into_any_element()
                     }
-                    None => self.panel("Reading the notebook…", cx),
+                    None => self.panel(crate::tr("Reading the notebook…"), cx),
                 },
                 Diff::Lockfile { .. }
                 | Diff::Tensors { .. }
                 | Diff::Signing { .. }
                 | Diff::Converted { .. } => match self.rich.inspect.as_ref() {
                     Some(view) => view.element(),
-                    None => self.panel("Reading the file…", cx),
+                    None => self.panel(crate::tr("Reading the file…"), cx),
                 },
                 _ => match self.rich.latex.clone() {
                     Some(view) => view.into_any_element(),
-                    None => self.panel("Reading the document…", cx),
+                    None => self.panel(crate::tr("Reading the document…"), cx),
                 },
             },
             Effective::Script => match self.rich.script.as_ref().map(|(_, t)| t) {
-                Some(PdfText::Unreadable) => self.panel("The notebook could not be read.", cx),
-                _ => self.panel("Writing the notebook as a script…", cx),
+                Some(PdfText::Unreadable) => {
+                    self.panel(crate::tr("The notebook could not be read."), cx)
+                }
+                _ => self.panel(crate::tr("Writing the notebook as a script…"), cx),
             },
             Effective::Pages => match self.rich.pages.as_ref() {
                 Some((from, Err(reason))) if Arc::ptr_eq(from, &source) => {
                     let reason = reason.clone();
                     self.panel(reason, cx)
                 }
-                _ => self.panel("Compiling both versions of the document…", cx),
+                _ => self.panel(crate::tr("Compiling both versions of the document…"), cx),
             },
             Effective::Text | Effective::Pretty | Effective::Converted => {
-                self.panel("This file has changed.", cx)
+                self.panel(crate::tr("This file has changed."), cx)
             }
         }
     }

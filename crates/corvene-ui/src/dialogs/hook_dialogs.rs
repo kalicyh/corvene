@@ -67,8 +67,9 @@ impl Render for HookFailedDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(div().id("hook-failure-message").child(format!(
-                "The {hook_name} hook failed. What would you like to do?"
+            .child(div().id("hook-failure-message").child(crate::tr_format!(
+                "The {hook_name} hook failed. What would you like to do?",
+                "{hook_name} Hook 执行失败。你想怎么处理？"
             )))
             .child(self.terminal.clone());
         dialog_with_kind(
@@ -80,13 +81,13 @@ impl Render for HookFailedDialog {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "hook-failed-abort",
-                    label: "Abort".into(),
+                    label: crate::tr("Abort").into(),
                     disabled: false,
                     on_click: Box::new(abort.clone()),
                 },
                 ok: GroupButtonSpec {
                     id: "hook-failed-ignore",
-                    label: "Ignore and Continue".into(),
+                    label: crate::tr("Ignore and Continue").into(),
                     disabled: false,
                     on_click: Box::new(ignore),
                 },
@@ -159,11 +160,11 @@ impl Render for CommitProgressDialog {
         };
         dialog(
             "commit-progress-dialog",
-            "Committing changes",
+            crate::tr("Committing changes"),
             self.terminal.clone(),
             vec![DialogButton {
                 id: "commit-progress-close",
-                label: "Close".into(),
+                label: crate::tr("Close").into(),
                 primary: true,
                 disabled: false,
                 on_click: Box::new(close.clone()),

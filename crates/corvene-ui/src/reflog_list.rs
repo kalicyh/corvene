@@ -124,7 +124,7 @@ impl ReflogList {
             .child(div().flex_1())
             .child(
                 button(div().id("reflog-options"))
-                    .icon_button_label("Recent Activity Options")
+                    .icon_button_label(crate::tr("Recent Activity Options"))
                     .child(octicon(Octicon::Gear, t.text))
                     .child(octicon(Octicon::TriangleDown, t.text))
                     .on_mouse_down(MouseButton::Left, move |ev, window, cx| {
@@ -143,7 +143,7 @@ impl ReflogList {
             )
             .child(
                 button(div().id("reflog-close"))
-                    .icon_button_label("Close Recent Activity")
+                    .icon_button_label(crate::tr("Close Recent Activity"))
                     .child(octicon(Octicon::X, t.text))
                     .on_click(move |_, _, cx| Dispatcher::close_recent_activity(id, cx)),
             )
@@ -181,7 +181,7 @@ fn options_menu(
     )];
     if let Some(branch) = branch {
         items.push(MenuItem::checkbox(
-            format!("Branch {branch}"),
+            crate::tr_format!("Branch {branch}", "分支 {branch}"),
             source == ReflogSource::CurrentBranch,
             move |_, cx| Dispatcher::set_reflog_source(id, ReflogSource::CurrentBranch, cx),
         ));
@@ -257,7 +257,11 @@ fn row_menu(
     items.push(
         MenuItem::new(
             match &branch {
-                Some(b) => format!("Reset {b} to {}", mac_or("Here…", "here…")),
+                Some(b) => crate::tr_format!(
+                    "Reset {b} to {}",
+                    "已将 {b} 重置到 {}",
+                    mac_or("Here…", "here…")
+                ),
                 None => mac_or("Move HEAD Here…", "Move HEAD here…").to_string(),
             },
             move |_, cx| Dispatcher::request_reflog_reset(id, reset_sha.clone(), cx),
@@ -265,7 +269,7 @@ fn row_menu(
         .enabled(has_commit && !is_head),
     );
     items.push(MenuItem::separator());
-    items.push(MenuItem::new("Copy SHA", move |_, cx| {
+    items.push(MenuItem::new(crate::tr("Copy SHA"), move |_, cx| {
         cx.write_to_clipboard(ClipboardItem::new_string(sha.clone()))
     }));
     crate::native_menu::show_context_menu(items, position, window, cx);
@@ -285,47 +289,71 @@ pub fn entry_label(entry: &ReflogEntry, folded: usize) -> String {
     let steps = match folded {
         0 => String::new(),
         1 => " (1 step)".to_string(),
-        n => format!(" ({n} steps)"),
+        n => crate::tr_format!(" ({n} steps)", " （{n} 步）"),
     };
     match &entry.action {
         ReflogAction::Commit { kind, summary } => match kind {
-            CommitKind::Normal => format!("Commit: {summary}"),
-            CommitKind::Initial => format!("First commit: {summary}"),
-            CommitKind::Amend => format!("Amended: {summary}"),
-            CommitKind::Merge => format!("Merge commit: {summary}"),
+            CommitKind::Normal => crate::tr_format!("Commit: {summary}", "提交“{summary}”"),
+            CommitKind::Initial => {
+                crate::tr_format!("First commit: {summary}", "首次提交“{summary}”")
+            }
+            CommitKind::Amend => crate::tr_format!("Amended: {summary}", "已修改提交“{summary}”"),
+            CommitKind::Merge => {
+                crate::tr_format!("Merge commit: {summary}", "合并提交“{summary}”")
+            }
         },
         ReflogAction::Checkout { from, to } => {
-            format!("Switched from {} to {}", short(from), short(to))
+            crate::tr_format!(
+                "Switched from {} to {}",
+                "已从 {} 切换到 {}",
+                short(from),
+                short(to)
+            )
         }
-        ReflogAction::Reset { target } => format!("Reset to {}", short(target)),
+        ReflogAction::Reset { target } => {
+            crate::tr_format!("Reset to {}", "重置到 {}", short(target))
+        }
         ReflogAction::Rebase { step, detail } => match step {
-            RebaseStep::Start => format!("Rebase started onto {}", short(detail)),
-            RebaseStep::Pick => format!("Rebase step: {detail}"),
-            RebaseStep::Finish => format!("Rebased {detail}{steps}"),
-            RebaseStep::Abort => format!("Rebase of {detail} aborted{steps}"),
+            RebaseStep::Start => {
+                crate::tr_format!("Rebase started onto {}", "已开始变基到 {}", short(detail))
+            }
+            RebaseStep::Pick => crate::tr_format!("Rebase step: {detail}", "变基步骤 {detail}"),
+            RebaseStep::Finish => {
+                crate::tr_format!("Rebased {detail}{steps}", "已完成 {detail} 的变基{steps}")
+            }
+            RebaseStep::Abort => crate::tr_format!(
+                "Rebase of {detail} aborted{steps}",
+                "已中止 {detail} 的变基{steps}"
+            ),
         },
         ReflogAction::Merge { what, fast_forward } => {
             if *fast_forward {
-                format!("Fast-forwarded to {what}")
+                crate::tr_format!("Fast-forwarded to {what}", "已快进到 {what}")
             } else {
-                format!("Merged {what}")
+                crate::tr_format!("Merged {what}", "已合并 {what}")
             }
         }
         ReflogAction::Pull { fast_forward } => {
             if *fast_forward {
-                "Pulled (fast-forward)".to_string()
+                crate::tr("Pulled (fast-forward)").to_string()
             } else {
-                "Pulled and merged".to_string()
+                crate::tr("Pulled and merged").to_string()
             }
         }
-        ReflogAction::CherryPick { summary } => format!("Cherry-picked: {summary}"),
-        ReflogAction::Revert { summary } => format!("Commit: {summary}"),
+        ReflogAction::CherryPick { summary } => {
+            crate::tr_format!("Cherry-picked: {summary}", "已拣选“{summary}”")
+        }
+        ReflogAction::Revert { summary } => {
+            crate::tr_format!("Commit: {summary}", "提交“{summary}”")
+        }
         ReflogAction::Branch { detail } => match detail.strip_prefix("Created from ") {
-            Some(from) => format!("Branch created from {}", short(from)),
-            None => format!("Branch: {detail}"),
+            Some(from) => {
+                crate::tr_format!("Branch created from {}", "已从 {} 创建分支", short(from))
+            }
+            None => crate::tr_format!("Branch: {detail}", "分支 {detail}"),
         },
-        ReflogAction::Clone { url } => format!("Cloned from {url}"),
-        ReflogAction::Other if entry.message.is_empty() => "(no message)".to_string(),
+        ReflogAction::Clone { url } => crate::tr_format!("Cloned from {url}", "已从 {url} 克隆"),
+        ReflogAction::Other if entry.message.is_empty() => crate::tr("(no message)").to_string(),
         ReflogAction::Other => entry.message.clone(),
     }
 }
@@ -387,9 +415,9 @@ impl Render for ReflogList {
             Self::message("", &t).into_any_element()
         } else if r.rows.is_empty() {
             let text = if r.only_unreachable {
-                "Every commit here is still on a branch or tag"
+                crate::tr("Every commit here is still on a branch or tag")
             } else {
-                "No recent activity"
+                crate::tr("No recent activity")
             };
             Self::message(text, &t).into_any_element()
         } else {
@@ -484,7 +512,7 @@ impl Render for ReflogList {
                                     .text_color(secondary)
                                     .child(div().flex_none().child(byline))
                                     .when(!has_commit, |d| {
-                                        d.child(pill("Gone".to_string(), secondary))
+                                        d.child(pill(crate::tr("Gone").to_string(), secondary))
                                     })
                                     .when(has_commit && unreachable, |d| {
                                         let color = if selected {
@@ -492,10 +520,13 @@ impl Render for ReflogList {
                                         } else {
                                             t.dialog_warning
                                         };
-                                        d.child(pill("Unreachable".to_string(), color))
+                                        d.child(pill(crate::tr("Unreachable").to_string(), color))
                                     })
                                     .when(deleted.is_some(), |d| {
-                                        d.child(pill("Branch deleted".to_string(), secondary))
+                                        d.child(pill(
+                                            crate::tr("Branch deleted").to_string(),
+                                            secondary,
+                                        ))
                                     }),
                             )
                     })

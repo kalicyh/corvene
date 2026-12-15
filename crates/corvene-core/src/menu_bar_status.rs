@@ -107,24 +107,36 @@ impl CheckSummary {
     pub fn label(&self) -> String {
         let plural = |n: usize| if n == 1 { "" } else { "s" };
         if self.failed > 0 {
-            format!(
+            crate::tr_format!(
                 "{} of {} check{} failed",
+                "{} / {} 项检查{}失败",
                 self.failed,
                 self.total,
                 plural(self.total)
             )
         } else if self.pending > 0 {
-            format!("{} check{} pending", self.pending, plural(self.pending))
+            crate::tr_format!(
+                "{} check{} pending",
+                "{} 项检查{}待处理",
+                self.pending,
+                plural(self.pending)
+            )
         } else if self.conclusion.is_some_and(|c| {
             matches!(
                 c,
                 CheckConclusion::Success | CheckConclusion::Neutral | CheckConclusion::Skipped
             )
         }) {
-            format!("All {} check{} passed", self.total, plural(self.total))
+            crate::tr_format!(
+                "All {} check{} passed",
+                "全部 {} 项检查{}通过",
+                self.total,
+                plural(self.total)
+            )
         } else {
-            format!(
+            crate::tr_format!(
                 "{} check{} {}",
+                "{} 项检查{}{}",
                 self.total,
                 plural(self.total),
                 CheckConclusion::adjective(self.conclusion).to_lowercase()
@@ -153,13 +165,16 @@ impl MenuBarRepo {
     pub fn sync_label(&self) -> String {
         let branch = self.branch.as_deref().unwrap_or("detached");
         if !self.has_upstream {
-            return format!("{branch} · no upstream");
+            return crate::tr_format!("{branch} · no upstream", "{branch} · 无上游");
         }
         match (self.ahead, self.behind) {
-            (0, 0) => format!("{branch} · up to date"),
-            (a, 0) => format!("{branch} · {a} ahead"),
-            (0, b) => format!("{branch} · {b} behind"),
-            (a, b) => format!("{branch} · {a} ahead, {b} behind"),
+            (0, 0) => crate::tr_format!("{branch} · up to date", "{branch} · 已是最新"),
+            (a, 0) => crate::tr_format!("{branch} · {a} ahead", "{branch} · 领先 {a} 个提交"),
+            (0, b) => crate::tr_format!("{branch} · {b} behind", "{branch} · 落后 {b} 个提交"),
+            (a, b) => crate::tr_format!(
+                "{branch} · {a} ahead, {b} behind",
+                "{branch} · 领先 {a} 个提交，落后 {b} 个提交"
+            ),
         }
     }
 }
@@ -223,9 +238,9 @@ impl MenuBarModel {
     pub fn description(&self) -> String {
         let n = self.repos.len();
         let state = match self.overall() {
-            OverallState::Failing => "checks failing",
-            OverallState::Pending => "checks pending",
-            OverallState::Passing => "checks passing",
+            OverallState::Failing => crate::i18n::tr("checks failing"),
+            OverallState::Pending => crate::i18n::tr("checks pending"),
+            OverallState::Passing => crate::i18n::tr("checks passing"),
             OverallState::NoChecks => "no checks",
         };
         format!(

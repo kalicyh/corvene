@@ -4,6 +4,8 @@
 //! `.docs/ghd-theme-tokens.md`. Views never touch git, network or disk;
 //! they dispatch actions that `corvene-core` handles.
 
+pub(crate) use corvene_core::{i18n::tr, tr_format};
+
 pub mod actions;
 pub mod active_resizable;
 pub mod app_menu;
@@ -126,4 +128,22 @@ pub fn init(cx: &mut App, theme: theme::GhdTheme) {
     theme::init(cx, theme);
     keymap::install(cx);
     relative_time::start_refresh(cx);
+}
+
+struct LanguageChanged;
+impl gpui_kit::Global for LanguageChanged {}
+
+/// Existing input entities keep their contents and selection when the
+/// application language changes. Refresh their placeholders as well.
+pub fn language_changed(cx: &mut App) {
+    cx.set_global(LanguageChanged);
+    cx.refresh_windows();
+}
+
+pub(crate) fn plural_suffix(plural: bool) -> &'static str {
+    if plural && !corvene_core::i18n::chinese() {
+        "s"
+    } else {
+        ""
+    }
 }

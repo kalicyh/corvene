@@ -114,7 +114,7 @@ pub struct BrowseFilesView {
 impl BrowseFilesView {
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter files"));
+        let filter = cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter files"));
         cx.observe(&filter, |_, _, cx| cx.notify()).detach();
         let editor = cx.new(|cx| TextareaState::new(window, cx).rows(40));
         cx.observe(&editor, |_, _, cx| cx.notify()).detach();
@@ -277,7 +277,7 @@ impl BrowseFilesView {
         let t = cx.ghd().clone();
         let path = browse.selected.clone().unwrap_or_default();
         let ref_label = match &browse.rev {
-            None => "Working Tree".to_string(),
+            None => crate::tr("Working Tree").to_string(),
             Some(rev) if rev.len() == 40 => rev[..7].to_string(),
             Some(rev) => rev.clone(),
         };
@@ -315,7 +315,7 @@ impl BrowseFilesView {
                 MouseButton::Left,
                 move |ev, window, cx| {
                     cx.stop_propagation();
-                    let mut items = vec![MenuItem::new("Working Tree", move |_, cx| {
+                    let mut items = vec![MenuItem::new(crate::tr("Working Tree"), move |_, cx| {
                         Dispatcher::show_browse_files(id, None, cx)
                     })];
                     items.push(MenuItem::separator());
@@ -339,14 +339,16 @@ impl BrowseFilesView {
             .when(editing, |d| {
                 let save_path = path.clone();
                 let editor = self.editor.clone();
-                d.child(primary_button("browse-save", "Save", !dirty, cx).on_click(
+                d.child(
+                    primary_button("browse-save", crate::tr("Save"), !dirty, cx).on_click(
+                        move |_, _, cx| {
+                            let text = editor.read(cx).value().to_string();
+                            Dispatcher::save_file_edit(id, save_path.clone(), text, cx);
+                        },
+                    ),
+                )
+                .child(button("browse-cancel", crate::tr("Cancel"), cx).on_click(
                     move |_, _, cx| {
-                        let text = editor.read(cx).value().to_string();
-                        Dispatcher::save_file_edit(id, save_path.clone(), text, cx);
-                    },
-                ))
-                .child(
-                    button("browse-cancel", "Cancel", cx).on_click(move |_, _, cx| {
                         if dirty {
                             Dispatcher::show_popup(
                                 corvene_core::Popup::ConfirmDiscardFileEdit {
@@ -358,17 +360,17 @@ impl BrowseFilesView {
                         } else {
                             Dispatcher::set_file_editing(id, false, cx);
                         }
-                    }),
-                )
+                    },
+                ))
             })
             .when(!editing && edit_allowed, |d| {
                 d.child(
-                    button("browse-edit", "Edit", cx)
+                    button("browse-edit", crate::tr("Edit"), cx)
                         .on_click(move |_, _, cx| Dispatcher::set_file_editing(id, true, cx)),
                 )
             })
             .child(
-                button("browse-close", "Close", cx).on_click(move |_, _, cx| {
+                button("browse-close", crate::tr("Close"), cx).on_click(move |_, _, cx| {
                     if dirty {
                         Dispatcher::show_popup(
                             corvene_core::Popup::ConfirmDiscardFileEdit {
@@ -546,8 +548,8 @@ impl Render for BrowseFilesView {
             .is_some_and(|(_, _, start)| *start != self.editor.read(cx).value());
 
         let body: AnyElement = match (&browse.content, browse.editing) {
-            _ if browse.selected.is_none() => Self::message("Choose a file.", &t),
-            (None, _) => Self::message("Loading…", &t),
+            _ if browse.selected.is_none() => Self::message(crate::tr("Choose a file."), &t),
+            (None, _) => Self::message(crate::tr("Loading…"), &t),
             (Some(BrowseContent::Text { .. }), true) => div()
                 .flex_1()
                 .min_h_0()
@@ -576,10 +578,10 @@ impl Render for BrowseFilesView {
                 )
                 .into_any_element(),
             (Some(BrowseContent::Binary), _) => {
-                Self::message("This binary file can't be shown.", &t)
+                Self::message(crate::tr("This binary file can't be shown."), &t)
             }
             (Some(BrowseContent::TooLarge), _) => {
-                Self::message("This file is too large to show.", &t)
+                Self::message(crate::tr("This file is too large to show."), &t)
             }
         };
         let header = self.header(id, &browse, dirty, cx);

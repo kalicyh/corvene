@@ -57,12 +57,18 @@ pub fn parts(
     match state.phase() {
         BisectPhase::Waiting { has_bad, has_good } => {
             let wanted = match (has_bad, has_good) {
-                (false, false) => format!("a {bad} and a {good} commit"),
-                (true, _) => format!("a {good} commit"),
-                (false, true) => format!("a {bad} commit"),
+                (false, false) => crate::tr_format!(
+                    "a {bad} and a {good} commit",
+                    "一个{bad}提交和一个{good}提交"
+                ),
+                (true, _) => crate::tr_format!("a {good} commit", "一个{good}提交"),
+                (false, true) => crate::tr_format!("a {bad} commit", "一个{bad}提交"),
             };
             vec![(
-                format!("Bisecting. Mark {wanted} in History to begin."),
+                crate::tr_format!(
+                    "Bisecting. Mark {wanted} in History to begin.",
+                    "正在进行二分查找。在历史记录中标记{wanted}即可开始。"
+                ),
                 false,
             )]
         }
@@ -70,7 +76,7 @@ pub fn parts(
             let mut out = vec![("Testing\u{a0}".to_string(), false)];
             match head {
                 Some(sha) => out.extend(commit(sha, summary)),
-                None => out.push(("the checked out commit".to_string(), false)),
+                None => out.push((crate::tr("the checked out commit").to_string(), false)),
             }
             out
         }
@@ -80,14 +86,16 @@ pub fn parts(
             out
         }
         BisectPhase::OnlySkipped { count } => vec![(
-            format!(
-                "Only skipped commits are left. The first {bad} commit is one of these {count}."
+            crate::tr_format!(
+                "Only skipped commits are left. The first {bad} commit is one of these {count}.",
+                "仅剩已跳过的提交。首个{bad}提交就在这 {count} 个提交中。"
             ),
             false,
         )],
         BisectPhase::Empty => vec![(
-            format!(
-                "No commits lie between the marks: the {good} commit must come before the {bad} one."
+            crate::tr_format!(
+                "No commits lie between the marks: the {good} commit must come before the {bad} one.",
+                "标记之间没有提交。{good}提交必须早于{bad}提交。"
             ),
             false,
         )],
@@ -97,8 +105,8 @@ pub fn parts(
 /// "About N steps left", counting the commit being tested.
 pub fn steps_text(state: &BisectState) -> String {
     match steps_left(state) {
-        1 => "About 1 step left".to_string(),
-        n => format!("About {n} steps left"),
+        1 => crate::tr("About 1 step left").to_string(),
+        n => crate::tr_format!("About {n} steps left", "约剩 {n} 步"),
     }
 }
 
@@ -170,16 +178,16 @@ pub fn bisect_bar(state: &AppState, cx: &App) -> Option<AnyElement> {
                     .child(div().min_w_0().truncate().child(message))
                     .when_some(found, |d, sha| {
                         d.child(
-                            crate::widgets::link_button("bisect-show-first-bad", "Show", cx)
-                                .ml(SPACING_HALF())
-                                .on_click(move |_, _, cx| {
-                                    Dispatcher::show_section(
-                                        id,
-                                        corvene_core::Section::History,
-                                        cx,
-                                    );
-                                    Dispatcher::select_commit(id, sha.clone(), cx);
-                                }),
+                            crate::widgets::link_button(
+                                "bisect-show-first-bad",
+                                crate::tr("Show"),
+                                cx,
+                            )
+                            .ml(SPACING_HALF())
+                            .on_click(move |_, _, cx| {
+                                Dispatcher::show_section(id, corvene_core::Section::History, cx);
+                                Dispatcher::select_commit(id, sha.clone(), cx);
+                            }),
                         )
                     }),
             )
@@ -208,7 +216,7 @@ pub fn bisect_bar(state: &AppState, cx: &App) -> Option<AnyElement> {
                         small_button(
                             "bisect-stop",
                             if testing {
-                                "Stop"
+                                crate::tr("Stop")
                             } else {
                                 mac_or("Stop Bisecting", "Stop bisecting")
                             },
@@ -241,9 +249,17 @@ pub fn bisect_menu(id: u64, sha: &str, state: &AppState) -> Option<MenuItem> {
     let item = |verdict: BisectVerdict| {
         // "Mark as Good" (macOS title case), "Mark as good"
         let label = match verdict {
-            BisectVerdict::Skip => "Skip".to_string(),
-            _ if IS_MAC => format!("Mark as {}", term_label(bisect.as_ref(), verdict)),
-            _ => format!("Mark as {}", word_or_default(bisect.as_ref(), verdict)),
+            BisectVerdict::Skip => crate::tr("Skip").to_string(),
+            _ if IS_MAC => crate::tr_format!(
+                "Mark as {}",
+                "标记为{}",
+                term_label(bisect.as_ref(), verdict)
+            ),
+            _ => crate::tr_format!(
+                "Mark as {}",
+                "标记为{}",
+                word_or_default(bisect.as_ref(), verdict)
+            ),
         };
         let sha = sha.to_string();
         MenuItem::new(label, move |_, cx| {
@@ -264,7 +280,7 @@ pub fn bisect_menu(id: u64, sha: &str, state: &AppState) -> Option<MenuItem> {
             }),
         ]);
     }
-    Some(MenuItem::submenu("Bisect", items))
+    Some(MenuItem::submenu(crate::tr("Bisect"), items))
 }
 
 /// What History's rows show of the bisect: each row's mark, and whether the

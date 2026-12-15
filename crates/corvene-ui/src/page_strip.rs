@@ -127,7 +127,7 @@ pub fn frame(
                 .child(crate::widgets::checkbox_row(
                     "page-strip-changed-only",
                     on,
-                    "Changed only",
+                    crate::tr("Changed only"),
                     |on, _, cx| Dispatcher::set_page_strip_changed_only(on, cx),
                     cx,
                 )),
@@ -139,9 +139,13 @@ pub fn frame(
 /// compared yet).
 pub fn status_mark(status: PageStatus, t: &GhdTheme) -> Option<(Octicon, Hsla, &'static str)> {
     match status {
-        PageStatus::Added => Some((Octicon::DiffAdded, t.color_new, "Added")),
-        PageStatus::Removed => Some((Octicon::DiffRemoved, t.color_deleted, "Removed")),
-        PageStatus::Changed => Some((Octicon::DiffModified, t.color_modified, "Changed")),
+        PageStatus::Added => Some((Octicon::DiffAdded, t.color_new, crate::tr("Added"))),
+        PageStatus::Removed => Some((Octicon::DiffRemoved, t.color_deleted, crate::tr("Removed"))),
+        PageStatus::Changed => Some((
+            Octicon::DiffModified,
+            t.color_modified,
+            crate::tr("Changed"),
+        )),
         PageStatus::Same | PageStatus::Unknown => None,
     }
 }
@@ -242,9 +246,13 @@ pub fn thumb_row(
 ) -> Stateful<Div> {
     let label = pair_label(pair);
     let a11y = match status_mark(pair.status, t) {
-        Some((_, _, name)) => format!("Page {label}, {}", name.to_lowercase()),
-        None if pair.status == PageStatus::Same => format!("Page {label}, unchanged"),
-        None => format!("Page {label}"),
+        Some((_, _, name)) => {
+            crate::tr_format!("Page {label}, {}", "第 {label} 页，{}", name.to_lowercase())
+        }
+        None if pair.status == PageStatus::Same => {
+            crate::tr_format!("Page {label}, unchanged", "第 {label} 页，未更改")
+        }
+        None => crate::tr_format!("Page {label}", "第 {label} 页"),
     };
     let frame_color = status_mark(pair.status, t).map_or(t.box_border, |(_, c, _)| c);
     let height = THUMB_HEIGHT;

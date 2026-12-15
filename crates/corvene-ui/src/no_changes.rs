@@ -69,14 +69,17 @@ fn stash_action(state: &AppState, id: u64) -> Option<SuggestedAction> {
         return Some(SuggestedAction {
             id: "suggested-restore-stash",
             on_click: std::rc::Rc::new(move |_, cx| Dispatcher::pop_stash(id, cx)),
-            title: "Restore your stashed changes".into(),
+            title: crate::tr("Restore your stashed changes").into(),
             description: Some(
-                "This branch has stashed changes that you have not yet committed.".into(),
+                crate::tr("This branch has stashed changes that you have not yet committed.")
+                    .into(),
             ),
-            hint: "When a stash exists, access it at the bottom of the Changes tab to the left."
-                .into(),
+            hint: crate::tr(
+                "When a stash exists, access it at the bottom of the Changes tab to the left.",
+            )
+            .into(),
             keys: &[],
-            button_label: "Restore".into(),
+            button_label: crate::tr("Restore").into(),
             primary: true,
             menu: None,
         });
@@ -85,17 +88,21 @@ fn stash_action(state: &AppState, id: u64) -> Option<SuggestedAction> {
     Some(SuggestedAction {
         id: "suggested-view-stash",
         on_click: std::rc::Rc::new(move |_, cx| Dispatcher::toggle_stash_view(id, cx)),
-        title: "View your stashed changes".into(),
+        title: crate::tr("View your stashed changes").into(),
         description: Some(
-            format!(
+            crate::tr_format!(
                 "You have {count} {} in progress that you have not yet committed.",
+                "你有 {count} 个尚未提交的{}。",
                 if count == 1 { "change" } else { "changes" }
             )
             .into(),
         ),
-        hint: "When a stash exists, access it at the bottom of the Changes tab to the left.".into(),
+        hint: crate::tr(
+            "When a stash exists, access it at the bottom of the Changes tab to the left.",
+        )
+        .into(),
         keys: &[],
-        button_label: "View stash".into(),
+        button_label: crate::tr("View stash").into(),
         primary: true,
         menu: None,
     })
@@ -111,15 +118,17 @@ fn remote_action(state: &AppState, id: u64, branch: &Branch) -> Option<Suggested
         return Some(SuggestedAction {
             id: "suggested-publish-repository",
             on_click: std::rc::Rc::new(move |_, cx| Dispatcher::push_pull_action(id, cx)),
-            title: "Publish your repository to GitHub".into(),
+            title: crate::tr("Publish your repository to GitHub").into(),
             description: Some(
-                "This repository is currently only available on your local machine. By \
-                 publishing it on GitHub you can share it, and collaborate with others."
-                    .into(),
+                crate::tr(
+                    "This repository is currently only available on your local machine. By \
+                 publishing it on GitHub you can share it, and collaborate with others.",
+                )
+                .into(),
             ),
-            hint: "Always available in the toolbar for local repositories or".into(),
+            hint: crate::tr("Always available in the toolbar for local repositories or").into(),
             keys: &["⌘", "P"],
-            button_label: "Publish repository".into(),
+            button_label: crate::tr("Publish repository").into(),
             primary: true,
             menu: None,
         });
@@ -135,11 +144,10 @@ fn remote_action(state: &AppState, id: u64, branch: &Branch) -> Option<Suggested
         return Some(SuggestedAction {
             id: "suggested-publish-branch",
             on_click: std::rc::Rc::new(move |_, cx| Dispatcher::push(id, false, None, cx)),
-            title: "Publish your branch".into(),
+            title: crate::tr("Publish your branch").into(),
             description: Some(
-                format!(
-                    "The current branch ({}) hasn't been published to the remote yet. By \
-                     publishing it {}you can share it, {}and collaborate with others.",
+                crate::tr_format!("The current branch ({}) hasn't been published to the remote yet. By \
+                     publishing it {}you can share it, {}and collaborate with others.", "当前分支（{}）尚未发布到远程仓库。发布后，{}你可以分享此分支，{}并与他人协作。",
                     branch.name,
                     if is_github { "to GitHub " } else { "" },
                     if is_github {
@@ -150,9 +158,9 @@ fn remote_action(state: &AppState, id: u64, branch: &Branch) -> Option<Suggested
                 )
                 .into(),
             ),
-            hint: "Always available in the toolbar or".into(),
+            hint: crate::tr("Always available in the toolbar or").into(),
             keys: &["⌘", "P"],
-            button_label: "Publish branch".into(),
+            button_label: crate::tr("Publish branch").into(),
             primary: true,
             menu: None,
         });
@@ -162,14 +170,19 @@ fn remote_action(state: &AppState, id: u64, branch: &Branch) -> Option<Suggested
     if Dispatcher::force_push_state_in(state, id) == corvene_core::ForcePushState::Recommended {
         return None;
     }
-    let host = if is_github { "GitHub" } else { "the remote" };
+    let host = if is_github {
+        "GitHub"
+    } else {
+        crate::tr("the remote")
+    };
     if ab.behind > 0 {
         let one = ab.behind == 1;
         return Some(SuggestedAction {
             id: "suggested-pull",
             on_click: std::rc::Rc::new(move |_, cx| Dispatcher::pull(id, cx)),
-            title: format!(
+            title: crate::tr_format!(
                 "Pull {} {} from the {remote} remote",
+                "从 {remote} 远端拉取 {0} {1}",
                 crate::format::format_count(ab.behind.into()),
                 if one { "commit" } else { "commits" }
             )
@@ -183,7 +196,8 @@ fn remote_action(state: &AppState, id: u64, branch: &Branch) -> Option<Suggested
                 )
                 .into(),
             ),
-            hint: "Always available in the toolbar when there are remote changes or".into(),
+            hint: crate::tr("Always available in the toolbar when there are remote changes or")
+                .into(),
             keys: &["⌘", "⇧", "P"],
             // Corvene (`771-blank-slate-pull-says-rebase`): like the toolbar
             button_label: if rs.pull_with_rebase
@@ -191,9 +205,9 @@ fn remote_action(state: &AppState, id: u64, branch: &Branch) -> Option<Suggested
                     .flags
                     .bool(corvene_core::flags::ids::BLANK_SLATE_PULL_SAYS_REBASE)
             {
-                format!("Pull {remote} with rebase").into()
+                crate::tr_format!("Pull {remote} with rebase", "变基拉取 {remote}").into()
             } else {
-                format!("Pull {remote}").into()
+                crate::tr_format!("Pull {remote}", "拉取 {remote}").into()
             },
             primary: true,
             menu: None,
@@ -206,10 +220,11 @@ fn remote_action(state: &AppState, id: u64, branch: &Branch) -> Option<Suggested
         if ab.ahead > 0 {
             kinds.push("commits");
             counts.push(if ab.ahead == 1 {
-                "1 local commit".to_string()
+                crate::tr("1 local commit").to_string()
             } else {
-                format!(
+                crate::tr_format!(
                     "{} local commits",
+                    "{0} 个本地提交",
                     crate::format::format_count(ab.ahead.into())
                 )
             });
@@ -219,25 +234,37 @@ fn remote_action(state: &AppState, id: u64, branch: &Branch) -> Option<Suggested
             counts.push(if tags == 1 {
                 "1 tag".to_string()
             } else {
-                format!("{} tags", crate::format::format_count(tags as u64))
+                crate::tr_format!(
+                    "{} tags",
+                    "{0} 个标签",
+                    crate::format::format_count(tags as u64)
+                )
             });
         }
         return Some(SuggestedAction {
             id: "suggested-push",
             on_click: std::rc::Rc::new(move |_, cx| Dispatcher::push(id, false, None, cx)),
-            title: format!("Push {} to the {remote} remote", kinds.join(" and ")).into(),
+            title: crate::tr_format!(
+                "Push {} to the {remote} remote",
+                "将{0}推送到 {remote} 远端",
+                kinds.join(" and ")
+            )
+            .into(),
             description: Some(
-                format!(
+                crate::tr_format!(
                     "You have {} waiting to be pushed to {host}.",
+                    "你有 {0} 等待推送到 {host}。",
                     counts.join(" and ")
                 )
                 .into(),
             ),
-            hint: "Always available in the toolbar when there are local commits waiting to be \
-                   pushed or"
-                .into(),
+            hint: crate::tr(
+                "Always available in the toolbar when there are local commits waiting to be \
+                   pushed or",
+            )
+            .into(),
             keys: &["⌘", "P"],
-            button_label: format!("Push {remote}").into(),
+            button_label: crate::tr_format!("Push {remote}", "推送 {remote}").into(),
             primary: true,
             menu: None,
         });
@@ -383,7 +410,7 @@ pub fn no_changes(actions: Vec<SuggestedAction>, cx: &App) -> impl IntoElement {
                                             zpx(32. * 1.5)
                                         })
                                         .font_weight(FontWeight::LIGHT)
-                                        .child("No local changes"),
+                                        .child(crate::tr("No local changes")),
                                 )
                                 .child(
                                     div()
@@ -391,7 +418,7 @@ pub fn no_changes(actions: Vec<SuggestedAction>, cx: &App) -> impl IntoElement {
                                         .line_height(zpx(18.))
                                         .text_color(t.text)
                                         .child(
-                                            "There are no uncommitted changes in this repository. Here are some friendly suggestions for what to do next.",
+                                            crate::tr("There are no uncommitted changes in this repository. Here are some friendly suggestions for what to do next."),
                                         ),
                                 ),
                         )
@@ -423,7 +450,7 @@ pub struct MultipleSelectionContent {
 pub fn multiple_selection_content(count: usize) -> MultipleSelectionContent {
     MultipleSelectionContent {
         image_alt: Some(String::new()),
-        text: format!("{count} files selected"),
+        text: crate::tr_format!("{count} files selected", "已选择 {count} 个文件"),
     }
 }
 

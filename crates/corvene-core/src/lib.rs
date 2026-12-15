@@ -66,6 +66,7 @@ pub mod history_filter;
 pub mod hooks;
 pub mod host;
 pub mod hosts;
+pub mod i18n;
 pub mod image_decode;
 pub mod insights;
 pub mod inspect_diff;

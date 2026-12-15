@@ -51,7 +51,7 @@ pub fn worktree_menu_items(
     if with_rename {
         let p = path.clone();
         items.push(
-            MenuItem::new("Rename…", move |_, cx| {
+            MenuItem::new(crate::tr("Rename…"), move |_, cx| {
                 Dispatcher::close_foldout(cx);
                 Dispatcher::show_popup(
                     Popup::RenameWorktree {
@@ -76,7 +76,7 @@ pub fn worktree_menu_items(
     items.push(MenuItem::separator());
     if with_delete {
         items.push(
-            MenuItem::new("Delete…", move |_, cx| {
+            MenuItem::new(crate::tr("Delete…"), move |_, cx| {
                 Dispatcher::close_foldout(cx);
                 Dispatcher::request_delete_worktree(repo, path.clone(), cx);
             })
@@ -161,7 +161,7 @@ pub struct WorktreeFoldout {
 impl WorktreeFoldout {
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+        let filter = cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter"));
         cx.observe(&filter, |this: &mut Self, _, cx| {
             this.highlighted = None;
             cx.notify()
@@ -198,8 +198,8 @@ impl WorktreeFoldout {
                 || (match_path && w.path.to_string_lossy().to_lowercase().contains(&query))
         };
         [
-            ("Main Worktree", WorktreeType::Main),
-            ("Linked Worktrees", WorktreeType::Linked),
+            (crate::tr("Main Worktree"), WorktreeType::Main),
+            (crate::tr("Linked Worktrees"), WorktreeType::Linked),
         ]
         .into_iter()
         .map(|(label, kind)| {
@@ -521,13 +521,13 @@ impl Render for WorktreeFoldout {
                     .text_center()
                     .text_size(FONT_SIZE())
                     .text_color(t.text_secondary)
-                    .child("No worktrees found")
+                    .child(crate::tr("No worktrees found"))
                     .into_any_element()
             } else {
                 div()
                     .id("worktrees-list")
                     .role(Role::List)
-                    .aria_label("Worktrees")
+                    .aria_label(crate::tr("Worktrees"))
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()

@@ -153,9 +153,9 @@ fn push_pull_dropdown(cx: &App) -> AnyElement {
         .child(item(
             "push-pull-fetch",
             Octicon::SyncClockwise,
-            format!("Fetch {remote}"),
+            crate::tr_format!("Fetch {remote}", "获取 {remote}"),
             div()
-                .child(format!("Fetch the latest changes from {remote}"))
+                .child(crate::tr_format!("Fetch the latest changes from {remote}", "从 {remote} 获取最新更改"))
                 .into_any_element(),
             !has_force && !has_reset,
             Box::new(move |_, cx| {
@@ -167,12 +167,11 @@ fn push_pull_dropdown(cx: &App) -> AnyElement {
             d.child(item(
                 "push-pull-force",
                 Octicon::ArrowUp,
-                format!("Force push {remote}"),
+                crate::tr_format!("Force push {remote}", "强制推送 {remote}"),
                 div()
                     .flex()
                     .flex_col()
-                    .child(format!(
-                        "Overwrite any changes on {remote} with your local changes"
+                    .child(crate::tr_format!("Overwrite any changes on {remote} with your local changes", "用本地更改覆盖 {remote} 上的任何更改"
                     ))
                     .when(!confirm, |d| {
                         d.child(
@@ -180,7 +179,7 @@ fn push_pull_dropdown(cx: &App) -> AnyElement {
                                 .mt(SPACING())
                                 .text_color(t.toolbar_dropdown_text_warning)
                                 .child(
-                                    "Warning: A force push will rewrite history on the remote. Any collaborators working on this branch will need to reset their own local branch to match the history of the remote.",
+                                    crate::tr("Warning: A force push will rewrite history on the remote. Any collaborators working on this branch will need to reset their own local branch to match the history of the remote."),
                                 ),
                         )
                     })
@@ -196,10 +195,9 @@ fn push_pull_dropdown(cx: &App) -> AnyElement {
             d.child(item(
                 "push-pull-reset-to-remote",
                 Octicon::History,
-                format!("Reset to {upstream}"),
+                crate::tr_format!("Reset to {upstream}", "重置到 {upstream}"),
                 div()
-                    .child(format!(
-                        "Discard your local commits and changes and match {upstream}"
+                    .child(crate::tr_format!("Discard your local commits and changes and match {upstream}", "丢弃本地提交和更改，与 {upstream} 保持一致"
                     ))
                     .into_any_element(),
                 true,

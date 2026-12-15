@@ -231,14 +231,17 @@ pub fn no_branches(
 ) -> NoBranchesContent {
     if !can_create_new_branch {
         return NoBranchesContent::Message(
-            no_branches_message.unwrap_or(NO_BRANCHES_TITLE).to_string(),
+            no_branches_message
+                .unwrap_or(crate::tr(NO_BRANCHES_TITLE))
+                .to_string(),
         );
     }
     let (lead, keys, tail) = NO_BRANCHES_PROTIP;
+    let (lead, tail) = (crate::tr(lead), crate::tr(tail));
     NoBranchesContent::CreateBranch {
         blankslate_image: true,
-        title: NO_BRANCHES_TITLE.into(),
-        subtitle: "Do you want to create a new branch instead?".into(),
+        title: crate::tr(NO_BRANCHES_TITLE).into(),
+        subtitle: crate::tr("Do you want to create a new branch instead?").into(),
         button: (
             mac_or("Create New Branch", "Create new branch").into(),
             NoBranchesAction::CreateNewBranch,
@@ -302,7 +305,7 @@ fn remote_group(branches: &[Branch], query: &str, cx: &App) -> Vec<BranchGroup> 
         Vec::new()
     } else {
         vec![BranchGroup {
-            title: "Remote Branches",
+            title: crate::tr("Remote Branches"),
             branches: remote,
         }]
     }
@@ -368,7 +371,7 @@ fn tag_row_menu(
     // Corvene (`1218-compare-refs`): this tag against the current branch
     if corvene_core::ref_compare::enabled(AppState::global(cx).read(cx)) {
         let (base, head) = (tag.clone(), crate::history::current_ref(id, cx));
-        items.push(MenuItem::new("Compare with…", move |_, cx| {
+        items.push(MenuItem::new(crate::tr("Compare with…"), move |_, cx| {
             Dispatcher::show_compare_refs(id, Some(base.clone()), head.clone(), cx)
         }));
         items.push(MenuItem::separator());
@@ -429,7 +432,7 @@ fn tags_group(tags: &[(String, String)], query: &str) -> Option<BranchGroup> {
         })
         .collect();
     (!branches.is_empty()).then_some(BranchGroup {
-        title: "Tags",
+        title: crate::tr("Tags"),
         branches,
     })
 }
@@ -652,7 +655,7 @@ pub fn group_pinned(groups: Vec<BranchGroup>, pinned: &[String]) -> Vec<BranchGr
         out.insert(
             at,
             BranchGroup {
-                title: "Pinned",
+                title: crate::tr("Pinned"),
                 branches: ordered,
             },
         );
@@ -743,15 +746,15 @@ pub fn remote_counterparts(branches: &[Branch], query: &str) -> Option<BranchGro
         .collect();
     remotes.sort_by_key(|b| b.name.to_lowercase());
     (!remotes.is_empty()).then_some(BranchGroup {
-        title: "Remote Branches",
+        title: crate::tr("Remote Branches"),
         branches: remotes,
     })
 }
 
 impl BranchFoldout {
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
-        let pr_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+        let filter = cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter"));
+        let pr_filter = cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter"));
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
         cx.observe(&filter, |this: &mut Self, _, cx| {
             this.highlighted = None;
@@ -1059,7 +1062,7 @@ impl BranchFoldout {
                         .map(|b| b.origin.y)
                         .unwrap_or_default();
                     let body = if pr.body.trim().is_empty() {
-                        "_No description provided._"
+                        crate::tr("_No description provided._")
                     } else {
                         pr.body.as_str()
                     };
@@ -1368,7 +1371,7 @@ impl BranchFoldout {
                             .px(SPACING_HALF())
                             .when(loading, |d| d.opacity(0.6))
                             .when(signed_out, |d| d.opacity(0.6).cursor_default())
-                            .icon_button_label("Refresh the list of pull requests")
+                            .icon_button_label(crate::tr("Refresh the list of pull requests"))
                             .on_click(move |_, _, cx| {
                                 if !loading && !signed_out {
                                     Dispatcher::refresh_pull_requests(id, true, cx)
@@ -1400,7 +1403,7 @@ impl BranchFoldout {
                     div()
                         .id("pull-request-rows")
                         .role(Role::List)
-                        .aria_label("Pull requests")
+                        .aria_label(crate::tr("Pull requests"))
                         .flex_1()
                         .min_h_0()
                         .overflow_y_scroll()
@@ -1418,9 +1421,15 @@ impl BranchFoldout {
                                 .text_size(FONT_SIZE())
                                 .truncate()
                                 .child(if self.merge_requests(cx) {
-                                    format!("Merge requests in {repository_name}")
+                                    crate::tr_format!(
+                                        "Merge requests in {repository_name}",
+                                        "{repository_name} 中的合并请求"
+                                    )
                                 } else {
-                                    format!("Pull requests in {repository_name}")
+                                    crate::tr_format!(
+                                        "Pull requests in {repository_name}",
+                                        "{repository_name} 中的拉取请求"
+                                    )
                                 }),
                         )
                         .children(rows)
@@ -1454,9 +1463,14 @@ impl BranchFoldout {
             .bool(corvene_core::flags::ids::BRANCH_LIST_AHEAD_BEHIND);
         let sync_state = (ahead_behind && branch.kind == BranchKind::Local)
             .then(|| match (&branch.upstream, tracking) {
-                (None, _) => Some(("Not published".to_string(), None)),
+                (None, _) => Some((crate::tr("Not published").to_string(), None)),
                 (Some(_), Some(t)) if !t.gone && (t.ahead > 0 || t.behind > 0) => Some((
-                    format!("{} to push, {} to pull", t.ahead, t.behind),
+                    crate::tr_format!(
+                        "{} to push, {} to pull",
+                        "{} 个待推送，{} 个待拉取",
+                        t.ahead,
+                        t.behind
+                    ),
                     Some((t.ahead, t.behind)),
                 )),
                 _ => None,
@@ -1521,7 +1535,11 @@ impl BranchFoldout {
             .group("branch-row")
             .a11y_row(
                 match (&date, &author) {
-                    (Some(date), Some(author)) => format!("{}, {date} by {author}", branch.name),
+                    (Some(date), Some(author)) => crate::tr_format!(
+                        "{}, {date} by {author}",
+                        "{}，{author} 提交于 {date}",
+                        branch.name
+                    ),
                     (Some(date), None) => format!("{}, {date}", branch.name),
                     (None, _) => branch.name.clone(),
                 },
@@ -1638,9 +1656,15 @@ impl BranchFoldout {
                         let count = names.len();
                         let items = vec![MenuItem::new(
                             if IS_MAC {
-                                format!("Delete {count} Branches…")
+                                crate::tr_format!(
+                                    "Delete {count} Branches…",
+                                    "删除 {count} 个分支…"
+                                )
                             } else {
-                                format!("Delete {count} branches…")
+                                crate::tr_format!(
+                                    "Delete {count} branches…",
+                                    "删除 {count} 个分支…"
+                                )
                             },
                             move |_, cx| {
                                 Dispatcher::close_foldout(cx);
@@ -1697,10 +1721,13 @@ impl BranchFoldout {
                         })
                         .map(|upstream| {
                             let name = branch.name.clone();
-                            MenuItem::new(format!("Update from {upstream}"), move |_, cx| {
-                                Dispatcher::close_foldout(cx);
-                                Dispatcher::update_branch_from_upstream(id, name.clone(), cx)
-                            })
+                            MenuItem::new(
+                                crate::tr_format!("Update from {upstream}", "从 {upstream} 更新"),
+                                move |_, cx| {
+                                    Dispatcher::close_foldout(cx);
+                                    Dispatcher::update_branch_from_upstream(id, name.clone(), cx)
+                                },
+                            )
                         });
                     // Corvene (`1204-restore-stash-from-other-branch`): another
                     // branch's stash onto this one, with a clean working directory
@@ -1738,12 +1765,19 @@ impl BranchFoldout {
                     }
                     .map(|pinned| {
                         let name = branch.name.clone();
-                        MenuItem::new(if pinned { "Unpin" } else { "Pin" }, move |_, cx| {
-                            Dispatcher::set_branch_pinned(id, name.clone(), !pinned, cx)
-                        })
+                        MenuItem::new(
+                            if pinned {
+                                crate::tr("Unpin")
+                            } else {
+                                crate::tr("Pin")
+                            },
+                            move |_, cx| {
+                                Dispatcher::set_branch_pinned(id, name.clone(), !pinned, cx)
+                            },
+                        )
                     });
                     let mut items = vec![
-                        MenuItem::new("Rename…", move |_, cx| {
+                        MenuItem::new(crate::tr("Rename…"), move |_, cx| {
                             Dispatcher::close_foldout(cx);
                             Dispatcher::show_popup(
                                 Popup::RenameBranch {
@@ -1781,7 +1815,7 @@ impl BranchFoldout {
                     if corvene_core::ref_compare::enabled(AppState::global(cx).read(cx)) {
                         let base = branch.name.clone();
                         let head = crate::history::current_ref(id, cx).filter(|_| !current);
-                        items.push(MenuItem::new("Compare with…", move |_, cx| {
+                        items.push(MenuItem::new(crate::tr("Compare with…"), move |_, cx| {
                             Dispatcher::show_compare_refs(id, Some(base.clone()), head.clone(), cx)
                         }));
                         items.push(MenuItem::separator());
@@ -1790,9 +1824,15 @@ impl BranchFoldout {
                         items.push(
                             MenuItem::new(
                                 if IS_MAC {
-                                    format!("Rebase Current Branch onto {base}…")
+                                    crate::tr_format!(
+                                        "Rebase Current Branch onto {base}…",
+                                        "将当前分支变基到 {base}…"
+                                    )
                                 } else {
-                                    format!("Rebase current branch onto {base}…")
+                                    crate::tr_format!(
+                                        "Rebase current branch onto {base}…",
+                                        "将当前分支变基到 {base}…"
+                                    )
                                 },
                                 move |_, cx| {
                                     Dispatcher::close_foldout(cx);
@@ -1806,9 +1846,15 @@ impl BranchFoldout {
                         items.push(
                             MenuItem::new(
                                 if IS_MAC {
-                                    format!("Rebase {name} onto Current Branch")
+                                    crate::tr_format!(
+                                        "Rebase {name} onto Current Branch",
+                                        "将 {name} 变基到当前分支"
+                                    )
                                 } else {
-                                    format!("Rebase {name} onto current branch")
+                                    crate::tr_format!(
+                                        "Rebase {name} onto current branch",
+                                        "将 {name} 变基到当前分支"
+                                    )
                                 },
                                 move |_, cx| {
                                     Dispatcher::close_foldout(cx);
@@ -1834,13 +1880,16 @@ impl BranchFoldout {
                             .unwrap_or(items.len());
                         items.insert(
                             at,
-                            MenuItem::new("View Pull Request on GitHub", move |_, cx| {
-                                Dispatcher::close_foldout(cx);
-                                Dispatcher::open_pull_request(&pr, cx);
-                            }),
+                            MenuItem::new(
+                                crate::tr("View Pull Request on GitHub"),
+                                move |_, cx| {
+                                    Dispatcher::close_foldout(cx);
+                                    Dispatcher::open_pull_request(&pr, cx);
+                                },
+                            ),
                         );
                     }
-                    items.extend([MenuItem::new("Delete…", move |_, cx| {
+                    items.extend([MenuItem::new(crate::tr("Delete…"), move |_, cx| {
                         Dispatcher::close_foldout(cx);
                         Dispatcher::show_popup(
                             Popup::DeleteBranch {
@@ -1971,7 +2020,7 @@ impl BranchFoldout {
                         .flex_none()
                         .mr(SPACING_HALF())
                         .child(octicon(Octicon::CloudOffline, t.text_secondary))
-                        .ghd_tooltip("Deleted on the remote"),
+                        .ghd_tooltip(crate::tr("Deleted on the remote")),
                 )
             })
             .when(stashed, |d| {
@@ -1984,7 +2033,7 @@ impl BranchFoldout {
                         .flex_none()
                         .mr(SPACING_HALF())
                         .child(octicon(Octicon::Stash, t.text_secondary))
-                        .ghd_tooltip("Stashed changes"),
+                        .ghd_tooltip(crate::tr("Stashed changes")),
                 )
             })
             .when_some(date, |d, date| {
@@ -2150,9 +2199,15 @@ impl BranchFoldout {
                         crate::widgets::button(
                             "no-branches-checkout-from-fork",
                             if crate::context_menu::IS_MAC {
-                                format!("Check Out {owner}:{branch} from Fork…")
+                                crate::tr_format!(
+                                    "Check Out {owner}:{branch} from Fork…",
+                                    "从复刻仓库检出 {owner}:{branch}…"
+                                )
                             } else {
-                                format!("Check out {owner}:{branch} from fork…")
+                                crate::tr_format!(
+                                    "Check out {owner}:{branch} from fork…",
+                                    "从复刻仓库检出 {owner}:{branch}…"
+                                )
                             },
                             cx,
                         )
@@ -2319,9 +2374,9 @@ impl Render for BranchFoldout {
                                 .px(SPACING_HALF())
                                 .when(remote_only, |d| d.bg(t.box_selected_background))
                                 .icon_button_label(if remote_only {
-                                    "Show all branches"
+                                    crate::tr("Show all branches")
                                 } else {
-                                    "Show only remote branches"
+                                    crate::tr("Show only remote branches")
                                 })
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.remote_only = !this.remote_only;
@@ -2375,7 +2430,7 @@ impl Render for BranchFoldout {
                     .on_action(self.menu_anchor.action_handler())
                     .track_focus(&self.list_focus)
                     .role(Role::List)
-                    .aria_label("Branches")
+                    .aria_label(crate::tr("Branches"))
                     .flex_1()
                     .min_h_0()
                     .flex()
@@ -2407,9 +2462,11 @@ impl Render for BranchFoldout {
                                                     folder.name
                                                 )))
                                                 .a11y_row(
-                                                    format!(
+                                                    crate::tr_format!(
                                                         "{} folder, {} branches",
-                                                        folder.name, folder.count
+                                                        "文件夹 {}，{} 个分支",
+                                                        folder.name,
+                                                        folder.count
                                                     ),
                                                     false,
                                                 )
@@ -2499,7 +2556,7 @@ impl BranchFoldout {
                     TabModel {
                         dot: false,
                         id: "branches-tab",
-                        label: "Branches".into(),
+                        label: crate::tr("Branches").into(),
                         count: None,
                     },
                     TabModel {

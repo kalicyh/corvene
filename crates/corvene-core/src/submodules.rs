@@ -127,12 +127,18 @@ impl Dispatcher {
             let state = s.repo_state_mut(id).submodules.get_or_insert_default();
             let target = match paths.as_slice() {
                 [one] => one.clone(),
-                _ => "all submodules".to_string(),
+                _ => crate::i18n::tr("all submodules").to_string(),
             };
             state.busy = Some(match action {
-                SubmoduleAction::Init => format!("Initializing {target}…"),
-                SubmoduleAction::Update => format!("Updating {target}…"),
-                SubmoduleAction::Sync => format!("Syncing {target}…"),
+                SubmoduleAction::Init => {
+                    crate::tr_format!("Initializing {target}…", "正在初始化{target}…")
+                }
+                SubmoduleAction::Update => {
+                    crate::tr_format!("Updating {target}…", "正在更新{target}…")
+                }
+                SubmoduleAction::Sync => {
+                    crate::tr_format!("Syncing {target}…", "正在同步{target}…")
+                }
             });
             state.error = None;
             cx.notify();

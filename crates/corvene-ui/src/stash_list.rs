@@ -65,7 +65,11 @@ pub fn stash_list(
                 .flex_1()
                 .mx(SPACING_HALF())
                 .truncate()
-                .child(format!("Stashes ({})", rs.stashes.len())),
+                .child(crate::tr_format!(
+                    "Stashes ({})",
+                    "贮藏（{}）",
+                    rs.stashes.len()
+                )),
         )
         .child(octicon(
             if collapsed {
@@ -152,7 +156,10 @@ fn stash_row(
         .id(SharedString::from(format!("stash-row-{}", entry.sha)))
         .a11y_row(
             if desktop {
-                format!("{title}, made by Desktop, {detail}")
+                crate::tr_format!(
+                    "{title}, made by Desktop, {detail}",
+                    "{title}，由 Desktop 创建，{detail}"
+                )
             } else {
                 format!("{title}, {detail}")
             },

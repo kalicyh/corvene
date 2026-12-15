@@ -93,7 +93,7 @@ impl CloningRepositoriesStore {
             return false;
         };
         clone.cancel.cancel();
-        clone.description = "Cancelling…".into();
+        clone.description = crate::i18n::tr("Cancelling…").into();
         clone.value = None;
         self.emit_update();
         true

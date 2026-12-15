@@ -66,7 +66,7 @@ fn TIMELINE_X() -> Pixels {
 fn review_verb(state: ApiPullRequestReviewState) -> &'static str {
     match state {
         ApiPullRequestReviewState::Approved => "approved",
-        ApiPullRequestReviewState::ChangesRequested => "requested changes on",
+        ApiPullRequestReviewState::ChangesRequested => crate::tr("requested changes on"),
         _ => "reviewed",
     }
 }
@@ -187,7 +187,7 @@ fn frame(
                                     div()
                                         .id("dialog-close")
                                         .flex_none()
-                                        .icon_button_label("Close")
+                                        .icon_button_label(crate::tr("Close"))
                                         .size(zpx(16.))
                                         // `close-button` mixin
                                         .mr(-SPACING())
@@ -484,8 +484,8 @@ impl CommentLike {
                 ),
             )
             .child(ok_cancel(
-                ok.unwrap_or("Ok").into(),
-                ok.map(|_| "Dismiss".into()),
+                ok.unwrap_or(crate::tr("Ok")).into(),
+                ok.map(|_| crate::tr("Dismiss").into()),
                 move |_, cx| match ok {
                     Some(_) => Dispatcher::switch_to_pull_request(repo, pr_for_ok.clone(), cx),
                     None => Dispatcher::close_popup(cx),
@@ -518,7 +518,11 @@ fn summary(
     let t = cx.ghd();
     let underline =
         corvene_core::AppState::try_global(cx).is_some_and(|s| s.read(cx).settings.underline_links);
-    let text = format!("{} {verb} your pull request {relative}", user.login);
+    let text = crate::tr_format!(
+        "{} {verb} your pull request {relative}",
+        "{} {verb}了你的拉取请求 · {relative}",
+        user.login
+    );
     let login = 0..user.login.len();
     let date = text.len() - relative.len()..text.len();
     let link = |bold: bool| HighlightStyle {
@@ -615,7 +619,7 @@ impl PullRequestCommentDialog {
             inner: CommentLike {
                 id: "pull-request-comment",
                 repo,
-                verb: "commented on",
+                verb: crate::tr("commented on"),
                 icon,
                 event_date: corvene_core::parse_iso8601(&comment.created_at),
                 external_url: comment.html_url.clone(),
@@ -690,7 +694,10 @@ impl Render for PullRequestChecksFailedDialog {
         let pr = &self.pull_request;
         let failed = self.checks.iter().filter(|c| c.is_failure()).count();
         let plural = if failed > 1 { "checks" } else { "check" };
-        let headline = format!("{failed} {plural} failed in your pull request");
+        let headline = crate::tr_format!(
+            "{failed} {plural} failed in your pull request",
+            "你的拉取请求中有 {failed} 项{plural}失败"
+        );
         let pr_title = format!("{} #{}", pr.title, pr.number);
         let github = self.github();
         let dotcom = github
@@ -834,9 +841,16 @@ impl Render for PullRequestChecksFailedDialog {
             .flex_row()
             .items_center()
             // `.footer-question`
-            .child(div().flex_1().min_w_0().pr(SPACING()).child(format!(
-                "Do you want to switch to that Pull Request now and start fixing {them}?"
-            )))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .pr(SPACING())
+                    .child(crate::tr_format!(
+                        "Do you want to switch to that Pull Request now and start fixing {them}?",
+                        "是否现在切换到该拉取请求并开始修复{them}？"
+                    )),
+            )
             .child(ok_cancel(
                 if self.should_change_repository {
                     mac_or(
@@ -847,7 +861,7 @@ impl Render for PullRequestChecksFailedDialog {
                     mac_or("Switch to Pull Request", "Switch to pull request")
                 }
                 .into(),
-                Some("Dismiss".into()),
+                Some(crate::tr("Dismiss").into()),
                 move |_, cx| Dispatcher::switch_to_pull_request(repo, pr_for_ok.clone(), cx),
                 cx,
             ))

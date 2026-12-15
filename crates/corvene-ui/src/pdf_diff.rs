@@ -338,17 +338,20 @@ impl PdfDiff {
                 previous: Some(_),
                 current: Some(_),
                 ..
-            } if old_pages != new_pages => Some(format!("{old_pages} → {new_pages} pages")),
+            } if old_pages != new_pages => Some(crate::tr_format!(
+                "{old_pages} → {new_pages} pages",
+                "{old_pages} → {new_pages} 页"
+            )),
             _ => None,
         };
         let summary = match self.matching {
             Matching::Done => match self.pairs.iter().filter(|p| p.is_change()).count() {
-                0 => "No visible changes".to_string(),
-                1 => "1 page changed".to_string(),
-                n => format!("{n} pages changed"),
+                0 => crate::tr("No visible changes").to_string(),
+                1 => crate::tr("1 page changed").to_string(),
+                n => crate::tr_format!("{n} pages changed", "{n} 页已更改"),
             },
             Matching::Skipped => String::new(),
-            Matching::Running => "Comparing pages…".to_string(),
+            Matching::Running => crate::tr("Comparing pages…").to_string(),
         };
         let pair = self.pairs.get(self.row).copied();
         let page_changed = pair
@@ -389,7 +392,7 @@ impl PdfDiff {
             .text_size(FONT_SIZE())
             .text_color(t.text_secondary)
             .child(
-                button("pdf-diff-previous", "Previous", row > 0).when(row > 0, |d| {
+                button("pdf-diff-previous", crate::tr("Previous"), row > 0).when(row > 0, |d| {
                     d.on_click(cx.listener(move |this, _, _, cx| this.go_to(row - 1, cx)))
                 }),
             )
@@ -408,18 +411,19 @@ impl PdfDiff {
                     })
                     .child(page_title(pair.as_ref(), old_pages.max(new_pages)))
                     .when(page_changed == Some(false), |d| {
-                        d.ghd_tooltip("This page looks the same in both versions")
+                        d.ghd_tooltip(crate::tr("This page looks the same in both versions"))
                     }),
             )
             .child(
-                button("pdf-diff-next", "Next", row + 1 < rows).when(row + 1 < rows, |d| {
-                    d.on_click(cx.listener(move |this, _, _, cx| this.go_to(row + 1, cx)))
-                }),
+                button("pdf-diff-next", crate::tr("Next"), row + 1 < rows)
+                    .when(row + 1 < rows, |d| {
+                        d.on_click(cx.listener(move |this, _, _, cx| this.go_to(row + 1, cx)))
+                    }),
             )
             .child(
                 button(
                     "pdf-diff-next-changed",
-                    "Next Change",
+                    crate::tr("Next Change"),
                     next_changed.is_some(),
                 )
                 .when_some(next_changed, |d, next| {
@@ -531,7 +535,7 @@ impl PdfDiff {
         }
         let focused = self.strip_focus.contains_focused(window, cx);
         let list = if rows.is_empty() {
-            page_strip::empty_note("No pages changed.", &t)
+            page_strip::empty_note(crate::tr("No pages changed."), &t)
         } else {
             let count = rows.len();
             uniform_list(
@@ -584,23 +588,35 @@ impl PdfDiff {
             .with_scrollbar_handle(&self.strip_scroll)
             .into_any_element()
         };
-        page_strip::frame("pdf-page-strip", "Pages", &self.strip_focus, list, cx)
-            .on_action(cx.listener(|this, _: &SelectNextFile, _, cx| this.strip_step(1, cx)))
-            .on_action(cx.listener(|this, _: &SelectPreviousFile, _, cx| this.strip_step(-1, cx)))
-            .on_action(cx.listener(|this, _: &SelectFirstFile, _, cx| this.strip_edge(false, cx)))
-            .on_action(cx.listener(|this, _: &SelectLastFile, _, cx| this.strip_edge(true, cx)))
-            .into_any_element()
+        page_strip::frame(
+            "pdf-page-strip",
+            crate::tr("Pages"),
+            &self.strip_focus,
+            list,
+            cx,
+        )
+        .on_action(cx.listener(|this, _: &SelectNextFile, _, cx| this.strip_step(1, cx)))
+        .on_action(cx.listener(|this, _: &SelectPreviousFile, _, cx| this.strip_step(-1, cx)))
+        .on_action(cx.listener(|this, _: &SelectFirstFile, _, cx| this.strip_edge(false, cx)))
+        .on_action(cx.listener(|this, _: &SelectLastFile, _, cx| this.strip_edge(true, cx)))
+        .into_any_element()
     }
 }
 
 /// The toolbar's name of the shown pair.
 fn page_title(pair: Option<&PagePair>, pages: usize) -> String {
     match pair.map(|p| (p.previous, p.current)) {
-        Some((Some(a), Some(b))) if a == b => format!("Page {} of {}", a + 1, pages.max(1)),
-        Some((Some(a), Some(b))) => format!("Page {} → {}", a + 1, b + 1),
-        Some((None, Some(b))) => format!("Page {} (added)", b + 1),
-        Some((Some(a), None)) => format!("Page {} (removed)", a + 1),
-        _ => format!("Page 1 of {}", pages.max(1)),
+        Some((Some(a), Some(b))) if a == b => {
+            crate::tr_format!("Page {} of {}", "第 {} 页，共 {} 页", a + 1, pages.max(1))
+        }
+        Some((Some(a), Some(b))) => {
+            crate::tr_format!("Page {} → {}", "第 {} 页 → 第 {} 页", a + 1, b + 1)
+        }
+        Some((None, Some(b))) => crate::tr_format!("Page {} (added)", "第 {} 页（新增）", b + 1),
+        Some((Some(a), None)) => {
+            crate::tr_format!("Page {} (removed)", "第 {} 页（已删除）", a + 1)
+        }
+        _ => crate::tr_format!("Page 1 of {}", "第 1 页，共 {} 页", pages.max(1)),
     }
 }
 
@@ -629,13 +645,13 @@ impl Render for PdfDiff {
                 .into_any_element()
         };
         let body = match &self.docs {
-            Docs::Loading => message("Opening the PDF file…"),
+            Docs::Loading => message(crate::tr("Opening the PDF file…")),
             // the diff view shows the binary panel
             Docs::Failed(_) => div().into_any_element(),
             Docs::Ready { .. } => {
                 let page = match self.page_diff(cx) {
                     Some(diff) => diff.into_any_element(),
-                    None => message("Drawing the page…"),
+                    None => message(crate::tr("Drawing the page…")),
                 };
                 let main = div()
                     .size_full()

@@ -668,6 +668,24 @@ registry! {
         code: &["crates/corvene-extensions/src/icon_theme.rs", "crates/corvene-core/src/file_icons.rs", "crates/corvene-ui/src/file_icons.rs"],
     },
 
+    APP_LANGUAGE = 118 "app-language" {
+        title: "Interface language",
+        summary: "Choose the language of menus, settings, dialogs and messages. System uses Simplified \
+                  Chinese for Chinese locales and English otherwise.",
+        ghd_behaviour: "The interface is in English.",
+        nature: Nature::Feature,
+        kind: Kind::Select { options: &[
+            SelectOption { value: "system", label: "System" },
+            SelectOption { value: "en", label: "English" },
+            SelectOption { value: "zh-CN", label: "简体中文" },
+        ] },
+        corvene: Value::text("system"), ghd: Value::text("en"),
+        familiar: Value::text("en"), max: Value::text("system"),
+        restart: false, visible: true, availability: available,
+        upstream: &[],
+        code: &["crates/corvene-core/src/i18n.rs", "crates/corvene-ui/src/dialogs/preferences.rs"],
+    },
+
     // ---- 200 Repository ----
 
     /// `commit.template` prefills the commit description.

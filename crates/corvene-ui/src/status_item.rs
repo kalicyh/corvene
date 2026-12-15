@@ -147,19 +147,22 @@ fn menu_items(model: &MenuBarModel) -> Vec<MenuItem> {
                     );
                 }
             }
-            None => items.push(MenuItem::new_info("    No checks").enabled(false)),
+            None => items.push(MenuItem::new_info(crate::tr("    No checks")).enabled(false)),
         }
         items.push(MenuItem::separator());
     }
-    items.push(MenuItem::new("Open Corvene", |window, cx| {
+    items.push(MenuItem::new(crate::tr("Open Corvene"), |window, cx| {
         crate::native_window::show_window(window, cx);
         cx.activate(true);
     }));
-    items.push(MenuItem::new("Watched Repositories…", |window, cx| {
-        crate::native_window::show_window(window, cx);
-        cx.activate(true);
-        Dispatcher::open_preferences(PreferencesTab::Advanced, cx);
-    }));
+    items.push(MenuItem::new(
+        crate::tr("Watched Repositories…"),
+        |window, cx| {
+            crate::native_window::show_window(window, cx);
+            cx.activate(true);
+            Dispatcher::open_preferences(PreferencesTab::Advanced, cx);
+        },
+    ));
     items
 }
 

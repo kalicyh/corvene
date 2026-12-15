@@ -119,7 +119,7 @@ fn render_mime(mime: &str, data: &NbData) -> Option<(u8, Render)> {
                 90,
                 Render::Placeholder {
                     mime: mime.into(),
-                    what: "Interactive HTML output",
+                    what: crate::i18n::tr("Interactive HTML output"),
                 },
             ),
             _ => (40, Render::Html(text())),
@@ -141,21 +141,21 @@ fn render_mime(mime: &str, data: &NbData) -> Option<(u8, Render)> {
             80,
             Render::Placeholder {
                 mime: mime.into(),
-                what: "Jupyter widget",
+                what: crate::i18n::tr("Jupyter widget"),
             },
         ),
         "application/javascript" | "text/javascript" => (
             85,
             Render::Placeholder {
                 mime: mime.into(),
-                what: "JavaScript output",
+                what: crate::i18n::tr("JavaScript output"),
             },
         ),
         m if m.starts_with("application/vnd.plotly") => (
             82,
             Render::Placeholder {
                 mime: mime.into(),
-                what: "Plotly chart",
+                what: crate::i18n::tr("Plotly chart"),
             },
         ),
         m if m.starts_with("application/vnd.vegalite") || m.starts_with("application/vnd.vega") => {
@@ -163,7 +163,7 @@ fn render_mime(mime: &str, data: &NbData) -> Option<(u8, Render)> {
                 82,
                 Render::Placeholder {
                     mime: mime.into(),
-                    what: "Vega chart",
+                    what: crate::i18n::tr("Vega chart"),
                 },
             )
         }
@@ -173,7 +173,7 @@ fn render_mime(mime: &str, data: &NbData) -> Option<(u8, Render)> {
             95,
             Render::Placeholder {
                 mime: mime.into(),
-                what: "Output",
+                what: crate::i18n::tr("Output"),
             },
         ),
     })

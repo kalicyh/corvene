@@ -49,22 +49,22 @@ fn short(sha: &Option<String>) -> String {
 
 fn state_label(state: SubmoduleState) -> &'static str {
     match state {
-        SubmoduleState::NotInitialized => "Not initialized",
-        SubmoduleState::NotCloned => "Not cloned",
-        SubmoduleState::UpToDate => "Up to date",
-        SubmoduleState::DifferentCommit => "Different commit",
-        SubmoduleState::Conflicted => "Conflicted",
+        SubmoduleState::NotInitialized => crate::tr("Not initialized"),
+        SubmoduleState::NotCloned => crate::tr("Not cloned"),
+        SubmoduleState::UpToDate => crate::tr("Up to date"),
+        SubmoduleState::DifferentCommit => crate::tr("Different commit"),
+        SubmoduleState::Conflicted => crate::tr("Conflicted"),
     }
 }
 
 /// The action a row's button runs.
 fn suggested_action(submodule: &SubmoduleDetails) -> Option<(SubmoduleAction, &'static str)> {
     match submodule.state {
-        SubmoduleState::NotInitialized => Some((SubmoduleAction::Init, "Initialize")),
+        SubmoduleState::NotInitialized => Some((SubmoduleAction::Init, crate::tr("Initialize"))),
         SubmoduleState::NotCloned | SubmoduleState::DifferentCommit => {
-            Some((SubmoduleAction::Update, "Update"))
+            Some((SubmoduleAction::Update, crate::tr("Update")))
         }
-        _ if submodule.needs_sync() => Some((SubmoduleAction::Sync, "Sync")),
+        _ if submodule.needs_sync() => Some((SubmoduleAction::Sync, crate::tr("Sync"))),
         _ => None,
     }
 }
@@ -83,9 +83,21 @@ fn row_menu(repo: u64, submodule: &SubmoduleDetails, busy: bool) -> Vec<MenuItem
     let url = submodule.url.clone();
     let checked_out = submodule.checked_out.is_some();
     vec![
-        action("Initialize", "Initialize", SubmoduleAction::Init),
-        action("Update", "Update", SubmoduleAction::Update),
-        action("Sync URL", "Sync URL", SubmoduleAction::Sync),
+        action(
+            crate::tr("Initialize"),
+            crate::tr("Initialize"),
+            SubmoduleAction::Init,
+        ),
+        action(
+            crate::tr("Update"),
+            crate::tr("Update"),
+            SubmoduleAction::Update,
+        ),
+        action(
+            crate::tr("Sync URL"),
+            crate::tr("Sync URL"),
+            SubmoduleAction::Sync,
+        ),
         MenuItem::separator(),
         MenuItem::new(
             mac_or("Open as Repository", "Open as repository"),
@@ -122,12 +134,13 @@ fn submodule_row(
         _ => (t.text_secondary, t.box_border),
     };
     let commits = match (&submodule.recorded, &submodule.checked_out) {
-        (recorded, None) => format!("Recorded {}", short(recorded)),
+        (recorded, None) => crate::tr_format!("Recorded {}", "已记录 {}", short(recorded)),
         (recorded, Some(_)) if submodule.state == SubmoduleState::UpToDate => {
-            format!("At {}", short(recorded))
+            crate::tr_format!("At {}", "位于 {}", short(recorded))
         }
-        (recorded, checked_out) => format!(
+        (recorded, checked_out) => crate::tr_format!(
             "Recorded {} · checked out {}",
+            "已记录 {} · 已检出 {}",
             short(recorded),
             short(checked_out)
         ),
@@ -138,8 +151,8 @@ fn submodule_row(
     };
     let url = match (&submodule.url, submodule.needs_sync()) {
         (Some(url), false) => url.clone(),
-        (Some(url), true) => format!("{url} (not synced)"),
-        (None, _) => "No URL in .gitmodules".to_string(),
+        (Some(url), true) => crate::tr_format!("{url} (not synced)", "{url}（未同步）"),
+        (None, _) => crate::tr("No URL in .gitmodules").to_string(),
     };
     let menu_for_right = row_menu(repo, submodule, busy);
     let menu_for_button = row_menu(repo, submodule, busy);
@@ -244,9 +257,9 @@ impl Render for SubmodulesDialog {
         let any = !panel.list.is_empty();
 
         let message: Option<String> = if panel.list.is_empty() && panel.loading {
-            Some("Looking for submodules…".into())
+            Some(crate::tr("Looking for submodules…").into())
         } else if panel.list.is_empty() && panel.error.is_none() {
-            Some("This repository has no submodules.".into())
+            Some(crate::tr("This repository has no submodules.").into())
         } else {
             None
         };
@@ -294,27 +307,35 @@ impl Render for SubmodulesDialog {
             .child(div().flex_1().child(checkbox_row(
                 "submodules-recursive",
                 panel.recursive,
-                "Recursive (nested submodules too)",
+                crate::tr("Recursive (nested submodules too)"),
                 move |value, _, cx| Dispatcher::set_submodules_recursive(repo, value, cx),
                 cx,
             )))
             .child(all_button(
                 "submodules-init-all",
                 if IS_MAC {
-                    "Initialize All"
+                    crate::tr("Initialize All")
                 } else {
-                    "Initialize all"
+                    crate::tr("Initialize all")
                 },
                 SubmoduleAction::Init,
             ))
             .child(all_button(
                 "submodules-update-all",
-                if IS_MAC { "Update All" } else { "Update all" },
+                if IS_MAC {
+                    crate::tr("Update All")
+                } else {
+                    crate::tr("Update all")
+                },
                 SubmoduleAction::Update,
             ))
             .child(all_button(
                 "submodules-sync-all",
-                if IS_MAC { "Sync All" } else { "Sync all" },
+                if IS_MAC {
+                    crate::tr("Sync All")
+                } else {
+                    crate::tr("Sync all")
+                },
                 SubmoduleAction::Sync,
             ));
 
@@ -355,14 +376,14 @@ impl Render for SubmodulesDialog {
 
         let buttons = vec![DialogButton {
             id: "submodules-close",
-            label: "Close".into(),
+            label: crate::tr("Close").into(),
             primary: true,
             disabled: false,
             on_click: Box::new(close),
         }];
         dialog(
             "submodules",
-            "Submodules",
+            crate::tr("Submodules"),
             content,
             buttons,
             close,

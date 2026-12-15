@@ -43,7 +43,7 @@ pub struct TagsList {
 impl TagsList {
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+        let filter = cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter"));
         cx.observe(&filter, |_, _, cx| cx.notify()).detach();
         Self {
             state,
@@ -89,7 +89,7 @@ impl TagsList {
         let t = cx.ghd();
         let subtitle = view.loaded.then(|| {
             let n = view.tags.len();
-            format!("{n} tag{}", if n == 1 { "" } else { "s" })
+            crate::tr_format!("{n} tag{}", "{n} 个标签{}", crate::plural_suffix(n != 1))
         });
         header(
             Octicon::Tag,
@@ -165,7 +165,7 @@ fn row_menu(
     items.push(
         MenuItem::new(
             match &remote {
-                Some(remote) => format!("Push Tag to {remote}"),
+                Some(remote) => crate::tr_format!("Push Tag to {remote}", "将标签推送到 {remote}"),
                 None => mac_or("Push Tag", "Push tag").to_string(),
             },
             move |_, cx| Dispatcher::push_single_tag(id, pushed.clone(), cx),
@@ -179,7 +179,7 @@ fn row_menu(
         move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(copied.clone())),
     ));
     let copied_sha = tag.sha.clone();
-    items.push(MenuItem::new("Copy SHA", move |_, cx| {
+    items.push(MenuItem::new(crate::tr("Copy SHA"), move |_, cx| {
         cx.write_to_clipboard(ClipboardItem::new_string(copied_sha.clone()))
     }));
     items.push(MenuItem::separator());
@@ -192,7 +192,9 @@ fn row_menu(
     items.push(
         MenuItem::new(
             match &remote {
-                Some(remote) => format!("Delete Tag from {remote}…"),
+                Some(remote) => {
+                    crate::tr_format!("Delete Tag from {remote}…", "从 {remote} 删除标签…")
+                }
                 None => mac_or("Delete Tag from Remote…", "Delete tag from remote…").to_string(),
             },
             move |_, cx| Dispatcher::request_delete_remote_tag(id, deleted_remote.clone(), cx),
@@ -258,9 +260,9 @@ impl Render for TagsList {
         let body = if !view.loaded {
             github_list::loading("tags", "tags-spin", &t).into_any_element()
         } else if view.tags.is_empty() {
-            github_list::message("No tags yet", &t).into_any_element()
+            github_list::message(crate::tr("No tags yet"), &t).into_any_element()
         } else if shown.is_empty() {
-            github_list::message("No tags match the filter", &t).into_any_element()
+            github_list::message(crate::tr("No tags match the filter"), &t).into_any_element()
         } else {
             let row_height = commit_row_height(cx);
             let now = SystemTime::now();
@@ -367,7 +369,7 @@ impl Render for TagsList {
                                                     .child(name),
                                             )
                                             .when(is_unpushed, |d| {
-                                                d.child(pill("Not pushed", secondary))
+                                                d.child(pill(crate::tr("Not pushed"), secondary))
                                             }),
                                     )
                                     .child(

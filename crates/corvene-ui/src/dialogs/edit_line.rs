@@ -61,23 +61,26 @@ impl Render for EditLineDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(format!("Line {line} of {path}"))
+            .child(crate::tr_format!(
+                "Line {line} of {path}",
+                "{path} 的第 {line} 行"
+            ))
             .child(text_box("edit-line-input", &self.input, None, window, cx));
         dialog(
             "edit-line",
-            "Edit Line",
+            crate::tr("Edit Line"),
             content,
             OkCancelButtonGroup {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "edit-line-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(|_, cx| Dispatcher::close_popup(cx)),
                 },
                 ok: GroupButtonSpec {
                     id: "edit-line-ok",
-                    label: "Save".into(),
+                    label: crate::tr("Save").into(),
                     disabled: unchanged,
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::save_line_edit(
@@ -110,21 +113,21 @@ impl Render for ConfirmDiscardFileEditDialog {
         let (repo, close_browser) = (self.repo, self.close_browser);
         dialog(
             "confirm-discard-file-edit",
-            "Discard Your Edit?",
-            div()
-                .w(crate::theme::fit_width(400.))
-                .child("The changes you made in this file have not been saved."),
+            crate::tr("Discard Your Edit?"),
+            div().w(crate::theme::fit_width(400.)).child(crate::tr(
+                "The changes you made in this file have not been saved.",
+            )),
             OkCancelButtonGroup {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "discard-edit-keep",
-                    label: "Keep Editing".into(),
+                    label: crate::tr("Keep Editing").into(),
                     disabled: false,
                     on_click: Box::new(|_, cx| Dispatcher::close_popup(cx)),
                 },
                 ok: GroupButtonSpec {
                     id: "discard-edit-ok",
-                    label: "Discard".into(),
+                    label: crate::tr("Discard").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::close_popup(cx);

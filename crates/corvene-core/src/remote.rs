@@ -430,8 +430,16 @@ impl Dispatcher {
         Self::arm_credential_helper_for(id, &remote.url, cx);
         let askpass = Self::askpass_env_for(id, &remote.url, cx);
         let title = match op {
-            TagOnRemote::Push => format!("Pushing tag {tag} to {}", remote.name),
-            _ => format!("Deleting tag {tag} from {}", remote.name),
+            TagOnRemote::Push => crate::tr_format!(
+                "Pushing tag {tag} to {}",
+                "正在将标签 {tag} 推送到 {}",
+                remote.name
+            ),
+            _ => crate::tr_format!(
+                "Deleting tag {tag} from {}",
+                "正在从 {} 删除标签 {tag}",
+                remote.name
+            ),
         };
         Self::set_progress(
             id,
@@ -470,8 +478,12 @@ impl Dispatcher {
                     Self::tags_changed(id, cx);
                 }
                 (Ok(()), TagOnRemote::DeleteRemoteOnly) => Self::tags_changed(id, cx),
-                (Err(err), TagOnRemote::Push) => Self::show_error("Could not push tag", &err, cx),
-                (Err(err), _) => Self::show_error("Could not delete tag", &err, cx),
+                (Err(err), TagOnRemote::Push) => {
+                    Self::show_error(crate::i18n::tr("Could not push tag"), &err, cx)
+                }
+                (Err(err), _) => {
+                    Self::show_error(crate::i18n::tr("Could not delete tag"), &err, cx)
+                }
             },
         );
     }
@@ -635,9 +647,11 @@ impl Dispatcher {
             && workdir.is_none_or(|dir| corvene_git::pull_merge_started(&dir, cancel.started))
         {
             Self::show_error(
-                "Could not stop the pull",
-                "The pull has already started merging or rebasing, which must not be \
+                crate::i18n::tr("Could not stop the pull"),
+                crate::i18n::tr(
+                    "The pull has already started merging or rebasing, which must not be \
                  interrupted. It will finish shortly.",
+                ),
                 cx,
             );
             return;
@@ -1055,7 +1069,7 @@ impl Dispatcher {
             .read(cx)
             .flags
             .bool(crate::flags::ids::FAST_FORWARD_SKIPS_WORKTREE_BRANCHES);
-        let title = format!("Fetching {}", remote.name);
+        let title = crate::tr_format!("Fetching {}", "正在获取 {}", remote.name);
         if quiet {
             Self::state(cx).update(cx, |s, _| {
                 s.repo_state_mut(id).quiet_background_fetch = true;
@@ -1127,7 +1141,7 @@ impl Dispatcher {
                         report(PushPullProgress {
                             kind: PushPullKind::Generic,
                             title: REFRESHING_REPOSITORY.into(),
-                            description: Some("Fast-forwarding branches".into()),
+                            description: Some(crate::i18n::tr("Fast-forwarding branches").into()),
                             value: 0.9,
                         });
                         let _ = corvene_git::fast_forward_branches_with(
@@ -1159,7 +1173,7 @@ impl Dispatcher {
                 if let Err(err) = result {
                     Self::handle_remote_error(
                         id,
-                        "Could not fetch",
+                        crate::i18n::tr("Could not fetch"),
                         err,
                         remote_url,
                         RetryAction::Fetch,
@@ -1353,11 +1367,15 @@ impl Dispatcher {
                     summary.busy = busy;
                     summary.failed.extend(failures);
                     if let Some(message) = summary.message() {
-                        Self::show_error("Some repositories were not pulled", message, cx);
+                        Self::show_error(
+                            crate::i18n::tr("Some repositories were not pulled"),
+                            message,
+                            cx,
+                        );
                     }
                 } else if !failures.is_empty() {
                     Self::show_error(
-                        "Could not fetch all repositories",
+                        crate::i18n::tr("Could not fetch all repositories"),
                         failures.join("\n\n"),
                         cx,
                     );
@@ -1411,7 +1429,11 @@ impl Dispatcher {
             return then(false, cx);
         };
         let Some(remote) = Self::current_remote(id, cx) else {
-            Self::show_error("Could not pull", "The repository has no remotes.", cx);
+            Self::show_error(
+                crate::i18n::tr("Could not pull"),
+                crate::i18n::tr("The repository has no remotes."),
+                cx,
+            );
             return then(false, cx);
         };
         let tip = Self::state(cx)
@@ -1422,13 +1444,17 @@ impl Dispatcher {
             .map(|i| i.tip.clone());
         match tip {
             Some(Tip::Unborn { .. }) => {
-                Self::show_error("Could not pull", "The current branch is unborn.", cx);
+                Self::show_error(
+                    crate::i18n::tr("Could not pull"),
+                    crate::i18n::tr("The current branch is unborn."),
+                    cx,
+                );
                 return then(false, cx);
             }
             Some(Tip::Detached { .. }) => {
                 Self::show_error(
-                    "Could not pull",
-                    "The current repository is in a detached HEAD state.",
+                    crate::i18n::tr("Could not pull"),
+                    crate::i18n::tr("The current repository is in a detached HEAD state."),
                     cx,
                 );
                 return then(false, cx);
@@ -1445,7 +1471,7 @@ impl Dispatcher {
             .read(cx)
             .flags
             .bool(crate::flags::ids::FAST_FORWARD_SKIPS_WORKTREE_BRANCHES);
-        let title = format!("Pulling {}", remote.name);
+        let title = crate::tr_format!("Pulling {}", "正在拉取 {}", remote.name);
         let keep_remote_head = Self::state(cx)
             .read(cx)
             .flags
@@ -1486,7 +1512,12 @@ impl Dispatcher {
         };
         let cancel = Self::network_cancel_token(id, PushPullKind::Pull, false, cx);
         // GHD `pullRepo(…, { onHookFailure })`
-        let hooks = crate::hooks::hook_ui(id, false, Some(format!("Pull {}", remote.name)), cx);
+        let hooks = crate::hooks::hook_ui(
+            id,
+            false,
+            Some(crate::tr_format!("Pull {}", "拉取 {0}", remote.name)),
+            cx,
+        );
         let hook_callbacks = hooks.callbacks.clone();
         Self::run_network(
             id,
@@ -1553,7 +1584,7 @@ impl Dispatcher {
                         report(PushPullProgress {
                             kind: PushPullKind::Generic,
                             title: REFRESHING_REPOSITORY.into(),
-                            description: Some("Fast-forwarding branches".into()),
+                            description: Some(crate::i18n::tr("Fast-forwarding branches").into()),
                             value: 0.9,
                         });
                         let _ = corvene_git::fast_forward_branches_with(
@@ -1590,7 +1621,7 @@ impl Dispatcher {
                     if !conflicted && !hooks.aborted() {
                         Self::handle_remote_error(
                             id,
-                            "Could not pull",
+                            crate::i18n::tr("Could not pull"),
                             err,
                             remote_url,
                             RetryAction::Pull,
@@ -1655,7 +1686,10 @@ impl Dispatcher {
             id,
             Some(PushPullProgress {
                 kind: PushPullKind::Fetch,
-                title: format!("Updating {name} from {upstream}"),
+                title: crate::tr_format!(
+                    "Updating {name} from {upstream}",
+                    "正在从 {upstream} 更新 {name}"
+                ),
                 description: None,
                 value: 0.,
             }),
@@ -1677,13 +1711,14 @@ impl Dispatcher {
             },
             move |result, cx| {
                 if let Err(err) = result {
-                    let title = "Could not update branch";
+                    let title = crate::i18n::tr("Could not update branch");
                     if corvene_git::remote_failure(&err) == RemoteFailure::PushNotFastForward {
                         Self::show_error(
                             title,
-                            format!(
+                            crate::tr_format!(
                                 "{name} has commits that are not on {upstream}, so it cannot be \
-                                 fast-forwarded. Check it out and pull instead."
+                                 fast-forwarded. Check it out and pull instead.",
+                                "{name} 有 {upstream} 上不存在的提交，无法快进。请检出此分支后拉取。"
                             ),
                             cx,
                         );
@@ -1814,17 +1849,21 @@ impl Dispatcher {
                 ),
                 None => match info.map(|i| &i.tip) {
                     Some(Tip::Valid { branch }) => (Some(branch.clone()), None),
-                    Some(Tip::Unborn { .. }) => (None, Some("The current branch is unborn.")),
+                    Some(Tip::Unborn { .. }) => {
+                        (None, Some(crate::i18n::tr("The current branch is unborn.")))
+                    }
                     Some(Tip::Detached { .. }) => (
                         None,
-                        Some("The current repository is in a detached HEAD state."),
+                        Some(crate::i18n::tr(
+                            "The current repository is in a detached HEAD state.",
+                        )),
                     ),
                     _ => (None, None),
                 },
             }
         };
         if let Some(message) = tip_error {
-            Self::show_error("Could not push", message, cx);
+            Self::show_error(crate::i18n::tr("Could not push"), message, cx);
             return then(PushOutcome::NotAttempted, cx);
         }
         let Some(branch) = branch else {
@@ -1832,8 +1871,8 @@ impl Dispatcher {
         };
         if up_to.is_some() && branch.upstream.is_none() {
             Self::show_error(
-                "Could not push",
-                "The current branch has not been published yet.",
+                crate::i18n::tr("Could not push"),
+                crate::i18n::tr("The current branch has not been published yet."),
                 cx,
             );
             return then(PushOutcome::NotAttempted, cx);
@@ -1881,7 +1920,7 @@ impl Dispatcher {
             .filter(|_| push_target.is_none())
             .map(str::to_string)
             .unwrap_or_else(|| remote.name.clone());
-        let title = format!("Pushing to {remote_name}");
+        let title = crate::tr_format!("Pushing to {remote_name}", "正在推送到 {remote_name}");
         Self::set_progress(
             id,
             Some(PushPullProgress {
@@ -1975,7 +2014,10 @@ impl Dispatcher {
                     if result.is_ok() {
                         report(PushPullProgress {
                             kind: PushPullKind::Fetch,
-                            title: format!("Fetching {remote_name}"),
+                            title: crate::tr_format!(
+                                "Fetching {remote_name}",
+                                "正在获取 {remote_name}"
+                            ),
                             description: None,
                             value: 0.65,
                         });
@@ -1988,7 +2030,10 @@ impl Dispatcher {
                             &mut |value, text| {
                                 report(PushPullProgress {
                                     kind: PushPullKind::Fetch,
-                                    title: format!("Fetching {remote_name}"),
+                                    title: crate::tr_format!(
+                                        "Fetching {remote_name}",
+                                        "正在获取 {remote_name}"
+                                    ),
                                     description: Some(text),
                                     value: 0.65 + value * 0.25,
                                 })
@@ -1997,7 +2042,7 @@ impl Dispatcher {
                         report(PushPullProgress {
                             kind: PushPullKind::Generic,
                             title: REFRESHING_REPOSITORY.into(),
-                            description: Some("Fast-forwarding branches".into()),
+                            description: Some(crate::i18n::tr("Fast-forwarding branches").into()),
                             value: 0.9,
                         });
                         let _ = corvene_git::fast_forward_branches_with(
@@ -2039,7 +2084,7 @@ impl Dispatcher {
                 {
                     Self::handle_remote_error(
                         id,
-                        "Could not push",
+                        crate::i18n::tr("Could not push"),
                         err,
                         remote_url,
                         retry,
@@ -2178,8 +2223,8 @@ impl Dispatcher {
         };
         let (Some(remote), Some(branch)) = (remote, branch) else {
             Self::show_error(
-                "Could not push",
-                "Pushing to another remote needs a checked-out branch.",
+                crate::i18n::tr("Could not push"),
+                crate::i18n::tr("Pushing to another remote needs a checked-out branch."),
                 cx,
             );
             return;
@@ -2199,7 +2244,7 @@ impl Dispatcher {
         } else {
             branch.clone()
         };
-        let title = format!("Pushing to {}", remote.name);
+        let title = crate::tr_format!("Pushing to {}", "正在推送到 {}", remote.name);
         Self::set_progress(
             id,
             Some(PushPullProgress {
@@ -2260,7 +2305,10 @@ impl Dispatcher {
                             &mut |value, text| {
                                 report(PushPullProgress {
                                     kind: PushPullKind::Fetch,
-                                    title: format!("Fetching {remote_name}"),
+                                    title: crate::tr_format!(
+                                        "Fetching {remote_name}",
+                                        "正在获取 {remote_name}"
+                                    ),
                                     description: Some(text),
                                     value: 0.8 + value * 0.2,
                                 })
@@ -2276,7 +2324,7 @@ impl Dispatcher {
                 {
                     Self::handle_remote_error(
                         id,
-                        "Could not push",
+                        crate::i18n::tr("Could not push"),
                         err,
                         remote_url,
                         retry,
@@ -2513,8 +2561,8 @@ impl Dispatcher {
             .flatten()
         else {
             Self::show_error(
-                "Could not publish",
-                "The account's token is missing from the keychain. Sign in again.",
+                crate::i18n::tr("Could not publish"),
+                crate::i18n::tr("The account's token is missing from the keychain. Sign in again."),
                 cx,
             );
             return;
@@ -2575,7 +2623,11 @@ impl Dispatcher {
                         // push the current branch (and set its upstream)
                         Self::push_after_publish(id, cx);
                     }
-                    Err(message) => Self::show_error("Could not publish repository", message, cx),
+                    Err(message) => Self::show_error(
+                        crate::i18n::tr("Could not publish repository"),
+                        message,
+                        cx,
+                    ),
                 }
             },
         );
@@ -2619,7 +2671,11 @@ impl Dispatcher {
         if let Err(err) =
             corvene_platform::keychain::store_generic_password(&host, &username, &password)
         {
-            Self::show_error("Could not save credentials", err.to_string(), cx);
+            Self::show_error(
+                crate::i18n::tr("Could not save credentials"),
+                err.to_string(),
+                cx,
+            );
             return;
         }
         Self::state(cx).update(cx, |s, _| {
@@ -2693,7 +2749,11 @@ impl Dispatcher {
             },
             move |errors, cx| {
                 if !errors.is_empty() {
-                    Self::show_error("Could not initialize Git LFS", errors.join("\n"), cx);
+                    Self::show_error(
+                        crate::i18n::tr("Could not initialize Git LFS"),
+                        errors.join("\n"),
+                        cx,
+                    );
                 }
             },
         );
@@ -3144,19 +3204,27 @@ impl PullAllSummary {
     fn message(&self) -> Option<String> {
         let sections = [
             (
-                "Both the branch and its upstream have new commits; pull these one at a time:",
+                crate::i18n::tr(
+                    "Both the branch and its upstream have new commits; pull these one at a time:",
+                ),
                 &self.diverged,
             ),
             (
-                "Uncommitted changes; commit or stash them, then pull:",
+                crate::i18n::tr("Uncommitted changes; commit or stash them, then pull:"),
                 &self.local_changes,
             ),
             (
-                "A merge, rebase or cherry-pick is in progress:",
+                crate::i18n::tr("A merge, rebase or cherry-pick is in progress:"),
                 &self.in_progress,
             ),
-            ("Another fetch, pull or push was running:", &self.busy),
-            ("Could not be fetched or fast-forwarded:", &self.failed),
+            (
+                crate::i18n::tr("Another fetch, pull or push was running:"),
+                &self.busy,
+            ),
+            (
+                crate::i18n::tr("Could not be fetched or fast-forwarded:"),
+                &self.failed,
+            ),
         ];
         let text: Vec<String> = sections
             .iter()

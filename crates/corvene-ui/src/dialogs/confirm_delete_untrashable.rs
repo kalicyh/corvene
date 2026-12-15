@@ -41,21 +41,24 @@ impl Render for ConfirmDeleteUntrashableDialog {
         let close = |_: &mut Window, cx: &mut App| Dispatcher::close_popup(cx);
         // GHD `TrashNameLabel`
         let trash = if cfg!(windows) {
-            "Recycle Bin"
+            crate::tr("Recycle Bin")
         } else {
-            "Trash"
+            crate::tr("Trash")
         };
         let weak = cx.weak_entity();
         let content = div()
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(format!("Failed to discard changes to {trash}."))
+            .child(crate::tr_format!(
+                "Failed to discard changes to {trash}.",
+                "无法将更改移至{trash}。"
+            ))
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .child("Common reasons are:")
+                    .child(crate::tr("Common reasons are:"))
                     .child(format!(
                         "\u{2022} The {trash} is configured to delete items immediately."
                     ))
@@ -76,13 +79,14 @@ impl Render for ConfirmDeleteUntrashableDialog {
                     }))
                     .with_scrollbar(),
             )
-            .child(format!(
-                "These changes will be unrecoverable from the {trash}."
+            .child(crate::tr_format!(
+                "These changes will be unrecoverable from the {trash}.",
+                "将无法从{trash}恢复这些更改。"
             ))
             .child(checkbox_row(
                 "untrashable-dont-show",
                 self.dont_show_again,
-                "Do not show this message again",
+                crate::tr("Do not show this message again"),
                 move |value, _, cx| {
                     weak.update(cx, |this, cx| {
                         this.dont_show_again = value;
@@ -106,7 +110,7 @@ impl Render for ConfirmDeleteUntrashableDialog {
             vec![
                 DialogButton {
                     id: "untrashable-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(close),

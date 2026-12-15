@@ -83,7 +83,7 @@ fn changed_text(face: &FaceDiff) -> String {
         }
     }
     if out.is_empty() {
-        "No changed glyph has a character".to_string()
+        crate::tr("No changed glyph has a character").to_string()
     } else {
         out
     }
@@ -330,14 +330,14 @@ impl FontDiffView {
                         .flex()
                         .flex_col()
                         .gap(SPACING_HALF())
-                        .child(label("Before"))
+                        .child(label(crate::tr("Before")))
                         .child(
                             div()
                                 .rounded(BORDER_RADIUS())
                                 .bg(t.diff_delete_background.opacity(0.35))
                                 .child(shown(o)),
                         )
-                        .child(label("After"))
+                        .child(label(crate::tr("After")))
                         .child(
                             div()
                                 .rounded(BORDER_RADIUS())
@@ -361,7 +361,7 @@ impl FontDiffView {
                                 .flex()
                                 .flex_col()
                                 .gap(SPACING_HALF())
-                                .child(label("Before"))
+                                .child(label(crate::tr("Before")))
                                 .child(shown(o)),
                         )
                         .child(div().w(px(1.)).bg(t.box_border))
@@ -371,7 +371,7 @@ impl FontDiffView {
                                 .flex()
                                 .flex_col()
                                 .gap(SPACING_HALF())
-                                .child(label("After"))
+                                .child(label(crate::tr("After")))
                                 .child(shown(n)),
                         )
                         .into_any_element()
@@ -486,9 +486,9 @@ impl FontDiffView {
                                 .flex_row()
                                 .gap(SPACING())
                                 .text_size(FONT_SIZE_SM())
-                                .child(legend(t.color_deleted, "Only before"))
-                                .child(legend(t.color_new, "Only after"))
-                                .child(legend(t.text, "Both")),
+                                .child(legend(t.color_deleted, crate::tr("Only before")))
+                                .child(legend(t.color_new, crate::tr("Only after")))
+                                .child(legend(t.text, crate::tr("Both"))),
                         )
                         .child(shown(drawn))
                         .into_any_element()
@@ -498,12 +498,12 @@ impl FontDiffView {
         let mode_index = MODES.iter().position(|m| *m == mode).unwrap_or(0);
         let view = cx.entity().downgrade();
         let presets: [(&'static str, String); 6] = [
-            ("Pangram", String::new()),
-            ("Changed", changed_text(face)),
+            (crate::tr("Pangram"), String::new()),
+            (crate::tr("Changed"), changed_text(face)),
             ("A–Z", UPPER.to_string()),
             ("a–z", LOWER.to_string()),
-            ("Figures", FIGURES.to_string()),
-            ("Paragraph", PARAGRAPH.to_string()),
+            (crate::tr("Figures"), FIGURES.to_string()),
+            (crate::tr("Paragraph"), PARAGRAPH.to_string()),
         ];
         let instances = face
             .new
@@ -598,7 +598,7 @@ impl FontDiffView {
                         .child(crate::widgets::checkbox_row(
                             "font-specimen-waterfall",
                             waterfall,
-                            "Waterfall",
+                            crate::tr("Waterfall"),
                             {
                                 let view = view.clone();
                                 move |on, _, cx| {

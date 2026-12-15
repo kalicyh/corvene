@@ -36,15 +36,20 @@ impl Render for StartBisectDialog {
             .flex_col()
             .gap(SPACING())
             .child(crate::widgets::paragraph(vec![
-                "Bisecting checks out other commits, so your changes will be stashed on ".into(),
+                crate::tr(
+                    "Bisecting checks out other commits, so your changes will be stashed on ",
+                )
+                .into(),
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(self.branch.clone())
                     .into_any_element()
                     .into(),
-                " first.".into(),
+                crate::tr(" first.").into(),
             ]))
-            .child("Restore them from Stashed Changes once you stop bisecting.");
+            .child(crate::tr(
+                "Restore them from Stashed Changes once you stop bisecting.",
+            ));
         dialog(
             "dialog-start-bisect",
             mac_or("Start Bisect", "Start bisect"),
@@ -53,7 +58,7 @@ impl Render for StartBisectDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "start-bisect-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

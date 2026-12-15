@@ -100,10 +100,10 @@ impl FontDiffView {
         };
         let both = face.old.is_some() && face.new.is_some();
         let heading = match (both, new_side) {
-            (true, false) => "Before",
-            (true, true) => "After",
-            (false, true) => "Added",
-            (false, false) => "Deleted",
+            (true, false) => crate::tr("Before"),
+            (true, true) => crate::tr("After"),
+            (false, true) => crate::tr("Added"),
+            (false, false) => crate::tr("Deleted"),
         };
         let accent = match (both, new_side) {
             (true, _) => t.box_border,
@@ -117,8 +117,9 @@ impl FontDiffView {
         let format = decoded.as_ref().map(|d| {
             let size = crate::format::format_bytes(d.file_len as i64, 1);
             if d.format.is_compressed() {
-                format!(
+                crate::tr_format!(
                     "{} · {} ({} unpacked)",
+                    "{} · {}（解压后为 {}）",
                     d.format.label(),
                     size,
                     crate::format::format_bytes(d.decoded_len() as i64, 1)
@@ -194,31 +195,28 @@ impl FontDiffView {
                     .when(face.new.is_some(), |d| d.child(new_card)),
             )
             .when(!changes.is_empty(), |d| {
-                d.child(section("What changed", &t))
+                d.child(section(crate::tr("What changed"), &t))
                     .child(div().flex().flex_col().gap(zpx(2.)).children(changes))
             })
             .when(both && face.summary == Default::default(), |d| {
-                d.child(div().text_color(t.text_secondary).child(
+                d.child(div().text_color(t.text_secondary).child(crate::tr(
                     "The fonts draw the same; only bytes that do not show changed (see Tables).",
-                ))
+                )))
             })
-            .child(section("Font", &t))
+            .child(section(crate::tr("Font"), &t))
             .child(field_grid("font-overview-fields", &face.overview, both, &t))
             .when(!face.axes.is_empty(), |d| {
-                d.child(section("Variation axes", &t)).child(item_grid(
-                    "font-overview-axes",
-                    &face.axes,
-                    both,
-                    &t,
-                ))
+                d.child(section(crate::tr("Variation axes"), &t))
+                    .child(item_grid("font-overview-axes", &face.axes, both, &t))
             })
             .when(!face.instances.is_empty(), |d| {
-                d.child(section("Named instances", &t)).child(item_grid(
-                    "font-overview-instances",
-                    &face.instances,
-                    both,
-                    &t,
-                ))
+                d.child(section(crate::tr("Named instances"), &t))
+                    .child(item_grid(
+                        "font-overview-instances",
+                        &face.instances,
+                        both,
+                        &t,
+                    ))
             })
             .into_any_element()
     }
@@ -310,8 +308,9 @@ fn what_changed(face: &FaceDiff, t: &GhdTheme, cx: &mut Context<FontDiffView>) -
     if s.glyphs_added > 0 {
         push(
             Status::Added,
-            format!(
+            crate::tr_format!(
                 "{} added: {}",
+                "新增 {} 项，{}",
                 plural(s.glyphs_added as usize, "glyph", "glyphs"),
                 names(Status::Added)
             ),
@@ -323,8 +322,9 @@ fn what_changed(face: &FaceDiff, t: &GhdTheme, cx: &mut Context<FontDiffView>) -
     if s.glyphs_removed > 0 {
         push(
             Status::Removed,
-            format!(
+            crate::tr_format!(
                 "{} removed: {}",
+                "移除 {} 项，{}",
                 plural(s.glyphs_removed as usize, "glyph", "glyphs"),
                 names(Status::Removed)
             ),
@@ -336,8 +336,9 @@ fn what_changed(face: &FaceDiff, t: &GhdTheme, cx: &mut Context<FontDiffView>) -
     if s.glyphs_modified > 0 {
         push(
             Status::Modified,
-            format!(
+            crate::tr_format!(
                 "{} changed: {}",
+                "更改 {} 项，{}",
                 plural(s.glyphs_modified as usize, "glyph", "glyphs"),
                 names(Status::Modified)
             ),
@@ -349,9 +350,11 @@ fn what_changed(face: &FaceDiff, t: &GhdTheme, cx: &mut Context<FontDiffView>) -
     if s.codepoints_added + s.codepoints_removed > 0 {
         push(
             Status::Modified,
-            format!(
+            crate::tr_format!(
                 "Character coverage: +{} −{} code points",
-                s.codepoints_added, s.codepoints_removed
+                "字符覆盖范围 +{} −{} 个码位",
+                s.codepoints_added,
+                s.codepoints_removed
             ),
             Tab::Tables,
             None,
@@ -360,9 +363,9 @@ fn what_changed(face: &FaceDiff, t: &GhdTheme, cx: &mut Context<FontDiffView>) -
     }
     for f in face.features.iter().filter(|f| f.status.is_change()) {
         let what = match f.status {
-            Status::Added => "added",
-            Status::Removed => "removed",
-            _ => "changed",
+            Status::Added => crate::tr("added"),
+            Status::Removed => crate::tr("removed"),
+            _ => crate::tr("changed"),
         };
         let name = f
             .ui_name
@@ -372,7 +375,12 @@ fn what_changed(face: &FaceDiff, t: &GhdTheme, cx: &mut Context<FontDiffView>) -
             .unwrap_or_default();
         push(
             f.status,
-            format!("{} feature {}{name} {what}", f.table.label(), f.tag),
+            crate::tr_format!(
+                "{} feature {}{name} {what}",
+                "{} 特性 {}{name} {what}",
+                f.table.label(),
+                f.tag
+            ),
             Tab::Features,
             None,
             cx,
@@ -381,8 +389,9 @@ fn what_changed(face: &FaceDiff, t: &GhdTheme, cx: &mut Context<FontDiffView>) -
     if s.kerning_changed > 0 {
         push(
             Status::Modified,
-            format!(
+            crate::tr_format!(
                 "Kerning: {} changed",
+                "字距更改 {} 项",
                 plural(s.kerning_changed as usize, "pair", "pairs")
             ),
             Tab::Features,
@@ -407,7 +416,11 @@ fn what_changed(face: &FaceDiff, t: &GhdTheme, cx: &mut Context<FontDiffView>) -
     if s.instances_changed > 0 {
         push(
             Status::Modified,
-            format!("Named instances: {} changed", s.instances_changed),
+            crate::tr_format!(
+                "Named instances: {} changed",
+                "命名实例更改 {} 项",
+                s.instances_changed
+            ),
             Tab::Overview,
             None,
             cx,
@@ -416,8 +429,9 @@ fn what_changed(face: &FaceDiff, t: &GhdTheme, cx: &mut Context<FontDiffView>) -
     if s.names_changed > 0 {
         push(
             Status::Modified,
-            format!(
+            crate::tr_format!(
                 "name table: {}",
+                "名称表 {}",
                 plural(
                     s.names_changed as usize,
                     "record changed",

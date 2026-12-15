@@ -76,3 +76,72 @@ mod tests {
         assert_eq!(super::territory("POSIX"), None);
     }
 }
+
+/// Ordered UI languages. A country/region alone cannot tell us what
+/// language a user wants for their menus.
+#[cfg(target_os = "macos")]
+pub fn preferred_languages() -> Vec<String> {
+    use objc::{class, msg_send, runtime::Object, sel, sel_impl};
+    // SAFETY: Foundation owns the array and strings. Copy them before
+    // draining the pool, and only index within the reported count.
+    unsafe {
+        let pool: *mut Object = msg_send![class!(NSAutoreleasePool), new];
+        let list: *mut Object = msg_send![class!(NSLocale), preferredLanguages];
+        let count: usize = msg_send![list, count];
+        let mut languages = Vec::new();
+        for ix in 0..count {
+            let item: *mut Object = msg_send![list, objectAtIndex: ix];
+            let value: *const std::os::raw::c_char = msg_send![item, UTF8String];
+            if !value.is_null() {
+                languages.push(
+                    std::ffi::CStr::from_ptr(value)
+                        .to_string_lossy()
+                        .into_owned(),
+                );
+            }
+        }
+        let _: () = msg_send![pool, drain];
+        languages
+    }
+}
+
+#[cfg(windows)]
+pub fn preferred_languages() -> Vec<String> {
+    use windows::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
+    let mut count = 0;
+    let mut size = 0;
+    // SAFETY: the first call measures the UTF-16 buffer, including the
+    // terminating NUL. The second receives a buffer of that size.
+    unsafe {
+        let _ = GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, None, &mut size);
+        if size == 0 {
+            return Vec::new();
+        }
+        let mut buffer = vec![0u16; size as usize];
+        if GetUserPreferredUILanguages(
+            MUI_LANGUAGE_NAME,
+            &mut count,
+            Some(windows::core::PWSTR(buffer.as_mut_ptr())),
+            &mut size,
+        )
+        .is_err()
+        {
+            return Vec::new();
+        }
+        buffer
+            .split(|c| *c == 0)
+            .filter(|s| !s.is_empty())
+            .map(String::from_utf16_lossy)
+            .collect()
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+pub fn preferred_languages() -> Vec<String> {
+    ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"]
+        .into_iter()
+        .filter_map(|key| std::env::var(key).ok())
+        .find(|s| !s.is_empty())
+        .map(|list| list.split(':').map(str::to_owned).collect())
+        .unwrap_or_default()
+}

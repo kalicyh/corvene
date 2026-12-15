@@ -155,15 +155,21 @@ fn compared(row: &TensorRow, values: &HashMap<String, TensorValues>) -> bool {
 /// Background and accent of a row by its change.
 fn tint(change: TensorChange, t: &GhdTheme) -> (Hsla, Option<(Hsla, &'static str)>) {
     match change {
-        TensorChange::Added => (t.diff_add_background, Some((t.color_new, "Added"))),
-        TensorChange::Removed => (t.diff_delete_background, Some((t.color_deleted, "Removed"))),
+        TensorChange::Added => (
+            t.diff_add_background,
+            Some((t.color_new, crate::tr("Added"))),
+        ),
+        TensorChange::Removed => (
+            t.diff_delete_background,
+            Some((t.color_deleted, crate::tr("Removed"))),
+        ),
         TensorChange::Changed => (
             t.color_modified.opacity(0.10),
-            Some((t.color_modified, "Changed")),
+            Some((t.color_modified, crate::tr("Changed"))),
         ),
         TensorChange::Renamed => (
             t.color_renamed.opacity(0.08),
-            Some((t.color_renamed, "Renamed")),
+            Some((t.color_renamed, crate::tr("Renamed"))),
         ),
         TensorChange::Unchanged => (t.background, None),
     }
@@ -199,25 +205,32 @@ pub fn header(cols: &Cols, t: &GhdTheme) -> Div {
     };
     let mut cells: Vec<AnyElement> = Vec::new();
     if cols.shape {
-        cells.push(head("tensor-head-shape", SHAPE, "Shape", None));
+        cells.push(head("tensor-head-shape", SHAPE, crate::tr("Shape"), None));
     }
     if cols.dtype {
         cells.push(head(
             "tensor-head-dtype",
             DTYPE,
-            "Type",
-            Some("Element type"),
+            crate::tr("Type"),
+            Some(crate::tr("Element type")),
         ));
     }
     if cols.size {
-        cells.push(head("tensor-head-size", SIZE, "Size", Some("Stored size")));
+        cells.push(head(
+            "tensor-head-size",
+            SIZE,
+            crate::tr("Size"),
+            Some(crate::tr("Stored size")),
+        ));
     }
     if cols.max_diff {
         cells.push(head(
             "tensor-head-max",
             MAX_DIFF,
-            "Max |Δ|",
-            Some("Largest absolute difference between the versions' elements"),
+            crate::tr("Max |Δ|"),
+            Some(crate::tr(
+                "Largest absolute difference between the versions' elements",
+            )),
         ));
     }
     if cols.rms {
@@ -225,27 +238,34 @@ pub fn header(cols: &Cols, t: &GhdTheme) -> Div {
             "tensor-head-rms",
             RMS,
             "RMS Δ",
-            Some("Root mean square of the differences"),
+            Some(crate::tr("Root mean square of the differences")),
         ));
     }
     if cols.changed {
         cells.push(head(
             "tensor-head-changed",
             CHANGED,
-            "Changed",
-            Some("Share of elements that changed"),
+            crate::tr("Changed"),
+            Some(crate::tr("Share of elements that changed")),
         ));
     }
     if cols.cosine {
         cells.push(head(
             "tensor-head-cosine",
             COSINE,
-            "Cosine",
-            Some("Cosine similarity of the two versions (1 means the same direction)"),
+            crate::tr("Cosine"),
+            Some(crate::tr(
+                "Cosine similarity of the two versions (1 means the same direction)",
+            )),
         ));
     }
     if cols.status {
-        cells.push(head("tensor-head-status", STATUS, "Status", None));
+        cells.push(head(
+            "tensor-head-status",
+            STATUS,
+            crate::tr("Status"),
+            None,
+        ));
     }
     div()
         .flex_none()
@@ -262,7 +282,7 @@ pub fn header(cols: &Cols, t: &GhdTheme) -> Div {
         .text_size(FONT_SIZE_SM())
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(t.text_secondary)
-        .child(div().flex_1().min_w_0().truncate().child("Name"))
+        .child(div().flex_1().min_w_0().truncate().child(crate::tr("Name")))
         .children(cells)
 }
 
@@ -411,8 +431,9 @@ impl Rows {
                     .gap(zpx(3.))
                     .text_color(t.color_modified)
                     .child(dot(t.color_modified))
-                    .child(format!(
+                    .child(crate::tr_format!(
                         "{} values",
+                        "{} 个数值",
                         crate::format::format_count(value_changes as u64)
                     ))
                     .into_any_element(),
@@ -521,7 +542,9 @@ impl Rows {
         let diff = value_diff(row, &self.values);
         let values_changed = diff.is_some_and(|d| !d.identical);
         let tip = match (&row.old, row.change) {
-            (Some(old), TensorChange::Renamed) => format!("{name}\nRenamed from {}", old.name),
+            (Some(old), TensorChange::Renamed) => {
+                crate::tr_format!("{name}\nRenamed from {}", "{name}\n原名为 {}", old.name)
+            }
             _ => name.clone(),
         };
         let cols = self.cols;
@@ -587,7 +610,7 @@ impl Rows {
         if cols.status {
             let status = match accent {
                 Some((color, text)) => Some((color, text)),
-                None if values_changed => Some((t.color_modified, "Values")),
+                None if values_changed => Some((t.color_modified, crate::tr("Values"))),
                 None => None,
             };
             cells.push(
@@ -656,7 +679,7 @@ impl Rows {
                         .items_center()
                         .gap(zpx(4.))
                         .child(octicon(Octicon::Check, t.text_secondary).size(zpx(12.)))
-                        .child("Identical"),
+                        .child(crate::tr("Identical")),
                 );
             }
             let count = self
@@ -694,7 +717,7 @@ impl Rows {
         } else if let Some(note) = value_notes(row, &self.values).into_iter().next() {
             note
         } else if compared(row, &self.values) {
-            "Not compared".to_string()
+            crate::tr("Not compared").to_string()
         } else {
             String::new()
         };
@@ -770,8 +793,8 @@ impl Rows {
                 .text_size(FONT_SIZE_SM())
                 .text_color(t.text_secondary)
                 .child(div().flex_none().w(label_w))
-                .child(div().flex_1().child("Before"))
-                .child(div().flex_1().child("After"))
+                .child(div().flex_1().child(crate::tr("Before")))
+                .child(div().flex_1().child(crate::tr("After")))
         });
         let info =
             |f: &dyn Fn(&TensorInfo) -> String| (row.old.as_ref().map(f), row.new.as_ref().map(f));
@@ -784,10 +807,10 @@ impl Rows {
             .flex_col()
             .gap(zpx(2.))
             .children(side_heads)
-            .child(kv("Shape", so, sn))
-            .child(kv("Type", do_, dn))
-            .child(kv("Elements", eo, en))
-            .child(kv("Size", bo, bn));
+            .child(kv(crate::tr("Shape"), so, sn))
+            .child(kv(crate::tr("Type"), do_, dn))
+            .child(kv(crate::tr("Elements"), eo, en))
+            .child(kv(crate::tr("Size"), bo, bn));
 
         let stats = (old_stats.is_some() || new_stats.is_some()).then(|| {
             let both_stats = both;
@@ -798,8 +821,8 @@ impl Rows {
             let count = |n: u64| crate::format::format_count(n);
             let mut hist = div().flex().flex_row().gap(SPACING_DOUBLE()).pt(zpx(4.));
             for (label, s, color) in [
-                ("Before", old_stats, t.color_deleted),
-                ("After", new_stats, t.color_new),
+                (crate::tr("Before"), old_stats, t.color_deleted),
+                (crate::tr("After"), new_stats, t.color_new),
             ] {
                 if let Some(s) = s
                     && !s.histogram.is_empty()
@@ -816,15 +839,15 @@ impl Rows {
                 .flex()
                 .flex_col()
                 .gap(zpx(2.))
-                .child(heading("Values"))
-                .child(kv2("Min", &|s| model::value(s.min)))
-                .child(kv2("Max", &|s| model::value(s.max)))
-                .child(kv2("Mean", &|s| model::value(s.mean)))
-                .child(kv2("Std", &|s| model::value(s.std)))
-                .child(kv2("Zeros", &|s| count(s.zeros)))
+                .child(heading(crate::tr("Values")))
+                .child(kv2(crate::tr("Min"), &|s| model::value(s.min)))
+                .child(kv2(crate::tr("Max"), &|s| model::value(s.max)))
+                .child(kv2(crate::tr("Mean"), &|s| model::value(s.mean)))
+                .child(kv2(crate::tr("Std"), &|s| model::value(s.std)))
+                .child(kv2(crate::tr("Zeros"), &|s| count(s.zeros)))
                 .child(kv2("NaN", &|s| count(s.nan)))
                 .child(kv2("Inf", &|s| count(s.inf)))
-                .child(kv2("Read", &|s| count(s.count)))
+                .child(kv2(crate::tr("Read"), &|s| count(s.count)))
                 .child(hist)
         });
 
@@ -833,10 +856,11 @@ impl Rows {
                 .or(old_stats)
                 .map_or_else(|| model::info(row).map_or(0, |t| t.elements), |s| s.count);
             let summary = if d.identical {
-                "Every element is identical.".to_string()
+                crate::tr("Every element is identical.").to_string()
             } else {
-                format!(
+                crate::tr_format!(
                     "{} of {} elements changed ({}). Max |Δ| {} · mean |Δ| {} · RMS Δ {}{}",
+                    "已更改 {} / {} 个元素（{}）。最大绝对差 {} · 平均绝对差 {} · 均方根差 {}{}",
                     crate::format::format_count(d.changed),
                     crate::format::format_count(total),
                     model::percent(d.changed, total),
@@ -873,15 +897,15 @@ impl Rows {
                     .gap(SPACING())
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
-                    .child(col("Element".into(), Some(zpx(140.))))
-                    .child(col("Before".into(), None))
-                    .child(col("After".into(), None))
+                    .child(col(crate::tr("Element").into(), Some(zpx(140.))))
+                    .child(col(crate::tr("Before").into(), None))
+                    .child(col(crate::tr("After").into(), None))
                     .child(col("Δ".into(), None));
                 div()
                     .flex()
                     .flex_col()
                     .gap(zpx(1.))
-                    .child(heading("Largest differences"))
+                    .child(heading(crate::tr("Largest differences")))
                     .child(head)
                     .children(d.samples.iter().map(|s| {
                         let at = shape_of
@@ -930,26 +954,28 @@ impl Rows {
             let button = if self.running {
                 crate::widgets::button_disabled(
                     ("tensor-compare-one", row_ix),
-                    "Compare Values",
+                    crate::tr("Compare Values"),
                     cx,
                 )
             } else {
-                crate::widgets::button(("tensor-compare-one", row_ix), "Compare Values", cx)
-                    .on_click(move |_, _, cx| {
-                        let names = names.clone();
-                        view.update(cx, |this, cx| this.compare(names, cx)).ok();
-                    })
+                crate::widgets::button(
+                    ("tensor-compare-one", row_ix),
+                    crate::tr("Compare Values"),
+                    cx,
+                )
+                .on_click(move |_, _, cx| {
+                    let names = names.clone();
+                    view.update(cx, |this, cx| this.compare(names, cx)).ok();
+                })
             };
             div()
                 .flex()
                 .flex_row()
                 .items_center()
                 .gap(SPACING())
-                .child(
-                    div()
-                        .text_color(t.text_secondary)
-                        .child("Compare this tensor's values to see its statistics."),
-                )
+                .child(div().text_color(t.text_secondary).child(crate::tr(
+                    "Compare this tensor's values to see its statistics.",
+                )))
                 .child(button.flex_none())
         });
 
@@ -992,7 +1018,7 @@ impl Rows {
                             .child(
                                 div()
                                     .id(("tensor-copy-name", row_ix))
-                                    .icon_button_label("Copy name")
+                                    .icon_button_label(crate::tr("Copy name"))
                                     .flex_none()
                                     .size(zpx(20.))
                                     .flex()
@@ -1014,11 +1040,11 @@ impl Rows {
                             .as_ref()
                             .filter(|_| row.change == TensorChange::Renamed),
                         |d, old| {
-                            d.child(
-                                div()
-                                    .text_color(t.text_secondary)
-                                    .child(format!("Renamed from {}", old.name)),
-                            )
+                            d.child(div().text_color(t.text_secondary).child(crate::tr_format!(
+                                "Renamed from {}",
+                                "原名为 {}",
+                                old.name
+                            )))
                         },
                     )
                     .child(layout)

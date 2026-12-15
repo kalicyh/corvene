@@ -63,14 +63,14 @@ impl Render for StashWithMessageDialog {
                 .flex_col()
                 .gap(SPACING())
                 .child(labeled(
-                    "Message",
+                    crate::tr("Message"),
                     text_box("stash-with-message-text", &self.message, None, window, cx),
                     cx,
                 ))
                 .child(checkbox_row(
                     "stash-with-message-untracked",
                     include_untracked,
-                    "Include new files",
+                    crate::tr("Include new files"),
                     move |checked, _, cx| {
                         let _ = this.update(cx, |this, cx| {
                             this.include_untracked = checked;
@@ -83,7 +83,7 @@ impl Render for StashWithMessageDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "stash-with-message-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
@@ -164,8 +164,14 @@ impl Render for CreateBranchFromStashDialog {
         let forbidden = crate::dialogs::branch_dialogs::branch_forbidden_chars(cx);
         let notice = if exists {
             Some(
-                input_error(format!("A branch named {name} already exists."), cx)
-                    .into_any_element(),
+                input_error(
+                    crate::tr_format!(
+                        "A branch named {name} already exists.",
+                        "名为 {name} 的分支已存在。"
+                    ),
+                    cx,
+                )
+                .into_any_element(),
             )
         } else {
             ref_name_notice_with(&proposed, &forbidden, "created", cx)
@@ -180,12 +186,11 @@ impl Render for CreateBranchFromStashDialog {
                 .flex()
                 .flex_col()
                 .gap(SPACING())
-                .child(format!(
-                    "The branch starts at the commit \"{title}\" was stashed on, is checked \
-                     out, and gets the stashed changes. The stash is dropped once they apply."
+                .child(crate::tr_format!("The branch starts at the commit \"{title}\" was stashed on, is checked \
+                     out, and gets the stashed changes. The stash is dropped once they apply.", "将从“{title}”贮藏时所在的提交创建并检出分支，再应用已贮藏的更改。应用成功后将删除该贮藏。"
                 ))
                 .child(labeled(
-                    "Name",
+                    crate::tr("Name"),
                     text_box(
                         "create-branch-from-stash-name",
                         &self.name,
@@ -200,7 +205,7 @@ impl Render for CreateBranchFromStashDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "create-branch-from-stash-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

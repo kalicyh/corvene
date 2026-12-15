@@ -229,32 +229,39 @@ impl Dispatcher {
         let s = Self::state(cx).read(cx);
         let repository = s.repository(id).ok_or("The repository is gone.")?;
         if repository.is_fork_contributing_to_parent() {
-            return Err(
+            return Err(crate::i18n::tr(
                 "Pull requests from this fork open in its parent, and a pull request \
-                        there cannot use a branch of the fork as its base."
-                    .to_string(),
-            );
+                        there cannot use a branch of the fork as its base.",
+            )
+            .to_string());
         }
         let target = repository
             .github
             .clone()
-            .ok_or("This repository is not on GitHub.")?;
-        let (endpoint, token, _) = Self::api_for_repository(id, &target, cx)
-            .ok_or("Sign in to GitHub to work with pull requests.")?;
+            .ok_or(crate::i18n::tr("This repository is not on GitHub."))?;
+        let (endpoint, token, _) = Self::api_for_repository(id, &target, cx).ok_or(
+            crate::i18n::tr("Sign in to GitHub to work with pull requests."),
+        )?;
         Ok((target, endpoint, token))
     }
 
     /// Branch › Create Stacked Pull Requests…
     pub fn show_create_stacked_pull_requests(id: u64, cx: &mut dyn Host) {
         if let Err(err) = Self::stack_target(id, cx) {
-            return Self::show_error("Could not create stacked pull requests", err, cx);
+            return Self::show_error(
+                crate::i18n::tr("Could not create stacked pull requests"),
+                err,
+                cx,
+            );
         }
         if Self::state(cx).read(cx).stack_branches(id).is_empty() {
             return Self::show_error(
-                "Could not create stacked pull requests",
-                "Check out the top branch of the stack first. The default branch has no \
-                 commits to stack."
-                    .to_string(),
+                crate::i18n::tr("Could not create stacked pull requests"),
+                crate::i18n::tr(
+                    "Check out the top branch of the stack first. The default branch has no \
+                 commits to stack.",
+                )
+                .to_string(),
                 cx,
             );
         }
@@ -341,7 +348,11 @@ impl Dispatcher {
                         Banner::StackedPullRequestsCreated { created, updated },
                         cx,
                     ),
-                    Err(err) => Self::show_error("Could not create the pull requests", err, cx),
+                    Err(err) => Self::show_error(
+                        crate::i18n::tr("Could not create the pull requests"),
+                        err,
+                        cx,
+                    ),
                 }
                 Self::refresh_repository(id, cx);
                 Self::refresh_pull_requests(id, true, cx);
@@ -377,9 +388,11 @@ impl Dispatcher {
         let names = Self::state(cx).read(cx).whole_stack(id);
         if names.is_empty() {
             return Self::show_error(
-                "Could not push the stack",
-                "The default branch is checked out. Check out a branch of the stack first."
-                    .to_string(),
+                crate::i18n::tr("Could not push the stack"),
+                crate::i18n::tr(
+                    "The default branch is checked out. Check out a branch of the stack first.",
+                )
+                .to_string(),
                 cx,
             );
         }
@@ -425,7 +438,7 @@ impl Dispatcher {
                     Ok(()) => Self::set_banner(Banner::StackPushed { total }, cx),
                     Err(err) => {
                         Self::clear_banner(cx);
-                        Self::show_error("Could not push the stack", err, cx);
+                        Self::show_error(crate::i18n::tr("Could not push the stack"), err, cx);
                     }
                 }
                 Self::refresh_repository(id, cx);
@@ -534,14 +547,16 @@ impl Dispatcher {
     ) {
         if !Self::working_directory_files(id, cx).is_empty() {
             return Self::show_error(
-                "Could not update the stack",
-                "Commit or stash your local changes first.".to_string(),
+                crate::i18n::tr("Could not update the stack"),
+                crate::i18n::tr("Commit or stash your local changes first.").to_string(),
                 cx,
             );
         }
         let target = match Self::stack_target(id, cx) {
             Ok(target) => target,
-            Err(err) => return Self::show_error("Could not update the stack", err, cx),
+            Err(err) => {
+                return Self::show_error(crate::i18n::tr("Could not update the stack"), err, cx);
+            }
         };
         let Some(remote) = Self::current_remote(id, cx) else {
             return;
@@ -582,7 +597,7 @@ impl Dispatcher {
                     move |result, cx| {
                         if let Err(err) = result {
                             return Self::show_error(
-                                "Could not update the stack",
+                                crate::i18n::tr("Could not update the stack"),
                                 err.to_string(),
                                 cx,
                             );

@@ -826,7 +826,7 @@ impl Dispatcher {
                     );
                 }
                 Err(err) => {
-                    Self::show_error("Could not stash changes", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not stash changes"), &err, cx);
                     Self::refresh_repository(id, cx);
                 }
             },

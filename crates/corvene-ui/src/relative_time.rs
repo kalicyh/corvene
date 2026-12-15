@@ -69,7 +69,7 @@ pub fn relative_time_info(
         return info(absolute_text.clone(), Some(duration));
     }
     if duration < MINUTE {
-        return info("just now".into(), Some(MINUTE - duration));
+        return info(crate::tr("just now").into(), Some(MINUTE - duration));
     }
     let relative_text = || format_relative(then, now, duration);
     if duration < HOUR {
@@ -172,6 +172,9 @@ fn format_relative_calendar(ms: f64, then: &LocalTime, now: &LocalTime) -> Strin
     } else {
         (months / 12, "year")
     };
+    if corvene_core::i18n::chinese() {
+        return relative_past_zh(n, unit);
+    }
     match n {
         1 => format!("last {unit}"),
         n => format!("{n} {unit}s ago"),
@@ -202,14 +205,34 @@ fn format_relative_past(ms: f64) -> String {
         (year, "year")
     };
     let n = n as u64;
+    if corvene_core::i18n::chinese() {
+        return relative_past_zh(n, unit);
+    }
     match (n, unit) {
-        (0, "second") => "now".to_string(),
+        (0, "second") => crate::tr("now").to_string(),
         (0, other) => format!("this {other}"),
         (1, "day") => "yesterday".to_string(),
-        (1, "month") => "last month".to_string(),
-        (1, "year") => "last year".to_string(),
+        (1, "month") => crate::tr("last month").to_string(),
+        (1, "year") => crate::tr("last year").to_string(),
         (1, other) => format!("1 {other} ago"),
         (n, other) => format!("{n} {other}s ago"),
+    }
+}
+
+fn relative_past_zh(n: u64, unit: &str) -> String {
+    match (n, unit) {
+        (0, _) => "刚刚".into(),
+        (1, "day") => "昨天".into(),
+        (1, "week") => "上周".into(),
+        (1, "month") => "上个月".into(),
+        (1, "year") => "去年".into(),
+        (_, "second") => format!("{n} 秒前"),
+        (_, "minute") => format!("{n} 分钟前"),
+        (_, "hour") => format!("{n} 小时前"),
+        (_, "day") => format!("{n} 天前"),
+        (_, "week") => format!("{n} 周前"),
+        (_, "month") => format!("{n} 个月前"),
+        _ => format!("{n} 年前"),
     }
 }
 

@@ -485,7 +485,7 @@ fn row(ix: usize, hit: &Hit, selected: bool, on_pick: PickHandler, cx: &mut App)
                     .italic()
                     .text_size(FONT_SIZE_SM())
                     .text_color(secondary)
-                    .child("Search for user"),
+                    .child(crate::tr("Search for user")),
             ),
         Hit::Author { name, email } => {
             Dispatcher::request_avatar_for_email(email, cx);

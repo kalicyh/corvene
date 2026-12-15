@@ -54,12 +54,12 @@ impl InsightsRange {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Week => "Past week",
-            Self::Month => "Past month",
-            Self::ThreeMonths => "Past 3 months",
-            Self::SixMonths => "Past 6 months",
-            Self::Year => "Past year",
-            Self::AllTime => "All time",
+            Self::Week => crate::i18n::tr("Past week"),
+            Self::Month => crate::i18n::tr("Past month"),
+            Self::ThreeMonths => crate::i18n::tr("Past 3 months"),
+            Self::SixMonths => crate::i18n::tr("Past 6 months"),
+            Self::Year => crate::i18n::tr("Past year"),
+            Self::AllTime => crate::i18n::tr("All time"),
         }
     }
 
@@ -162,7 +162,12 @@ fn scope_tips(workdir: &std::path::Path, scope: &StatsScope) -> Result<String, S
             .map_err(|err| err.to_string()),
         StatsScope::Ref(name) => corvene_git::resolve_commit(workdir, name)
             .map_err(|err| err.to_string())?
-            .ok_or_else(|| format!("{name} is not a branch, tag or commit.")),
+            .ok_or_else(|| {
+                crate::tr_format!(
+                    "{name} is not a branch, tag or commit.",
+                    "{name} 不是分支、标签或提交。"
+                )
+            }),
         StatsScope::AllBranches => {
             let mut tips = corvene_git::all_branch_tips(workdir).map_err(|err| err.to_string())?;
             tips.sort();

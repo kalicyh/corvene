@@ -62,7 +62,7 @@ impl AddExistingRepositoryDialog {
         cx: &mut Context<Self>,
     ) -> Self {
         let path = cx.new(|cx| {
-            let mut s = InputState::new(window, cx).placeholder("repository path");
+            let mut s = InputState::new(window, cx).placeholder(crate::tr("repository path"));
             if let Some(p) = &initial {
                 s = s.default_value(p.display().to_string());
             }
@@ -85,7 +85,7 @@ impl AddExistingRepositoryDialog {
             path,
             warning: None,
             autocomplete: None,
-            alias: cx.new(|cx| InputState::new(window, cx).placeholder("optional")),
+            alias: cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("optional"))),
             inside: None,
         }
     }
@@ -260,9 +260,10 @@ fn add_several(paths: Vec<PathBuf>, cx: &mut App) {
     if !others.is_empty() {
         let names: Vec<String> = others.iter().map(|p| p.display().to_string()).collect();
         Dispatcher::show_error(
-            "Some folders were not added",
-            format!(
+            crate::tr("Some folders were not added"),
+            crate::tr_format!(
                 "These folders do not appear to be Git repositories:\n{}",
+                "以下文件夹似乎并非 Git 仓库。\n{}",
                 names.join("\n")
             ),
             cx,
@@ -319,10 +320,10 @@ impl Render for AddExistingRepositoryDialog {
                     .flex()
                     .flex_col()
                     .text_color(t.error)
-                    .child("This directory does not appear to be a Git repository.")
+                    .child(crate::tr("This directory does not appear to be a Git repository."))
                     .child(crate::widgets::paragraph(vec![
-                        "Would you like to ".into(),
-                        crate::widgets::link_button("create-instead", "create a repository", cx)
+                        crate::tr("Would you like to ").into(),
+                        crate::widgets::link_button("create-instead", crate::tr("create a repository"), cx)
                             .on_click(move |_, _, cx| {
                                 // GHD `onCreateRepositoryClicked`: this
                                 // dialog closes first
@@ -334,15 +335,15 @@ impl Render for AddExistingRepositoryDialog {
                             })
                             .into_any_element()
                             .into(),
-                        " here instead?".into(),
+                        crate::tr(" here instead?").into(),
                     ]))
                     .when_some(inside, |d, found| {
                         let (count, add) = if found.len() == 1 {
-                            ("1 repository found inside. ".to_string(), "Add it")
+                            (crate::tr("1 repository found inside. ").to_string(), crate::tr("Add it"))
                         } else {
                             (
-                                format!("{} repositories found inside. ", found.len()),
-                                "Add them all",
+                                crate::tr_format!("{} repositories found inside. ", "发现 {} 个嵌套仓库。", found.len()),
+                                crate::tr("Add them all"),
                             )
                         };
                         d.child(crate::widgets::paragraph(vec![
@@ -358,7 +359,7 @@ impl Render for AddExistingRepositoryDialog {
             Some(PathStatus::Bare) => Some(
                 div()
                     .text_color(t.error)
-                    .child("This directory appears to be a bare repository. Bare repositories are not currently supported.")
+                    .child(crate::tr("This directory appears to be a bare repository. Bare repositories are not currently supported."))
                     .into_any_element(),
             ),
             _ => None,
@@ -437,7 +438,7 @@ impl Render for AddExistingRepositoryDialog {
                             cx,
                         ))
                         .child(
-                            button("add-existing-choose", "Choose…", cx)
+                            button("add-existing-choose", crate::tr("Choose…"), cx)
                                 .flex_none()
                                 .on_click(
                                     cx.listener(|this, _, window, cx| this.choose(window, cx)),
@@ -451,7 +452,7 @@ impl Render for AddExistingRepositoryDialog {
                 .children(error)
                 .when(alias_field, |d| {
                     d.child(labeled(
-                        "Alias",
+                        crate::tr("Alias"),
                         text_box("add-existing-alias", &self.alias, None, window, cx),
                         cx,
                     ))
@@ -460,7 +461,7 @@ impl Render for AddExistingRepositoryDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "add-existing-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

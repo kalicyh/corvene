@@ -215,17 +215,18 @@ impl FontDiffView {
         let saved = corvene_core::AppState::try_global(cx)
             .map(|s| s.read(cx).settings.font_specimen_text.clone())
             .unwrap_or_default();
-        let glyph_search = cx
-            .new(|cx| InputState::new(window, cx).placeholder("Search: a, U+0061, uni0061, name"));
+        let glyph_search = cx.new(|cx| {
+            crate::widgets::localized_input(window, cx, "Search: a, U+0061, uni0061, name")
+        });
         let specimen = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("Type your own sample text")
+            crate::widgets::localized_input(window, cx, "Type your own sample text")
                 .default_value(saved)
         });
         let playground = cx.new(|cx| {
             InputState::new(window, cx).default_value("office affine 1/2 Hamburgefonstiv")
         });
-        let field_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter fields"));
+        let field_filter =
+            cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter fields"));
         for input in [&glyph_search, &playground, &field_filter] {
             cx.subscribe(input, |_, _, ev: &InputEvent, cx| {
                 if matches!(ev, InputEvent::Change) {
@@ -270,10 +271,10 @@ fn status_color(status: Status, t: &GhdTheme) -> Hsla {
 
 fn status_label(status: Status) -> &'static str {
     match status {
-        Status::Added => "Added",
-        Status::Removed => "Removed",
-        Status::Modified => "Changed",
-        Status::Unchanged => "Unchanged",
+        Status::Added => crate::tr("Added"),
+        Status::Removed => crate::tr("Removed"),
+        Status::Modified => crate::tr("Changed"),
+        Status::Unchanged => crate::tr("Unchanged"),
     }
 }
 
@@ -467,7 +468,7 @@ impl FontDiffView {
                     s.glyphs_added,
                     "+",
                     t.color_new,
-                    "Glyphs added",
+                    crate::tr("Glyphs added"),
                     GlyphFilter::Added,
                     cx,
                 ));
@@ -478,7 +479,7 @@ impl FontDiffView {
                     s.glyphs_removed,
                     "−",
                     t.color_deleted,
-                    "Glyphs removed",
+                    crate::tr("Glyphs removed"),
                     GlyphFilter::Removed,
                     cx,
                 ));
@@ -489,7 +490,7 @@ impl FontDiffView {
                     s.glyphs_modified,
                     "~",
                     t.color_modified,
-                    "Glyphs changed",
+                    crate::tr("Glyphs changed"),
                     GlyphFilter::Changed,
                     cx,
                 ));
@@ -509,8 +510,8 @@ impl FontDiffView {
             if s.features_changed > 0 {
                 out.push(tab_chip(
                     "font-chip-features",
-                    format!("{} features", s.features_changed),
-                    "OpenType features changed",
+                    crate::tr_format!("{} features", "{} 项特性", s.features_changed),
+                    crate::tr("OpenType features changed"),
                     Tab::Features,
                     cx,
                 ));
@@ -518,8 +519,8 @@ impl FontDiffView {
             if s.kerning_changed > 0 {
                 out.push(tab_chip(
                     "font-chip-kerning",
-                    format!("{} kerning pairs", s.kerning_changed),
-                    "Kerning pairs changed",
+                    crate::tr_format!("{} kerning pairs", "{} 个字距对", s.kerning_changed),
+                    crate::tr("Kerning pairs changed"),
                     Tab::Features,
                     cx,
                 ));
@@ -527,8 +528,12 @@ impl FontDiffView {
             if s.axes_changed + s.instances_changed > 0 {
                 out.push(tab_chip(
                     "font-chip-axes",
-                    format!("{} axes & instances", s.axes_changed + s.instances_changed),
-                    "Variation axes or named instances changed",
+                    crate::tr_format!(
+                        "{} axes & instances",
+                        "{} 个轴和实例",
+                        s.axes_changed + s.instances_changed
+                    ),
+                    crate::tr("Variation axes or named instances changed"),
                     Tab::Overview,
                     cx,
                 ));
@@ -536,8 +541,8 @@ impl FontDiffView {
             if s.tables_changed > 0 {
                 out.push(tab_chip(
                     "font-chip-tables",
-                    format!("{} tables", s.tables_changed),
-                    "Tables whose bytes changed",
+                    crate::tr_format!("{} tables", "{} 个表", s.tables_changed),
+                    crate::tr("Tables whose bytes changed"),
                     Tab::Tables,
                     cx,
                 ));
@@ -548,7 +553,7 @@ impl FontDiffView {
                 div()
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
-                    .child(format!("{n} glyphs"))
+                    .child(crate::tr_format!("{n} glyphs", "{n} 个字形"))
                     .into_any_element(),
             );
         }
@@ -565,7 +570,13 @@ impl FontDiffView {
             Tab::Tables,
             Tab::Features,
         ];
-        let labels = ["Overview", "Specimen", "Glyphs", "Tables", "Features"];
+        let labels = [
+            crate::tr("Overview"),
+            crate::tr("Specimen"),
+            crate::tr("Glyphs"),
+            crate::tr("Tables"),
+            crate::tr("Features"),
+        ];
         let selected = tabs.iter().position(|x| *x == tab).unwrap_or(0);
         div()
             .flex_none()
@@ -634,10 +645,10 @@ impl Render for FontDiffView {
         }
         let t = cx.ghd().clone();
         let body: AnyElement = match &self.phase {
-            Phase::Reading => self.message(Octicon::Sync, "Reading font…", None, cx),
+            Phase::Reading => self.message(Octicon::Sync, crate::tr("Reading font…"), None, cx),
             Phase::Failed(e) => self.message(
                 Octicon::FileBinary,
-                "This font could not be read.",
+                crate::tr("This font could not be read."),
                 Some(e.clone()),
                 cx,
             ),
@@ -647,12 +658,16 @@ impl Render for FontDiffView {
                 let errors: Vec<String> = [(&diff.old_error, "old"), (&diff.new_error, "new")]
                     .into_iter()
                     .filter_map(|(e, side)| {
-                        e.as_ref()
-                            .map(|e| format!("The {side} version could not be read: {e}"))
+                        e.as_ref().map(|e| {
+                            crate::tr_format!(
+                                "The {side} version could not be read: {e}",
+                                "无法读取{side}版本。{e}"
+                            )
+                        })
                     })
                     .collect();
                 let content = match &face {
-                    None => self.message(Octicon::Sync, "Comparing glyphs…", None, cx),
+                    None => self.message(Octicon::Sync, crate::tr("Comparing glyphs…"), None, cx),
                     Some(face) => match Self::tab(cx) {
                         Tab::Overview => self.overview(face, window, cx),
                         Tab::Specimen => self.specimen(face, window, cx),

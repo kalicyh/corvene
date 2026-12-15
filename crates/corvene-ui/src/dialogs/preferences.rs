@@ -29,6 +29,8 @@
 //! Enterprise Account (GHD `ui/preferences/accounts.tsx` shows the one
 //! account per endpoint `accounts-store.ts` keeps).
 
+mod feature_controls;
+
 use std::path::Path;
 use std::rc::Rc;
 
@@ -148,6 +150,7 @@ pub struct PreferencesDialog {
     git_tab: GitTab,
     /// Working copy of the settings; written back on Save.
     draft: Settings,
+    flag_edits: std::collections::BTreeMap<corvene_core::flags::FlagId, corvene_core::flags::Value>,
     name: Entity<InputState>,
     email: Entity<InputState>,
     default_branch: Entity<InputState>,
@@ -210,7 +213,8 @@ impl PreferencesDialog {
         let name = cx.new(|cx| InputState::new(window, cx));
         let email = cx.new(|cx| InputState::new(window, cx));
         let default_branch = cx.new(|cx| InputState::new(window, cx));
-        let signing_key = cx.new(|cx| InputState::new(window, cx).placeholder("Key ID or file"));
+        let signing_key =
+            cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Key ID or file")));
         for input in [&name, &email, &default_branch] {
             cx.observe(input, |_, _, cx| cx.notify()).detach();
         }
@@ -232,11 +236,13 @@ impl PreferencesDialog {
             .cloned()
             .unwrap_or_default();
         let shell = draft.custom_shell.clone().unwrap_or_default();
-        let custom_editor_path = custom_input("Path to executable", editor.path, cx);
-        let custom_editor_args = custom_input("Command line arguments", editor.arguments, cx);
-        let custom_editor_name = custom_input("Custom Editor", editor.name, cx);
-        let custom_shell_path = custom_input("Path to executable", shell.path, cx);
-        let custom_shell_args = custom_input("Command line arguments", shell.arguments, cx);
+        let custom_editor_path = custom_input(crate::tr("Path to executable"), editor.path, cx);
+        let custom_editor_args =
+            custom_input(crate::tr("Command line arguments"), editor.arguments, cx);
+        let custom_editor_name = custom_input(crate::tr("Custom Editor"), editor.name, cx);
+        let custom_shell_path = custom_input(crate::tr("Path to executable"), shell.path, cx);
+        let custom_shell_args =
+            custom_input(crate::tr("Command line arguments"), shell.arguments, cx);
         for input in [
             &custom_editor_path,
             &custom_editor_args,
@@ -291,7 +297,7 @@ impl PreferencesDialog {
                     .unwrap_or_default();
                 let input = cx.new(|cx| {
                     InputState::new(window, cx)
-                        .placeholder("Leave the repository's email alone")
+                        .placeholder(crate::tr("Leave the repository's email alone"))
                         .default_value(value)
                 });
                 let observed = key.clone();
@@ -331,6 +337,7 @@ impl PreferencesDialog {
             preferred_focus_visible: true,
             git_tab: GitTab::Author,
             draft,
+            flag_edits: Default::default(),
             name,
             email,
             default_branch,
@@ -451,6 +458,10 @@ impl PreferencesDialog {
     }
 
     fn save(&self, cx: &mut App) {
+        if let Err(message) = Dispatcher::set_flags(self.flag_edits.clone(), cx) {
+            Dispatcher::show_error(crate::tr("Could not save settings"), message, cx);
+            return;
+        }
         let path_settings = self
             .state
             .read(cx)
@@ -575,7 +586,7 @@ impl PreferencesDialog {
                 .flex_col()
                 .gap(SPACING_HALF())
                 .child(labeled(
-                    "Commit email",
+                    crate::tr("Commit email"),
                     text_box(
                         SharedString::from(format!("prefs-commit-email-{key}")),
                         input,
@@ -585,9 +596,10 @@ impl PreferencesDialog {
                     ),
                     cx,
                 ))
-                .child(settings_description(cx).child(format!(
+                .child(settings_description(cx).child(crate::tr_format!(
                     "Repositories of {} you clone or add get this email for their commits \
                      unless they have one.",
+                    "克隆或添加 {} 的仓库时，如果仓库没有设置邮箱，提交将使用此邮箱。",
                     account.friendly_endpoint()
                 )))
                 .into_any_element(),
@@ -713,7 +725,7 @@ impl PreferencesDialog {
                     .into_any_element(),
                 None => accounts_call_to_action(
                     "prefs-signin-dotcom",
-                    "Sign in to your GitHub.com account to access your repositories.",
+                    crate::tr("Sign in to your GitHub.com account to access your repositories."),
                     mac_or("Sign Into GitHub.com", "Sign into GitHub.com"),
                     self.preferred_focus_visible,
                     // GHD `onDotComSignIn`: Settings closes first
@@ -745,7 +757,7 @@ impl PreferencesDialog {
             .child(if enterprise.is_empty() {
                 accounts_call_to_action(
                     "prefs-signin-enterprise",
-                    "If you are using GitHub Enterprise at work, sign in to it to get access to your repositories.",
+                    crate::tr("If you are using GitHub Enterprise at work, sign in to it to get access to your repositories."),
                     mac_or("Sign Into GitHub Enterprise", "Sign into GitHub Enterprise"),
                     false,
                     |_, cx| {
@@ -776,7 +788,7 @@ impl PreferencesDialog {
                     )
                     .into_any_element()
             } else {
-                button("prefs-add-enterprise", "Add GitHub Enterprise account", cx)
+                button("prefs-add-enterprise", crate::tr("Add GitHub Enterprise account"), cx)
                     .on_click(|_, _, cx| {
                         Dispatcher::close_popup(cx);
                         Dispatcher::show_popup(Popup::SignIn { enterprise: true }, cx)
@@ -815,34 +827,44 @@ impl PreferencesDialog {
         ) = match kind {
             HostKind::Gitea => (
                 "prefs-signin-gitea",
-                "Sign in to Codeberg or your Gitea or Forgejo server to see pull requests and CI \
+                crate::tr(
+                    "Sign in to Codeberg or your Gitea or Forgejo server to see pull requests and CI \
                  statuses of its repositories.",
+                ),
                 mac_or("Sign Into Gitea or Forgejo", "Sign into Gitea or Forgejo"),
                 "prefs-add-gitea",
-                "Add Gitea or Forgejo account",
+                crate::tr("Add Gitea or Forgejo account"),
             ),
             HostKind::Bitbucket => (
                 "prefs-signin-bitbucket",
-                "Sign in to Bitbucket to see pull requests and build statuses of your \
+                crate::tr(
+                    "Sign in to Bitbucket to see pull requests and build statuses of your \
                  repositories there.",
+                ),
                 mac_or("Sign Into Bitbucket", "Sign into Bitbucket"),
                 "prefs-add-bitbucket",
-                "Add Bitbucket account",
+                crate::tr("Add Bitbucket account"),
             ),
             _ => (
                 "prefs-signin-gitlab",
-                "Sign in to GitLab.com or your GitLab server to see merge requests and pipelines \
+                crate::tr(
+                    "Sign in to GitLab.com or your GitLab server to see merge requests and pipelines \
                  of its repositories.",
+                ),
                 mac_or("Sign Into GitLab", "Sign into GitLab"),
                 "prefs-add-gitlab",
-                "Add GitLab account",
+                crate::tr("Add GitLab account"),
             ),
         };
         let row = |account: &corvene_core::HostAccount, ix: usize| {
             let api_base = account.endpoint.api_base.clone();
             let login = account.login.clone();
             let subtitle = if account.needs_reauth {
-                format!("{} · signed out by the server", account.endpoint.web_base)
+                crate::tr_format!(
+                    "{} · signed out by the server",
+                    "{} · 服务器已注销此账号",
+                    account.endpoint.web_base
+                )
             } else {
                 account.endpoint.web_base.clone()
             };
@@ -910,7 +932,7 @@ impl PreferencesDialog {
         div()
             .flex()
             .flex_col()
-            .child(section_heading(kind.section_title(), cx))
+            .child(section_heading(crate::tr(kind.section_title()), cx))
             .children(accounts.iter().enumerate().map(|(ix, a)| row(a, ix)))
             .child(if accounts.is_empty() {
                 accounts_call_to_action(
@@ -954,15 +976,18 @@ impl PreferencesDialog {
         let args_text = args.read(cx).value().trim().to_string();
         let path_error = (!path_text.is_empty()
             && !corvene_platform::custom_integration::path_looks_valid(&path_text))
-        .then_some("This path does not appear to be a valid executable.");
+        .then_some(crate::tr(
+            "This path does not appear to be a valid executable.",
+        ));
         let args_error = if args_text.is_empty() {
             None
         } else {
             match corvene_platform::custom_integration::parse_arguments(&args_text) {
-                None => Some("These arguments are not valid.".to_string()),
+                None => Some(crate::tr("These arguments are not valid.").to_string()),
                 Some(argv) if !corvene_platform::custom_integration::has_target_path(&argv) => {
-                    Some(format!(
+                    Some(crate::tr_format!(
                         "Arguments must include the target path placeholder ({}).",
+                        "参数必须包含目标路径占位符（{0}）。",
                         corvene_platform::custom_integration::TARGET_PATH_ARGUMENT
                     ))
                 }
@@ -993,7 +1018,7 @@ impl PreferencesDialog {
                     .items_end()
                     .gap(SPACING())
                     .child(labeled(
-                        "Path",
+                        crate::tr("Path"),
                         text_box(
                             SharedString::from(format!("{id}-path")),
                             path,
@@ -1004,37 +1029,41 @@ impl PreferencesDialog {
                         cx,
                     ))
                     .child(
-                        button(SharedString::from(format!("{id}-choose")), "Choose…", cx)
-                            .flex_none()
-                            .on_click(move |_, window, cx| {
-                                // apps are directories on macOS, so allow both
-                                let receiver = cx.prompt_for_paths(PathPromptOptions {
-                                    files: true,
-                                    directories: true,
-                                    multiple: false,
-                                    prompt: Some("Choose".into()),
-                                });
-                                let path = path_for_choose.clone();
-                                window
-                                    .spawn(cx, async move |cx| {
-                                        if let Ok(Ok(Some(paths))) = receiver.await
-                                            && let Some(p) = paths.into_iter().next()
-                                        {
-                                            path.update_in(cx, |s, window, cx| {
-                                                s.set_value(p.display().to_string(), window, cx)
-                                            })
-                                            .ok();
-                                        }
-                                    })
-                                    .detach();
-                            }),
+                        button(
+                            SharedString::from(format!("{id}-choose")),
+                            crate::tr("Choose…"),
+                            cx,
+                        )
+                        .flex_none()
+                        .on_click(move |_, window, cx| {
+                            // apps are directories on macOS, so allow both
+                            let receiver = cx.prompt_for_paths(PathPromptOptions {
+                                files: true,
+                                directories: true,
+                                multiple: false,
+                                prompt: Some(crate::tr("Choose").into()),
+                            });
+                            let path = path_for_choose.clone();
+                            window
+                                .spawn(cx, async move |cx| {
+                                    if let Ok(Ok(Some(paths))) = receiver.await
+                                        && let Some(p) = paths.into_iter().next()
+                                    {
+                                        path.update_in(cx, |s, window, cx| {
+                                            s.set_value(p.display().to_string(), window, cx)
+                                        })
+                                        .ok();
+                                    }
+                                })
+                                .detach();
+                        }),
                     ),
             )
             .when_some(path_error, |d, message| {
                 d.child(input_error(message.to_string()))
             })
             .child(labeled(
-                "Arguments",
+                crate::tr("Arguments"),
                 text_box(
                     SharedString::from(format!("{id}-args")),
                     args,
@@ -1047,7 +1076,7 @@ impl PreferencesDialog {
             .when_some(args_error, |d, message| d.child(input_error(message)))
             .when_some(name, |d, name| {
                 d.child(labeled(
-                    "Name",
+                    crate::tr("Name"),
                     text_box(
                         SharedString::from(format!("{id}-name")),
                         name,
@@ -1219,16 +1248,20 @@ impl PreferencesDialog {
                 // `renderNoExternalEditorHint`
                 d.child(
                     paragraph(vec![
-                        "No other editors found. ".into(),
-                        link_button("prefs-install-editor", "Install Visual Studio Code?", cx)
-                            .on_click(|_, _, cx| {
-                                Dispatcher::open_url(
-                                    corvene_platform::editors::SUGGESTED_EDITOR_URL,
-                                    cx,
-                                )
-                            })
-                            .into_any_element()
-                            .into(),
+                        crate::tr("No other editors found. ").into(),
+                        link_button(
+                            "prefs-install-editor",
+                            crate::tr("Install Visual Studio Code?"),
+                            cx,
+                        )
+                        .on_click(|_, _, cx| {
+                            Dispatcher::open_url(
+                                corvene_platform::editors::SUGGESTED_EDITOR_URL,
+                                cx,
+                            )
+                        })
+                        .into_any_element()
+                        .into(),
                     ])
                     .text_color(t.text_secondary),
                 )
@@ -1305,19 +1338,19 @@ impl PreferencesDialog {
                 TabModel {
                     dot: false,
                     id: "prefs-git-author",
-                    label: "Author".into(),
+                    label: crate::tr("Author").into(),
                     count: None,
                 },
                 TabModel {
                     dot: false,
                     id: "prefs-git-default-branch",
-                    label: "Default branch".into(),
+                    label: crate::tr("Default branch").into(),
                     count: None,
                 },
                 TabModel {
                     dot: false,
                     id: "prefs-git-hooks",
-                    label: "Hooks".into(),
+                    label: crate::tr("Hooks").into(),
                     count: None,
                 },
             ],
@@ -1341,10 +1374,10 @@ impl PreferencesDialog {
         );
         let edit_config = |cx: &App| {
             paragraph(vec![
-                "These preferences will ".into(),
+                crate::tr("These preferences will ").into(),
                 link_button(
                     "prefs-edit-gitconfig",
-                    "edit your global Git config file",
+                    crate::tr("edit your global Git config file"),
                     cx,
                 )
                 .text_size(FONT_SIZE_SM())
@@ -1365,7 +1398,7 @@ impl PreferencesDialog {
                     .iter()
                     .map(|e| SharedString::from(e.clone()))
                     .collect();
-                options.push(OTHER_EMAIL.into());
+                options.push(crate::tr(OTHER_EMAIL).into());
                 let selected_ix = match &self.email_choice {
                     Some(choice) => emails.iter().position(|e| e == choice),
                     None => Some(emails.len()),
@@ -1401,18 +1434,18 @@ impl PreferencesDialog {
                     .flex_col()
                     .gap(SPACING())
                     .child(labeled(
-                        "Name",
+                        crate::tr("Name"),
                         text_box("prefs-git-name", &self.name, None, window, cx),
                         cx,
                     ))
                     .when(!emails.is_empty(), |d| {
                         d.child(labeled(
-                            "Email",
+                            crate::tr("Email"),
                             select_button(
                                 "prefs-git-email-select",
                                 self.email_choice
                                     .clone()
-                                    .unwrap_or_else(|| OTHER_EMAIL.to_string()),
+                                    .unwrap_or_else(|| crate::tr(OTHER_EMAIL).to_string()),
                                 options,
                                 selected_ix,
                                 false,
@@ -1433,7 +1466,7 @@ impl PreferencesDialog {
                             .bool(corvene_core::flags::ids::GIT_CONFIG_EMAIL_LABEL);
                         d.child(if emails.is_empty() && label_lone {
                             labeled(
-                                "Email",
+                                crate::tr("Email"),
                                 text_box("prefs-git-email", &self.email, None, window, cx),
                                 cx,
                             )
@@ -1510,11 +1543,13 @@ impl PreferencesDialog {
                     .flags
                     .bool(corvene_core::flags::ids::PATH_GIT_SETTINGS);
                 let warning = crate::dialogs::branch_dialogs::ref_name_warning(&value, "", quiet)
-                    .then(|| format!("Will be saved as {sanitized}."));
+                    .then(|| {
+                        crate::tr_format!("Will be saved as {sanitized}.", "将保存为 {sanitized}。")
+                    });
                 div()
                     .flex()
                     .flex_col()
-                    .child(section_heading("Default branch name for new repositories", cx))
+                    .child(section_heading(crate::tr("Default branch name for new repositories"), cx))
                     .child(text_box(
                         "prefs-default-branch",
                         &self.default_branch,
@@ -1533,9 +1568,9 @@ impl PreferencesDialog {
                     })
                     .child(
                         paragraph(vec![
-                            "GitHub's default branch name is ".into(),
+                            crate::tr("GitHub's default branch name is ").into(),
                             code_ref("main", cx).into_any_element().into(),
-                            ". You may want to change it due to different workflows, or because your integrations still require the historical default branch name of ".into(),
+                            crate::tr(". You may want to change it due to different workflows, or because your integrations still require the historical default branch name of ").into(),
                             code_ref("master", cx).into_any_element().into(),
                             ".".into(),
                         ])
@@ -1572,23 +1607,23 @@ impl PreferencesDialog {
             .child(checkbox_row(
                 "prefs-hook-env",
                 enabled,
-                "Load Git hook environment variables from shell",
+                crate::tr("Load Git hook environment variables from shell"),
                 self.edit(cx, |s, v| s.enable_git_hook_env = v),
                 cx,
             ))
             .child(settings_description(cx).child(
-                "When enabled, Corvene will attempt to load environment variables from your shell when executing Git hooks. This is useful if your Git hooks depend on environment variables set in your shell configuration files, a common practice for version managers such as nvm, rbenv, asdf, etc.",
+                crate::tr("When enabled, Corvene will attempt to load environment variables from your shell when executing Git hooks. This is useful if your Git hooks depend on environment variables set in your shell configuration files, a common practice for version managers such as nvm, rbenv, asdf, etc."),
             ))
             .when(enabled, |d| {
                 d.child(div().mt(SPACING()).child(checkbox_row(
                     "prefs-hook-env-cache",
                     self.draft.cache_git_hook_env,
-                    "Cache Git hook environment variables",
+                    crate::tr("Cache Git hook environment variables"),
                     self.edit(cx, |s, v| s.cache_git_hook_env = v),
                     cx,
                 )))
                 .child(settings_description(cx).child(
-                    "Cache hook environment variables to improve performance. Disable if your hooks rely on frequently changing environment variables.",
+                    crate::tr("Cache hook environment variables to improve performance. Disable if your hooks rely on frequently changing environment variables."),
                 ))
             })
             .into_any_element()
@@ -1654,7 +1689,7 @@ impl PreferencesDialog {
             .mt(SPACING())
             .flex()
             .flex_col()
-            .child(section_heading("Formatting", cx))
+            .child(section_heading(crate::tr("Formatting"), cx))
             .child(
                 div()
                     .flex()
@@ -1710,7 +1745,7 @@ impl PreferencesDialog {
             .child(div().my(SPACING()).child(checkbox_row(
                 "prefs-absolute-dates",
                 self.draft.prefer_absolute_dates,
-                "Prefer absolute dates over relative",
+                crate::tr("Prefer absolute dates over relative"),
                 self.edit(cx, |s, v| s.prefer_absolute_dates = v),
                 cx,
             )))
@@ -1726,11 +1761,11 @@ impl PreferencesDialog {
             .flags
             .bool(corvene_core::flags::ids::HIGH_CONTRAST_THEME);
         let themes: Vec<(ThemeSetting, &str)> = [
-            (ThemeSetting::Light, "Light"),
-            (ThemeSetting::Dark, "Dark"),
-            (ThemeSetting::System, "System"),
+            (ThemeSetting::Light, crate::tr("Light")),
+            (ThemeSetting::Dark, crate::tr("Dark")),
+            (ThemeSetting::System, crate::tr("System")),
             // Corvene addition (GHD has no high contrast theme)
-            (ThemeSetting::HighContrast, "High Contrast"),
+            (ThemeSetting::HighContrast, crate::tr("High Contrast")),
         ]
         .into_iter()
         .filter(|(theme, _)| high_contrast || *theme != ThemeSetting::HighContrast)
@@ -1896,12 +1931,13 @@ impl PreferencesDialog {
         div()
             .flex()
             .flex_col()
-            .child(section_heading("Theme", cx))
+            .child(self.language_field(cx))
+            .child(section_heading(crate::tr("Theme"), cx))
             .child(swatches)
             .child(self.formatting_section(cx))
             // the absolute-dates checkbox's 10 px margin spaces the section;
             // GHD 3.6.7 `renderMiscellaneous` (was "Diff" with "Tab Size")
-            .child(section_heading("Miscellaneous", cx))
+            .child(section_heading(crate::tr("Miscellaneous"), cx))
             .child(labeled(
                 mac_or("Diff Tab Size", "Diff tab size"),
                 select_button(
@@ -1922,7 +1958,7 @@ impl PreferencesDialog {
             .child(div().mt(SPACING()).child(checkbox_row(
                 "prefs-always-show-worktree-list",
                 self.draft.always_show_worktree_list,
-                "Always show worktree list",
+                crate::tr("Always show worktree list"),
                 self.edit(cx, |s, v| s.always_show_worktree_list = v),
                 cx,
             )))
@@ -1956,7 +1992,10 @@ impl PreferencesDialog {
     fn code_owners_field(&self, cx: &Context<Self>) -> AnyElement {
         use corvene_core::CodeOwnersDisplay;
         let choices = [CodeOwnersDisplay::Label, CodeOwnersDisplay::Icon];
-        let options: Vec<SharedString> = vec!["Owner names".into(), "Shield icon".into()];
+        let options: Vec<SharedString> = vec![
+            crate::tr("Owner names").into(),
+            crate::tr("Shield icon").into(),
+        ];
         let selected_ix = choices
             .iter()
             .position(|c| *c == self.draft.code_owners_display);
@@ -1990,10 +2029,10 @@ impl PreferencesDialog {
                 ),
                 cx,
             ))
-            .child(settings_description(cx).mt(zpx(2.)).child(
+            .child(settings_description(cx).mt(zpx(2.)).child(crate::tr(
                 "How files show their owners from the repository's CODEOWNERS file. Owners \
                  that are you or one of your teams are highlighted.",
-            ))
+            )))
             .into_any_element()
     }
 
@@ -2002,7 +2041,7 @@ impl PreferencesDialog {
     fn file_icons_field(&self, extensions: bool, cx: &Context<Self>) -> AnyElement {
         use corvene_core::file_icons::{BUILTIN, NONE, choices};
         let mut keys: Vec<String> = vec![BUILTIN.to_string(), NONE.to_string()];
-        let mut options: Vec<SharedString> = vec!["Octicons".into(), "None".into()];
+        let mut options: Vec<SharedString> = vec!["Octicons".into(), crate::tr("None").into()];
         let all = choices(self.state.read(cx));
         for choice in &all {
             // the same theme from VS Code and from Zed: say which
@@ -2054,13 +2093,13 @@ impl PreferencesDialog {
                 ),
                 cx,
             ))
-            .child(settings_description(cx).mt(zpx(2.)).child(
+            .child(settings_description(cx).mt(zpx(2.)).child(crate::tr(
                 "The icon before each file in the changes and history lists. Icon themes \
                  come from VS Code and Zed extensions.",
-            ))
+            )))
             .when(extensions, |d| {
                 d.child(div().mt(SPACING()).flex().flex_row().child(
-                    button("prefs-find-icon-themes", "Find Icon Themes…", cx).on_click(
+                    button("prefs-find-icon-themes", crate::tr("Find Icon Themes…"), cx).on_click(
                         |_, _, cx| {
                             Dispatcher::open_language_extensions(
                                 Some(corvene_core::extensions::ExtensionsFocus::IconThemes),
@@ -2081,8 +2120,8 @@ impl PreferencesDialog {
         let count = self.state.read(cx).extensions.installed.len();
         let installed = match count {
             0 => String::new(),
-            1 => "1 installed".to_string(),
-            n => format!("{n} installed"),
+            1 => crate::tr("1 installed").to_string(),
+            n => crate::tr_format!("{n} installed", "已安装 {n} 个"),
         };
         div()
             .flex()
@@ -2091,12 +2130,12 @@ impl PreferencesDialog {
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Language extensions"),
+                    .child(crate::tr("Language extensions")),
             )
-            .child(settings_description(cx).mt(zpx(2.)).child(
+            .child(settings_description(cx).mt(zpx(2.)).child(crate::tr(
                 "Add highlighting for more languages with grammars from VS Code, Zed, Pulsar, \
                  Sublime Text or TextMate extensions.",
-            ))
+            )))
             .child(
                 div()
                     .mt(SPACING())
@@ -2105,15 +2144,18 @@ impl PreferencesDialog {
                     .items_center()
                     .gap(SPACING())
                     .child(
-                        button("prefs-language-extensions", "Language extensions…", cx).on_click(
-                            |_, _, cx| {
-                                Dispatcher::open_language_extensions(
-                                    None,
-                                    Some(corvene_core::PreferencesTab::Appearance),
-                                    cx,
-                                )
-                            },
-                        ),
+                        button(
+                            "prefs-language-extensions",
+                            crate::tr("Language extensions…"),
+                            cx,
+                        )
+                        .on_click(|_, _, cx| {
+                            Dispatcher::open_language_extensions(
+                                None,
+                                Some(corvene_core::PreferencesTab::Appearance),
+                                cx,
+                            )
+                        }),
                     )
                     .child(
                         div()
@@ -2151,18 +2193,18 @@ impl PreferencesDialog {
             }
         });
         let description = match current {
-            SyntaxHighlighter::GitHubDesktop => {
+            SyntaxHighlighter::GitHubDesktop => crate::tr(
                 "The CodeMirror modes GitHub Desktop uses; files in other languages \
-                 get syntect's grammars."
-            }
-            SyntaxHighlighter::TreeSitterFallback => {
+                 get syntect's grammars.",
+            ),
+            SyntaxHighlighter::TreeSitterFallback => crate::tr(
                 "GitHub Desktop's colours where it highlights a language, tree-sitter for \
-                 the others."
-            }
-            SyntaxHighlighter::TreeSitter => {
+                 the others.",
+            ),
+            SyntaxHighlighter::TreeSitter => crate::tr(
                 "Tree-sitter for every language it has a grammar for, GitHub Desktop's \
-                 highlighter for the rest."
-            }
+                 highlighter for the rest.",
+            ),
         };
         let packs = &self.state.read(cx).packs;
         let missing = packs.missing_for(current);
@@ -2205,7 +2247,7 @@ impl PreferencesDialog {
             .flex_col()
             .mt(SPACING())
             .child(labeled(
-                "Syntax highlighting",
+                crate::tr("Syntax highlighting"),
                 select_button(
                     "prefs-syntax-highlighter",
                     options
@@ -2236,28 +2278,30 @@ impl PreferencesDialog {
             .flatten();
         let notifications_link = |id: &'static str, cx: &Context<Self>| {
             let url = settings_url.clone();
-            link_button(id, "Notifications Settings", cx)
+            link_button(id, crate::tr("Notifications Settings"), cx)
                 .on_click(move |_, _, cx| corvene_core::Dispatcher::open_url(&url, cx))
                 .into_any_element()
         };
         // `renderNotificationHint`
         let mut parts: Vec<Inline> = vec![
-            "Allows the display of notifications when high-signal events take place in the current repository."
+            crate::tr("Allows the display of notifications when high-signal events take place in the current repository.")
                 .into(),
         ];
         let mut warning: Option<Div> = None;
         match permission {
             None | Some(NotificationPermission::Unsupported) => {}
             Some(NotificationPermission::Default) => {
-                parts.push(" You need to ".into());
+                parts.push(crate::tr(" You need to ").into());
                 parts.push(Inline::Element(
-                    link_button("prefs-notifications-grant", "grant permission", cx)
-                        .on_click(
-                            cx.listener(|this, _, _, cx| this.grant_notification_permission(cx)),
-                        )
-                        .into_any_element(),
+                    link_button(
+                        "prefs-notifications-grant",
+                        crate::tr("grant permission"),
+                        cx,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.grant_notification_permission(cx)))
+                    .into_any_element(),
                 ));
-                parts.push(" to display these notifications from Corvene.".into());
+                parts.push(crate::tr(" to display these notifications from Corvene.").into());
             }
             Some(NotificationPermission::Denied) => {
                 // `.setting-hint-warning`
@@ -2268,7 +2312,7 @@ impl PreferencesDialog {
                                 .text_color(t.dialog_warning)
                                 .into_any_element(),
                         ),
-                        " Corvene has no permission to display notifications. Please, enable them in the ".into(),
+                        crate::tr(" Corvene has no permission to display notifications. Please, enable them in the ").into(),
                         Inline::Element(notifications_link("prefs-notifications-settings", cx)),
                         ".".into(),
                     ])),
@@ -2276,7 +2320,10 @@ impl PreferencesDialog {
             }
             Some(NotificationPermission::Granted) => {
                 parts.push(
-                    " Make sure notifications are properly configured for Corvene in the ".into(),
+                    crate::tr(
+                        " Make sure notifications are properly configured for Corvene in the ",
+                    )
+                    .into(),
                 );
                 parts.push(Inline::Element(notifications_link(
                     "prefs-notifications-settings",
@@ -2288,11 +2335,11 @@ impl PreferencesDialog {
         div()
             .flex()
             .flex_col()
-            .child(section_heading("Notifications", cx))
+            .child(section_heading(crate::tr("Notifications"), cx))
             .child(checkbox_row(
                 "prefs-notifications",
                 self.draft.notifications_enabled,
-                "Enable notifications",
+                crate::tr("Enable notifications"),
                 self.edit(cx, |s, v| s.notifications_enabled = v),
                 cx,
             ))
@@ -2323,12 +2370,12 @@ impl PreferencesDialog {
             (
                 corvene_core::NotificationClickAction::OpenInCorvene,
                 "prefs-pr-events-click-corvene",
-                "Open the repository in Corvene when it is in the list",
+                crate::tr("Open the repository in Corvene when it is in the list"),
             ),
             (
                 corvene_core::NotificationClickAction::OpenOnGitHub,
                 "prefs-pr-events-click-github",
-                "Open the pull request on GitHub",
+                crate::tr("Open the pull request on GitHub"),
             ),
         ];
         Some(
@@ -2338,7 +2385,7 @@ impl PreferencesDialog {
                 .child(
                     div()
                         .mt(SPACING())
-                        .child(section_heading("Pull request events", cx)),
+                        .child(section_heading(crate::tr("Pull request events"), cx)),
                 )
                 .child(
                     div()
@@ -2348,7 +2395,7 @@ impl PreferencesDialog {
                         .child(checkbox_row(
                             "prefs-pr-events-review-requested",
                             events.review_requested,
-                            "Review requested from you or your team",
+                            crate::tr("Review requested from you or your team"),
                             self.edit(cx, |s, v| {
                                 s.pull_request_event_notifications.review_requested = v
                             }),
@@ -2357,33 +2404,33 @@ impl PreferencesDialog {
                         .child(checkbox_row(
                             "prefs-pr-events-reviews",
                             events.reviews,
-                            "Your pull request approved or changes requested",
+                            crate::tr("Your pull request approved or changes requested"),
                             self.edit(cx, |s, v| s.pull_request_event_notifications.reviews = v),
                             cx,
                         ))
                         .child(checkbox_row(
                             "prefs-pr-events-merged",
                             events.merged,
-                            "Your pull request merged",
+                            crate::tr("Your pull request merged"),
                             self.edit(cx, |s, v| s.pull_request_event_notifications.merged = v),
                             cx,
                         ))
                         .child(checkbox_row(
                             "prefs-pr-events-mentions",
                             events.mentions,
-                            "You or your team mentioned",
+                            crate::tr("You or your team mentioned"),
                             self.edit(cx, |s, v| s.pull_request_event_notifications.mentions = v),
                             cx,
                         )),
                 )
                 .child(settings_description(cx).child(paragraph(vec![
-                    "Every signed-in account is checked for these events in any repository it can see, about once a minute."
+                    crate::tr("Every signed-in account is checked for these events in any repository it can see, about once a minute.")
                         .into(),
                 ])))
                 .child(
                     div()
                         .mt(SPACING())
-                        .child(section_heading("When I click a notification...", cx)),
+                        .child(section_heading(crate::tr("When I click a notification..."), cx)),
                 )
                 .child(
                     div()
@@ -2423,23 +2470,26 @@ impl PreferencesDialog {
             (
                 UncommittedChangesStrategy::AskForConfirmation,
                 "prefs-strategy-ask",
-                "Ask me where I want the changes to go",
+                crate::tr("Ask me where I want the changes to go"),
             ),
             (
                 UncommittedChangesStrategy::MoveToNewBranch,
                 "prefs-strategy-move",
-                "Always bring my changes to my new branch",
+                crate::tr("Always bring my changes to my new branch"),
             ),
             (
                 UncommittedChangesStrategy::StashOnCurrentBranch,
                 "prefs-strategy-stash",
-                "Always stash and leave my changes on the current branch",
+                crate::tr("Always stash and leave my changes on the current branch"),
             ),
         ];
         div()
             .flex()
             .flex_col()
-            .child(section_heading("Show a confirmation dialog before...", cx))
+            .child(section_heading(
+                crate::tr("Show a confirmation dialog before..."),
+                cx,
+            ))
             .child(
                 div()
                     .flex()
@@ -2448,49 +2498,49 @@ impl PreferencesDialog {
                     .child(checkbox_row(
                         "prefs-confirm-remove",
                         d.confirm_repository_removal,
-                        "Removing repositories",
+                        crate::tr("Removing repositories"),
                         self.edit(cx, |s, v| s.confirm_repository_removal = v),
                         cx,
                     ))
                     .child(checkbox_row(
                         "prefs-confirm-discard",
                         d.confirm_discard_changes,
-                        "Discarding changes",
+                        crate::tr("Discarding changes"),
                         self.edit(cx, |s, v| s.confirm_discard_changes = v),
                         cx,
                     ))
                     .child(checkbox_row(
                         "prefs-confirm-discard-permanently",
                         d.confirm_discard_changes_permanently,
-                        "Discarding changes permanently",
+                        crate::tr("Discarding changes permanently"),
                         self.edit(cx, |s, v| s.confirm_discard_changes_permanently = v),
                         cx,
                     ))
                     .child(checkbox_row(
                         "prefs-confirm-discard-stash",
                         d.confirm_discard_stash,
-                        "Discarding stash",
+                        crate::tr("Discarding stash"),
                         self.edit(cx, |s, v| s.confirm_discard_stash = v),
                         cx,
                     ))
                     .child(checkbox_row(
                         "prefs-confirm-checkout-commit",
                         d.confirm_checkout_commit,
-                        "Checking out a commit",
+                        crate::tr("Checking out a commit"),
                         self.edit(cx, |s, v| s.confirm_checkout_commit = v),
                         cx,
                     ))
                     .child(checkbox_row(
                         "prefs-confirm-force-push",
                         d.confirm_force_push,
-                        "Force pushing",
+                        crate::tr("Force pushing"),
                         self.edit(cx, |s, v| s.confirm_force_push = v),
                         cx,
                     ))
                     .child(checkbox_row(
                         "prefs-confirm-undo",
                         d.confirm_undo_commit,
-                        "Undo commit",
+                        crate::tr("Undo commit"),
                         self.edit(cx, |s, v| s.confirm_undo_commit = v),
                         cx,
                     ))
@@ -2499,7 +2549,7 @@ impl PreferencesDialog {
                         el.child(checkbox_row(
                             "prefs-confirm-commit-message-override",
                             d.confirm_commit_message_override,
-                            "Overriding commit message with generated message",
+                            crate::tr("Overriding commit message with generated message"),
                             self.edit(cx, |s, v| s.confirm_commit_message_override = v),
                             cx,
                         ))
@@ -2507,20 +2557,20 @@ impl PreferencesDialog {
                     .child(checkbox_row(
                         "prefs-confirm-worktree-removal",
                         d.confirm_worktree_removal,
-                        "Removing worktrees",
+                        crate::tr("Removing worktrees"),
                         self.edit(cx, |s, v| s.confirm_worktree_removal = v),
                         cx,
                     ))
                     .child(checkbox_row(
                         "prefs-confirm-filtered",
                         d.confirm_commit_filtered_changes,
-                        "Committing changes hidden by filter",
+                        crate::tr("Committing changes hidden by filter"),
                         self.edit(cx, |s, v| s.confirm_commit_filtered_changes = v),
                         cx,
                     )),
             )
             .child(div().mt(SPACING()).child(section_heading(
-                "If I have changes and I switch branches...",
+                crate::tr("If I have changes and I switch branches..."),
                 cx,
             )))
             .child(
@@ -2549,12 +2599,12 @@ impl PreferencesDialog {
             .child(
                 div()
                     .mt(SPACING())
-                    .child(section_heading("Commit Length", cx)),
+                    .child(section_heading(crate::tr("Commit Length"), cx)),
             )
             .child(checkbox_row(
                 "prefs-commit-length",
                 d.show_commit_length_warning,
-                "Show commit length warning",
+                crate::tr("Show commit length warning"),
                 self.edit(cx, |s, v| s.show_commit_length_warning = v),
                 cx,
             ))
@@ -2584,18 +2634,18 @@ impl PreferencesDialog {
             .mt(SPACING())
             .flex()
             .flex_col()
-            .child(section_heading("Menu bar", cx))
-            .child(settings_description(cx).mb(SPACING()).child(
+            .child(section_heading(crate::tr("Menu bar"), cx))
+            .child(settings_description(cx).mb(SPACING()).child(crate::tr(
                 "Show the ticked repositories in the menu bar: how far their branch is \
                          ahead of or behind its upstream, and the checks of what was pushed. The \
                          item's menu opens a repository or a failing check.",
-            ))
+            )))
             .when(repos.is_empty(), |d| {
                 d.child(
                     div()
                         .text_size(FONT_SIZE_SM())
                         .text_color(t.text_secondary)
-                        .child("No repositories added yet."),
+                        .child(crate::tr("No repositories added yet.")),
                 )
             })
             .children(repos.into_iter().map(|(id, name, watched)| {
@@ -2642,11 +2692,13 @@ impl PreferencesDialog {
         let t = cx.ghd();
         let (status, logins) = &self.proxy_seen;
         let line = match status {
-            None => "Looking up the proxy…".to_string(),
+            None => crate::tr("Looking up the proxy…").to_string(),
             Some(status) => match &status.proxy {
-                None => "Requests to GitHub.com connect directly, without a proxy.".to_string(),
-                Some(proxy) => format!(
+                None => crate::tr("Requests to GitHub.com connect directly, without a proxy.")
+                    .to_string(),
+                Some(proxy) => crate::tr_format!(
                     "Requests to GitHub.com go through the proxy {proxy}, from {}.",
+                    "访问 GitHub.com 的请求使用来自 {} 的代理 {proxy}。",
                     status.source
                 ),
             },
@@ -2656,12 +2708,12 @@ impl PreferencesDialog {
             .mt(SPACING())
             .flex()
             .flex_col()
-            .child(section_heading("Proxy", cx))
+            .child(section_heading(crate::tr("Proxy"), cx))
             .child(settings_description(cx).mt_0().child(line))
-            .child(settings_description(cx).mb(SPACING()).child(
+            .child(settings_description(cx).mb(SPACING()).child(crate::tr(
                 "When a proxy asks for a username and password, Corvene asks you once, \
                  keeps them in the keychain and uses them for Git and for its own requests.",
-            ))
+            )))
             .children(logins.iter().map(|(proxy, user)| {
                 let id = SharedString::from(format!("prefs-proxy-forget-{proxy}"));
                 let forget = proxy.clone();
@@ -2677,18 +2729,23 @@ impl PreferencesDialog {
                             .min_w_0()
                             .truncate()
                             .text_size(FONT_SIZE())
-                            .child(format!("{user} at {proxy}")),
+                            .child(crate::tr_format!(
+                                "{user} at {proxy}",
+                                "{proxy} 上的 {user}"
+                            )),
                     )
-                    .child(button(id, "Forget", cx).on_click(move |_, _, cx| {
-                        Dispatcher::forget_proxy_credentials(forget.clone(), cx)
-                    }))
+                    .child(
+                        button(id, crate::tr("Forget"), cx).on_click(move |_, _, cx| {
+                            Dispatcher::forget_proxy_credentials(forget.clone(), cx)
+                        }),
+                    )
             }))
             .when(empty, |d| {
                 d.child(
                     div()
                         .text_size(FONT_SIZE_SM())
                         .text_color(t.text_secondary)
-                        .child("No proxy passwords saved."),
+                        .child(crate::tr("No proxy passwords saved.")),
                 )
             })
     }
@@ -2714,7 +2771,7 @@ impl PreferencesDialog {
             .flex_col()
             // Corvene (`1311-stacked-diff`): the tabs' stack buttons, as settings
             .when(stacked, |d| {
-                d.child(section_heading("Diffs", cx))
+                d.child(section_heading(crate::tr("Diffs"), cx))
                     .child(
                         div()
                             .flex()
@@ -2723,25 +2780,25 @@ impl PreferencesDialog {
                             .child(checkbox_row(
                                 "prefs-stacked-changes",
                                 self.draft.stacked_diff_changes,
-                                "Show the changes to be committed in one list (Changes)",
+                                crate::tr("Show the changes to be committed in one list (Changes)"),
                                 self.edit(cx, |s, v| s.stacked_diff_changes = v),
                                 cx,
                             ))
                             .child(checkbox_row(
                                 "prefs-stacked-history",
                                 self.draft.stacked_diff_history,
-                                "Show every file of a commit in one list (History)",
+                                crate::tr("Show every file of a commit in one list (History)"),
                                 self.edit(cx, |s, v| s.stacked_diff_history = v),
                                 cx,
                             )),
                     )
                     .child(div().mt(SPACING()))
             })
-            .child(section_heading("Background updates", cx))
+            .child(section_heading(crate::tr("Background updates"), cx))
             .child(checkbox_row(
                 "prefs-indicators",
                 self.draft.repository_indicators_enabled,
-                "Show status icons in the repository list",
+                crate::tr("Show status icons in the repository list"),
                 self.edit(cx, |s, v| s.repository_indicators_enabled = v),
                 cx,
             ))
@@ -2751,29 +2808,29 @@ impl PreferencesDialog {
                     .flex_col()
                     .gap(SPACING())
                     .child(
-                        "These icons indicate which repositories have local or remote changes, and require the periodic fetching of repositories that are not currently selected.",
+                        crate::tr("These icons indicate which repositories have local or remote changes, and require the periodic fetching of repositories that are not currently selected."),
                     )
                     .child(
-                        "Turning this off will not stop the periodic fetching of your currently selected repository, but may improve overall app performance for users with many repositories.",
+                        crate::tr("Turning this off will not stop the periodic fetching of your currently selected repository, but may improve overall app performance for users with many repositories."),
                     ),
             )
-            .child(div().mt(SPACING()).child(section_heading("Network and credentials", cx)))
+            .child(div().mt(SPACING()).child(section_heading(crate::tr("Network and credentials"), cx)))
             .child(checkbox_row(
                 "prefs-credential-manager",
                 self.draft.use_external_credential_helper,
-                "Use Git Credential Manager",
+                crate::tr("Use Git Credential Manager"),
                 self.edit(cx, |s, v| s.use_external_credential_helper = v),
                 cx,
             ))
             .child(
                 paragraph(vec![
-                    "Use ".into(),
+                    crate::tr("Use ").into(),
                     link_button("prefs-gcm-link", "Git Credential Manager", cx)
                         .text_size(FONT_SIZE_SM())
                         .on_click(|_, _, cx| Dispatcher::open_url("https://gh.io/gcm", cx))
                         .into_any_element()
                         .into(),
-                    " for private repositories outside of GitHub.com. This feature is experimental and subject to change.".into(),
+                    crate::tr(" for private repositories outside of GitHub.com. This feature is experimental and subject to change.").into(),
                 ])
                 .mt(SPACING())
                 .text_size(FONT_SIZE_SM())
@@ -2788,22 +2845,22 @@ impl PreferencesDialog {
             // Corvene addition in place of GHD's Usage section (no telemetry);
             // `501-crash-reports`
             .when(crash_reports, |d| {
-                d.child(div().mt(SPACING()).child(section_heading("Crash reports", cx)))
+                d.child(div().mt(SPACING()).child(section_heading(crate::tr("Crash reports"), cx)))
                     .child(checkbox_row(
                         "prefs-save-crash-reports",
                         self.draft.save_crash_reports,
-                        "Save crash reports locally",
+                        crate::tr("Save crash reports locally"),
                         self.edit(cx, |s, v| s.save_crash_reports = v),
                         cx,
                     ))
                     .child(
-                        settings_description(cx).child(CRASH_REPORTS_DESCRIPTION),
+                        settings_description(cx).child(crate::tr(CRASH_REPORTS_DESCRIPTION)),
                     )
             })
             // Corvene addition: on-demand packs;
             // `105-tree-sitter-highlighting`
             .when(!offered_packs.is_empty(), |d| {
-                d.child(div().mt(SPACING()).child(section_heading("Optional components", cx)))
+                d.child(div().mt(SPACING()).child(section_heading(crate::tr("Optional components"), cx)))
                     .children(offered_packs.iter().map(|kind| self.pack_row(*kind, cx)))
             })
             .when(settings_file, |d| d.child(self.settings_file_section(cx)))
@@ -2830,19 +2887,22 @@ impl PreferencesDialog {
             .child(
                 div()
                     .mt(SPACING())
-                    .child(section_heading("Settings file", cx)),
+                    .child(section_heading(crate::tr("Settings file"), cx)),
             )
-            .child(settings_description(cx).child(format!(
+            .child(settings_description(cx).child(crate::tr_format!(
                 "At launch Corvene applies the settings in {} over these; it never changes \
                  that file.",
+                "启动时，Corvene 会使用 {} 中的设置覆盖这里的选项，不会改写该文件。",
                 path.display()
             )))
             .when(!from_file.is_empty(), |d| {
-                d.child(
-                    settings_description(cx)
-                        .text_color(t.text_secondary)
-                        .child(format!("Set by the file: {}.", from_file.join(", "))),
-                )
+                d.child(settings_description(cx).text_color(t.text_secondary).child(
+                    crate::tr_format!(
+                        "Set by the file: {}.",
+                        "由文件 {} 设置。",
+                        from_file.join(", ")
+                    ),
+                ))
             })
             .child(
                 div().mt(SPACING()).flex().flex_row().child(
@@ -2890,11 +2950,15 @@ impl PreferencesDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(div().mt(SPACING()).child(section_heading("Paths", cx)))
+            .child(
+                div()
+                    .mt(SPACING())
+                    .child(section_heading(crate::tr("Paths"), cx)),
+            )
             .child(checkbox_row(
                 "prefs-git-quotepath",
                 !self.quotepath,
-                "Show non-ASCII file names as they are (core.quotepath off)",
+                crate::tr("Show non-ASCII file names as they are (core.quotepath off)"),
                 set(|this, v| this.quotepath = !v),
                 cx,
             ))
@@ -2902,7 +2966,7 @@ impl PreferencesDialog {
                 d.child(checkbox_row(
                     "prefs-git-longpaths",
                     self.longpaths,
-                    "Allow paths longer than 260 characters (core.longpaths)",
+                    crate::tr("Allow paths longer than 260 characters (core.longpaths)"),
                     set(|this, v| this.longpaths = v),
                     cx,
                 ))
@@ -2929,7 +2993,7 @@ impl PreferencesDialog {
             .child(
                 div()
                     .mt(SPACING())
-                    .child(section_heading("Clone location", cx)),
+                    .child(section_heading(crate::tr("Clone location"), cx)),
             )
             .child(
                 div()
@@ -2946,7 +3010,7 @@ impl PreferencesDialog {
                             .child(shown.display().to_string()),
                     )
                     .child(
-                        button("prefs-clone-dir-choose", "Choose…", cx)
+                        button("prefs-clone-dir-choose", crate::tr("Choose…"), cx)
                             .flex_none()
                             .on_click(
                                 cx.listener(|this, _, window, cx| {
@@ -2955,20 +3019,22 @@ impl PreferencesDialog {
                             ),
                     ),
             )
-            .child(
-                settings_description(cx)
-                    .mt(SPACING_HALF())
-                    .child("Clone and New Repository suggest this folder for new repositories."),
-            )
+            .child(settings_description(cx).mt(SPACING_HALF()).child(crate::tr(
+                "Clone and New Repository suggest this folder for new repositories.",
+            )))
             .when(chosen.is_some(), |d| {
                 d.child(
-                    link_button("prefs-clone-dir-reset", "Use the default location", cx)
-                        .mt(SPACING_HALF())
-                        .text_size(FONT_SIZE_SM())
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.draft.clone_dir = None;
-                            cx.notify();
-                        })),
+                    link_button(
+                        "prefs-clone-dir-reset",
+                        crate::tr("Use the default location"),
+                        cx,
+                    )
+                    .mt(SPACING_HALF())
+                    .text_size(FONT_SIZE_SM())
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.draft.clone_dir = None;
+                        cx.notify();
+                    })),
                 )
             })
             .into_any_element()
@@ -2979,7 +3045,7 @@ impl PreferencesDialog {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Choose".into()),
+            prompt: Some(crate::tr("Choose").into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Ok(Some(paths))) = receiver.await
@@ -3002,23 +3068,27 @@ impl PreferencesDialog {
         let t = cx.ghd();
         let packs = &self.state.read(cx).packs;
         let description = match kind {
-            PackKind::TreeSitterAll => {
+            PackKind::TreeSitterAll => crate::tr(
                 "Tree-sitter grammars for every language, for Appearance › Syntax \
                  highlighting. Downloaded from Corvene's GitHub releases and verified \
-                 before use."
-            }
-            PackKind::TreeSitterRest => {
+                 before use.",
+            ),
+            PackKind::TreeSitterRest => crate::tr(
                 "Tree-sitter grammars for the languages GitHub Desktop does not \
-                 highlight, enough for \"Tree-sitter for other languages\"."
+                 highlight, enough for \"Tree-sitter for other languages\".",
+            ),
+            PackKind::GitPortable => crate::tr("A private copy of Git for machines without one."),
+            PackKind::GitLfs => crate::tr("Git Large File Storage for repositories that use it."),
+            PackKind::LanguageExtensionsIndex => {
+                crate::tr("Which extensions cover which file types.")
             }
-            PackKind::GitPortable => "A private copy of Git for machines without one.",
-            PackKind::GitLfs => "Git Large File Storage for repositories that use it.",
-            PackKind::LanguageExtensionsIndex => "Which extensions cover which file types.",
         };
         // Android's `play` flavour gets the grammars from Google Play
         let description = if corvene_packs::store_delivered(kind) {
-            "Tree-sitter grammars for every language, for Appearance › Syntax \
-             highlighting. Installed by Google Play."
+            crate::tr(
+                "Tree-sitter grammars for every language, for Appearance › Syntax \
+             highlighting. Installed by Google Play.",
+            )
         } else {
             description
         };
@@ -3077,16 +3147,17 @@ impl PreferencesDialog {
         let size_mb = |bytes: u64| format!("{:.1} MB", bytes as f64 / 1_048_576.0);
         let element_id = |suffix: &str| SharedString::from(format!("{id}-{suffix}"));
         if packs.bundled(kind) {
-            return ("Included in this build.".to_string(), None);
+            return (crate::tr("Included in this build.").to_string(), None);
         }
         if let Some(progress) = packs.progress.get(&kind) {
             let text = match progress.total {
-                Some(total) if total > 0 => format!(
+                Some(total) if total > 0 => crate::tr_format!(
                     "Downloading… {}%",
+                    "正在下载… {}%",
                     (progress.received * 100 / total).min(100)
                 ),
-                _ if packs.manifest_loading => "Checking what is available…".to_string(),
-                _ => "Downloading…".to_string(),
+                _ if packs.manifest_loading => crate::tr("Checking what is available…").to_string(),
+                _ => crate::tr("Downloading…").to_string(),
             };
             return (text, None);
         }
@@ -3096,11 +3167,16 @@ impl PreferencesDialog {
                 .filter(|e| e.version != installed.version)
                 .map(|e| e.version.clone());
             let text = match newer {
-                Some(v) => format!(
+                Some(v) => crate::tr_format!(
                     "Installed (version {}; {v} is available).",
+                    "已安装（版本 {}，可更新至 {v}）。",
                     installed.version
                 ),
-                None => format!("Installed (version {}).", installed.version),
+                None => crate::tr_format!(
+                    "Installed (version {}).",
+                    "已安装（版本 {}）。",
+                    installed.version
+                ),
             };
             let mut actions = div().flex().flex_row().items_center().gap(SPACING());
             if entry
@@ -3108,39 +3184,43 @@ impl PreferencesDialog {
                 .is_some_and(|e| e.version != installed.version)
             {
                 actions = actions.child(
-                    button(element_id("update"), "Update", cx)
+                    button(element_id("update"), crate::tr("Update"), cx)
                         .on_click(move |_, _, cx| Dispatcher::install_pack(kind, cx)),
                 );
             }
             actions = actions.child(
-                button(element_id("remove"), "Remove", cx)
+                button(element_id("remove"), crate::tr("Remove"), cx)
                     .on_click(move |_, _, cx| Dispatcher::uninstall_pack(kind, cx)),
             );
             return (text, Some(actions.into_any_element()));
         }
         if kind == PackKind::TreeSitterRest && packs.available(PackKind::TreeSitterAll) {
             return (
-                "Not needed: the grammars for every language are installed.".to_string(),
+                crate::tr("Not needed: the grammars for every language are installed.").to_string(),
                 None,
             );
         }
         let label = match &entry {
-            Some(e) if e.size > 0 => format!("Download ({})", size_mb(e.size)),
-            _ => "Download".to_string(),
+            Some(e) if e.size > 0 => {
+                crate::tr_format!("Download ({})", "下载（{}）", size_mb(e.size))
+            }
+            _ => crate::tr("Download").to_string(),
         };
         let text = match (&entry, &packs.manifest_error, packs.manifest_loading) {
-            (Some(_), _, _) => "Not installed.".to_string(),
-            (None, _, true) => "Not installed. Checking what is available…".to_string(),
-            (None, Some(err), _) => format!("Not installed. {}", capitalize(err)),
-            (None, None, _) if packs.manifest.is_some() => {
-                "Not installed. No version for this Corvene is published.".to_string()
+            (Some(_), _, _) => crate::tr("Not installed.").to_string(),
+            (None, _, true) => crate::tr("Not installed. Checking what is available…").to_string(),
+            (None, Some(err), _) => {
+                crate::tr_format!("Not installed. {}", "未安装。{}", capitalize(err))
             }
-            (None, None, _) => "Not installed.".to_string(),
+            (None, None, _) if packs.manifest.is_some() => {
+                crate::tr("Not installed. No version for this Corvene is published.").to_string()
+            }
+            (None, None, _) => crate::tr("Not installed.").to_string(),
         };
         let store = corvene_packs::store_delivered(kind);
         let enabled = entry.is_some() || store;
         let text = if store {
-            "Not installed.".to_string()
+            crate::tr("Not installed.").to_string()
         } else {
             text
         };
@@ -3165,22 +3245,22 @@ impl PreferencesDialog {
         div()
             .flex()
             .flex_col()
-            .child(section_heading("Accessibility", cx))
+            .child(section_heading(crate::tr("Accessibility"), cx))
             .child(checkbox_row(
                 "prefs-underline-links",
                 underline,
-                "Underline links",
+                crate::tr("Underline links"),
                 self.edit(cx, |s, v| s.underline_links = v),
                 cx,
             ))
             .child(
                 paragraph(vec![
-                    "When enabled, Corvene will underline links in commit messages, comments, and other text fields. This can help make links easier to distinguish. ".into(),
+                    crate::tr("When enabled, Corvene will underline links in commit messages, comments, and other text fields. This can help make links easier to distinguish. ").into(),
                     // `.example-link`: a non-interactive preview of the setting.
                     div()
                         .text_color(t.link)
                         .when(underline, |d| d.underline())
-                        .child("This is an example link")
+                        .child(crate::tr("This is an example link"))
                         .into_any_element()
                         .into(),
                 ])
@@ -3191,12 +3271,12 @@ impl PreferencesDialog {
             .child(div().mt(SPACING()).child(checkbox_row(
                 "prefs-diff-check-marks",
                 self.draft.show_diff_check_marks,
-                "Show check marks in the diff",
+                crate::tr("Show check marks in the diff"),
                 self.edit(cx, |s, v| s.show_diff_check_marks = v),
                 cx,
             )))
             .child(settings_description(cx).child(
-                "When enabled, check marks will be displayed along side the line numbers and groups of line numbers in the diff when committing. When disabled, the line number controls will be less prominent.",
+                crate::tr("When enabled, check marks will be displayed along side the line numbers and groups of line numbers in the diff when committing. When disabled, the line number controls will be less prominent."),
             ))
             .into_any_element()
     }
@@ -3223,12 +3303,12 @@ impl Render for PreferencesDialog {
             vec![
                 VerticalTab {
                     id: "prefs-tab-accounts",
-                    label: "Accounts".into(),
+                    label: crate::tr("Accounts").into(),
                     icon: Octicon::Home,
                 },
                 VerticalTab {
                     id: "prefs-tab-integrations",
-                    label: "Integrations".into(),
+                    label: crate::tr("Integrations").into(),
                     icon: Octicon::Person,
                 },
                 VerticalTab {
@@ -3238,27 +3318,27 @@ impl Render for PreferencesDialog {
                 },
                 VerticalTab {
                     id: "prefs-tab-appearance",
-                    label: "Appearance".into(),
+                    label: crate::tr("Appearance").into(),
                     icon: Octicon::Paintbrush,
                 },
                 VerticalTab {
                     id: "prefs-tab-notifications",
-                    label: "Notifications".into(),
+                    label: crate::tr("Notifications").into(),
                     icon: Octicon::Bell,
                 },
                 VerticalTab {
                     id: "prefs-tab-prompts",
-                    label: "Prompts".into(),
+                    label: crate::tr("Prompts").into(),
                     icon: Octicon::Question,
                 },
                 VerticalTab {
                     id: "prefs-tab-advanced",
-                    label: "Advanced".into(),
+                    label: crate::tr("Advanced").into(),
                     icon: Octicon::Gear,
                 },
                 VerticalTab {
                     id: "prefs-tab-accessibility",
-                    label: "Accessibility".into(),
+                    label: crate::tr("Accessibility").into(),
                     icon: Octicon::Accessibility,
                 },
             ],
@@ -3323,7 +3403,7 @@ impl Render for PreferencesDialog {
                     .child(nav)
                     .child(
                         div()
-                            .id("prefs-tab-container")
+                            .id(("prefs-tab-container", selected))
                             .flex_1()
                             .min_w_0()
                             .border_l_1()
@@ -3332,29 +3412,36 @@ impl Render for PreferencesDialog {
                             // Advanced carries Corvene's extra sections (crash
                             // reports, optional components): it scrolls inside
                             // GHD's 500 px instead of growing the dialog
-                            .when(self.tab == PreferencesTab::Advanced || compact, |d| {
-                                d.max_h(zpx(500.)).overflow_y_scroll()
-                            })
+                            .when(
+                                matches!(
+                                    self.tab,
+                                    PreferencesTab::Advanced
+                                        | PreferencesTab::Accounts
+                                        | PreferencesTab::Appearance
+                                        | PreferencesTab::Accessibility
+                                ) || compact,
+                                |d| d.max_h(zpx(500.)).overflow_y_scroll(),
+                            )
                             .child(body),
                     ),
             );
         let weak = cx.weak_entity();
         dialog(
             "dialog-preferences",
-            corvene_platform::editors::SETTINGS_LABEL,
+            crate::tr(corvene_platform::editors::SETTINGS_LABEL),
             content,
             OkCancelButtonGroup {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "prefs-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "prefs-save",
-                    label: "Save".into(),
-                    disabled: !name_valid,
+                    label: crate::tr("Save").into(),
+                    disabled: !name_valid || self.picture_pending.is_some(),
                     on_click: Box::new(move |_, cx| {
                         weak.update(cx, |this, cx| this.save(cx)).ok();
                     }),
@@ -3405,23 +3492,25 @@ fn android_shell_note(missing: bool, cx: &App) -> AnyElement {
     let t = cx.ghd();
     let text: Vec<Inline> = if missing {
         vec![
-            "Termux is not installed. ".into(),
-            link_button("prefs-install-termux", "Install Termux?", cx)
+            crate::tr("Termux is not installed. ").into(),
+            link_button("prefs-install-termux", crate::tr("Install Termux?"), cx)
                 .on_click(|_, _, cx| Dispatcher::open_url(TERMUX_URL, cx))
                 .into_any_element()
                 .into(),
         ]
     } else {
         vec![
-            "Termux and Corvene share repositories on shared storage (a folder under \
+            crate::tr(
+                "Termux and Corvene share repositories on shared storage (a folder under \
              /storage/emulated/0), not the ones in Corvene's own storage. Run the setup commands \
              in Termux once: they allow \"Open in Termux\", trust shared storage in Termux's git \
              and add two commands, corvene (opens a folder here) and corvene-git-config \
              (brings Termux's Git settings over; Corvene has a Git of its own and cannot \
              read Termux's). The editors Termux has (Neovim, Vim, Helix, Micro, nano, Emacs) \
              then show under External editor. If Termux stays in the background when \
-             Corvene opens it, allow it \"Display over other apps\" in the system's settings."
-                .into(),
+             Corvene opens it, allow it \"Display over other apps\" in the system's settings.",
+            )
+            .into(),
         ]
     };
     let note = paragraph(text).text_color(t.text_secondary);
@@ -3437,11 +3526,18 @@ fn android_shell_note(missing: bool, cx: &App) -> AnyElement {
         .flex_col()
         .gap(SPACING_HALF())
         .child(note)
-        .child(div().flex().child(
-            button("prefs-termux-setup", "Copy Termux setup commands", cx).on_click(
-                move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(setup.into())),
+        .child(
+            div().flex().child(
+                button(
+                    "prefs-termux-setup",
+                    crate::tr("Copy Termux setup commands"),
+                    cx,
+                )
+                .on_click(move |_, _, cx| {
+                    cx.write_to_clipboard(ClipboardItem::new_string(setup.into()))
+                }),
             ),
-        ))
+        )
         .into_any_element()
 }
 
@@ -3452,7 +3548,7 @@ fn pick_ssh_key(window: &mut Window, cx: &mut App) {
         files: true,
         directories: false,
         multiple: false,
-        prompt: Some("Import".into()),
+        prompt: Some(crate::tr("Import").into()),
     });
     window
         .spawn(cx, async move |cx| {
@@ -3493,7 +3589,11 @@ fn ssh_key_section(cx: &App) -> AnyElement {
         .flex_col()
         .gap(SPACING_HALF())
         .mt(SPACING())
-        .child(div().font_weight(FontWeight::SEMIBOLD).child("SSH key"));
+        .child(
+            div()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(crate::tr("SSH key")),
+        );
     let note = match (&busy, &status) {
         (Some(text), _) => Some((text.clone(), t.text_secondary)),
         (None, Some((true, text))) => Some((text.clone(), t.text_secondary)),
@@ -3516,12 +3616,16 @@ fn ssh_key_section(cx: &App) -> AnyElement {
                 .flex_wrap()
                 .items_center()
                 .gap(SPACING())
-                .child(button("prefs-ssh-copy", "Copy public key", cx).on_click(
-                    move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy.clone())),
-                ));
+                .child(
+                    button("prefs-ssh-copy", crate::tr("Copy public key"), cx).on_click(
+                        move |_, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()))
+                        },
+                    ),
+                );
             if !android {
                 buttons = buttons.child(
-                    button("prefs-ssh-agent", "Add to ssh-agent", cx)
+                    button("prefs-ssh-agent", crate::tr("Add to ssh-agent"), cx)
                         .when(waiting, |b| b.opacity(0.6))
                         .on_click(move |_, _, cx| {
                             if !waiting {
@@ -3532,12 +3636,16 @@ fn ssh_key_section(cx: &App) -> AnyElement {
             }
             if accounts.is_empty() {
                 buttons = buttons.child(
-                    link_button("prefs-ssh-add", "Add it to your GitHub account", cx)
-                        .on_click(|_, _, cx| Dispatcher::open_url(ADD_KEY_URL, cx)),
+                    link_button(
+                        "prefs-ssh-add",
+                        crate::tr("Add it to your GitHub account"),
+                        cx,
+                    )
+                    .on_click(|_, _, cx| Dispatcher::open_url(ADD_KEY_URL, cx)),
                 );
             } else {
                 buttons = buttons.child(
-                    button("prefs-ssh-upload", "Add to GitHub", cx)
+                    button("prefs-ssh-upload", crate::tr("Add to GitHub"), cx)
                         .when(waiting, |b| b.opacity(0.6))
                         .on_click(move |ev, window, cx| {
                             if waiting {
@@ -3550,7 +3658,7 @@ fn ssh_key_section(cx: &App) -> AnyElement {
             #[cfg(target_os = "android")]
             {
                 buttons = buttons.child(
-                    link_button("prefs-ssh-replace", "Use another key…", cx)
+                    link_button("prefs-ssh-replace", crate::tr("Use another key…"), cx)
                         .on_click(|_, window, cx| pick_ssh_key(window, cx)),
                 );
             }
@@ -3575,7 +3683,7 @@ fn ssh_key_section(cx: &App) -> AnyElement {
                 button(
                     "prefs-ssh-create",
                     if android {
-                        "Create SSH key"
+                        crate::tr("Create SSH key")
                     } else {
                         mac_or("Create SSH Key…", "Create SSH key…")
                     },
@@ -3590,14 +3698,14 @@ fn ssh_key_section(cx: &App) -> AnyElement {
             );
             #[cfg(target_os = "android")]
             let buttons = buttons.child(
-                button("prefs-ssh-import", "Import a key…", cx)
+                button("prefs-ssh-import", crate::tr("Import a key…"), cx)
                     .on_click(|_, window, cx| pick_ssh_key(window, cx)),
             );
             section
                 .child(div().text_color(t.text_secondary).child(if android {
-                    "Remotes with an SSH address (git@…) need a key on this device."
+                    crate::tr("Remotes with an SSH address (git@…) need a key on this device.")
                 } else {
-                    "Remotes with an SSH address (git@…) need a key. There is none in ~/.ssh yet."
+                    crate::tr("Remotes with an SSH address (git@…) need a key. There is none in ~/.ssh yet.")
                 }))
                 .child(buttons)
                 .children(note)
@@ -3631,9 +3739,10 @@ fn upload_ssh_key_to(
         .iter()
         .map(|(endpoint, login, host)| {
             let (endpoint, title) = (endpoint.clone(), title.clone());
-            crate::context_menu::MenuItem::new(format!("{login} on {host}"), move |_, cx| {
-                Dispatcher::upload_ssh_key(endpoint.clone(), title.clone(), cx)
-            })
+            crate::context_menu::MenuItem::new(
+                crate::tr_format!("{login} on {host}", "{host} 上的 {login}"),
+                move |_, cx| Dispatcher::upload_ssh_key(endpoint.clone(), title.clone(), cx),
+            )
         })
         .collect();
     crate::native_menu::show_context_menu(items, position, window, cx);

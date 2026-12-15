@@ -39,16 +39,26 @@ impl ReleaseView {
         let t = cx.ghd().clone();
         let release = row.id;
         let badge = if row.draft {
-            Some(state_pill("Draft", Octicon::Pencil, t.text_secondary, cx))
+            Some(state_pill(
+                crate::tr("Draft"),
+                Octicon::Pencil,
+                t.text_secondary,
+                cx,
+            ))
         } else if row.prerelease {
             Some(state_pill(
-                "Pre-release",
+                crate::tr("Pre-release"),
                 Octicon::Tag,
                 github_list::prerelease_color(&t),
                 cx,
             ))
         } else if latest {
-            Some(state_pill("Latest", Octicon::Tag, t.pr_open_icon, cx))
+            Some(state_pill(
+                crate::tr("Latest"),
+                Octicon::Tag,
+                t.pr_open_icon,
+                cx,
+            ))
         } else {
             None
         };
@@ -58,12 +68,16 @@ impl ReleaseView {
         if !row.author.is_empty() {
             meta.push_str(&row.author);
             meta.push_str(if row.draft {
-                " drafted this"
+                crate::tr(" drafted this")
             } else {
-                " released this"
+                crate::tr(" released this")
             });
         } else {
-            meta.push_str(if row.draft { "Drafted" } else { "Released" });
+            meta.push_str(if row.draft {
+                crate::tr("Drafted")
+            } else {
+                crate::tr("Released")
+            });
         }
         if !when.is_empty() {
             meta.push(' ');
@@ -72,7 +86,7 @@ impl ReleaseView {
         let body = if row.body.trim().is_empty() {
             div()
                 .text_color(t.text_secondary)
-                .child("No release notes.")
+                .child(crate::tr("No release notes."))
                 .into_any_element()
         } else {
             // `1333-markdown-math`
@@ -109,7 +123,7 @@ impl ReleaseView {
                             .child(row.display_name().to_string()),
                     )
                     .child(
-                        button("release-view-on-github", "View on GitHub", cx).on_click(
+                        button("release-view-on-github", crate::tr("View on GitHub"), cx).on_click(
                             move |_, _, cx| Dispatcher::open_release_on_github(id, release, cx),
                         ),
                     ),
@@ -150,7 +164,7 @@ impl ReleaseView {
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
                         .pb(SPACING_THIRD())
-                        .child("Assets"),
+                        .child(crate::tr("Assets")),
                 )
                 .children(row.assets.iter().enumerate().map(|(ix, asset)| {
                     let url = asset.url.clone();
@@ -158,11 +172,12 @@ impl ReleaseView {
                         ("release-asset", ix),
                         Octicon::Package,
                         asset.name.clone(),
-                        Some(format!(
+                        Some(crate::tr_format!(
                             "{} • {} download{}",
+                            "{} • 下载 {} 次{}",
                             github_list::human_size(asset.size),
                             asset.downloads,
-                            if asset.downloads == 1 { "" } else { "s" }
+                            crate::plural_suffix(asset.downloads != 1)
                         )),
                         move |cx| Dispatcher::open_url(&url, cx),
                         cx,
@@ -172,7 +187,7 @@ impl ReleaseView {
                     asset_row(
                         "release-source-tarball",
                         Octicon::FileCode,
-                        "Source code (tar.gz)".to_string(),
+                        crate::tr("Source code (tar.gz)").to_string(),
                         None,
                         move |cx| Dispatcher::open_url(&url, cx),
                         cx,
@@ -270,7 +285,7 @@ impl Render for ReleaseView {
                 .justify_center()
                 .text_color(t.text_secondary)
                 .child(if loaded {
-                    "Select a release to see it here"
+                    crate::tr("Select a release to see it here")
                 } else {
                     ""
                 })

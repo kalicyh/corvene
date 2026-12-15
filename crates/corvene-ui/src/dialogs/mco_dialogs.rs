@@ -72,7 +72,7 @@ impl McoDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+        let filter = cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Filter")));
         cx.observe(&filter, |_, _, cx| cx.notify()).detach();
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
         // `FilterList` autofocuses its filter box
@@ -193,14 +193,16 @@ impl McoDialog {
                     Octicon::DotFill,
                     t.color_modified,
                     div()
-                        .child("Checking for ability to rebase automatically…")
+                        .child(crate::tr("Checking for ability to rebase automatically…"))
                         .into_any_element(),
                 ),
                 Some(p) if !p.valid => (
                     Octicon::X,
                     t.color_deleted,
                     div()
-                        .child("Unable to start rebase. Check you have chosen a valid branch.")
+                        .child(crate::tr(
+                            "Unable to start rebase. Check you have chosen a valid branch.",
+                        ))
                         .into_any_element(),
                 ),
                 Some(p) => {
@@ -301,7 +303,7 @@ impl McoDialog {
             .children(status)
             .child(split_button(
                 "rebase-start",
-                "Rebase",
+                crate::tr("Rebase"),
                 !can_start,
                 move |_, cx| {
                     let Some(base) = base_for_ok.clone() else {
@@ -315,7 +317,7 @@ impl McoDialog {
         dialog_framed(
             "dialog-rebase-branch",
             title,
-            format!("Rebase {current}"),
+            crate::tr_format!("Rebase {current}", "变基 {current}"),
             content,
             DialogFrame {
                 header_border: false,
@@ -388,16 +390,22 @@ impl McoDialog {
             cx,
         );
         let plural = if commit_count > 1 {
-            "commits"
+            crate::tr("commits")
         } else {
-            "commit"
+            crate::tr("commit")
         };
         let ok_label: String = if no_results {
             mac_or("Cherry-pick to New Branch", "Cherry-pick to new branch").to_string()
         } else {
             match &selected {
-                Some(branch) => format!("Cherry-pick {commit_count} {plural} to {branch}…"),
-                None => format!("Cherry-pick {commit_count} {plural}"),
+                Some(branch) => crate::tr_format!(
+                    "Cherry-pick {commit_count} {plural} to {branch}…",
+                    "拣选 {commit_count} 个{plural}到 {branch}…"
+                ),
+                None => crate::tr_format!(
+                    "Cherry-pick {commit_count} {plural}",
+                    "拣选 {commit_count} 个{plural}"
+                ),
             }
         };
         let selected_is_current = match &source {
@@ -416,11 +424,17 @@ impl McoDialog {
             .child(list);
         let title = div()
             .font_weight(FontWeight::SEMIBOLD)
-            .child(format!("Cherry-pick {commit_count} {plural} to a branch"));
+            .child(crate::tr_format!(
+                "Cherry-pick {commit_count} {plural} to a branch",
+                "拣选 {commit_count} 个{plural}到分支"
+            ));
         dialog_with_title(
             "dialog-cherry-pick",
             title,
-            format!("Cherry-pick {commit_count} {plural} to a branch"),
+            crate::tr_format!(
+                "Cherry-pick {commit_count} {plural} to a branch",
+                "拣选 {commit_count} 个{plural}到分支"
+            ),
             content,
             vec![DialogButton {
                 id: "cherry-pick-ok",
@@ -464,9 +478,8 @@ impl McoDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(format!("Are you sure you want to {lower}?"))
-            .child(format!(
-                "At the end of the {lower} flow, Corvene will enable you to force push the branch to update the upstream branch. Force pushing will alter the history on the remote and potentially cause problems for others collaborating on this branch."
+            .child(crate::tr_format!("Are you sure you want to {lower}?", "确定要开始{lower}吗？"))
+            .child(crate::tr_format!("At the end of the {lower} flow, Corvene will enable you to force push the branch to update the upstream branch. Force pushing will alter the history on the remote and potentially cause problems for others collaborating on this branch.", "{lower} 流程结束后，Corvene 会允许你强制推送此分支以更新上游分支。强制推送会改写远端历史，并可能影响此分支上的其他协作者。"
             ))
             .child(
                 div()
@@ -481,28 +494,28 @@ impl McoDialog {
                         cx.notify();
                     }))
                     .child(checkbox("force-push-dont-ask-box", dont_ask, false, cx))
-                    .child("Do not show this message again"),
+                    .child(crate::tr("Do not show this message again")),
             );
         dialog_with_kind(
             "dialog-warn-force-push",
             DialogKind::Warning,
             if IS_MAC {
-                format!("{label} Will Require Force Push")
+                crate::tr_format!("{label} Will Require Force Push", "{label}需要强制推送")
             } else {
-                format!("{label} will require force push")
+                crate::tr_format!("{label} will require force push", "{label}需要强制推送")
             },
             content,
             OkCancelButtonGroup {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "force-push-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "force-push-begin",
-                    label: format!("Begin {label}").into(),
+                    label: crate::tr_format!("Begin {label}", "开始{label}").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::begin_after_force_push_warning(repo, !dont_ask, cx)
@@ -564,17 +577,18 @@ impl McoDialog {
                             .pl(SPACING())
                             .flex()
                             .flex_col()
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::BOLD)
-                                    .child(format!("Commit {} of {}", p.position, p.total)),
-                            )
+                            .child(div().font_weight(FontWeight::BOLD).child(crate::tr_format!(
+                                "Commit {} of {}",
+                                "提交 {0} / {1}",
+                                p.position,
+                                p.total
+                            )))
                             .child(div().child(p.current_summary.clone())),
                     ),
             );
         dialog(
             "dialog-mco-progress",
-            format!("{} in progress", mco.kind().label()),
+            crate::tr_format!("{} in progress", "{0}进行中", mco.kind().label()),
             content,
             Vec::new(),
             |_, _| {},
@@ -655,12 +669,14 @@ impl McoDialog {
                     .flex_row()
                     .min_w_0()
                     .gap(SPACING_HALF())
-                    .child(
-                        div()
-                            .flex_none()
-                            .font_weight(FontWeight::BOLD)
-                            .child(format!("Commit {} of {}:", p.position, p.total)),
-                    )
+                    .child(div().flex_none().font_weight(FontWeight::BOLD).child(
+                        crate::tr_format!(
+                            "Commit {} of {}:",
+                            "第 {} 个提交，共 {} 个",
+                            p.position,
+                            p.total
+                        ),
+                    ))
                     .child(div().truncate().child(p.current_summary.clone())),
             );
         }
@@ -681,10 +697,11 @@ impl McoDialog {
                     .gap(SPACING_HALF())
                     .child(octicon(Octicon::Check, t.color_new))
                     .child(if conflicted_count == 0 {
-                        "All conflicted files have been resolved.".to_string()
+                        crate::tr("All conflicted files have been resolved.").to_string()
                     } else {
-                        format!(
+                        crate::tr_format!(
                             "{resolved_count} conflicted {} been resolved.",
+                            "已解决 {resolved_count} 个冲突{}。",
                             if resolved_count == 1 {
                                 "file has"
                             } else {
@@ -703,7 +720,11 @@ impl McoDialog {
                     .items_center()
                     .py(SPACING())
                     .child(green_circle(cx))
-                    .child(div().pl(SPACING()).child("All conflicts resolved")),
+                    .child(
+                        div()
+                            .pl(SPACING())
+                            .child(crate::tr("All conflicts resolved")),
+                    ),
             );
         } else {
             // flag `839`: Resolve All ▾ next to the count (a choice per file,
@@ -718,8 +739,12 @@ impl McoDialog {
                 let items = vec![
                     MenuItem::new(
                         match &our {
-                            Some(b) if IS_MAC => format!("Resolve All Using {b}"),
-                            Some(b) => format!("Resolve all using {b}"),
+                            Some(b) if IS_MAC => {
+                                crate::tr_format!("Resolve All Using {b}", "全部采用 {b} 版本")
+                            }
+                            Some(b) => {
+                                crate::tr_format!("Resolve all using {b}", "全部采用 {b} 版本")
+                            }
                             None => mac_or("Resolve All Using Ours", "Resolve all using ours")
                                 .to_string(),
                         },
@@ -733,8 +758,12 @@ impl McoDialog {
                     ),
                     MenuItem::new(
                         match &their {
-                            Some(b) if IS_MAC => format!("Resolve All Using {b}"),
-                            Some(b) => format!("Resolve all using {b}"),
+                            Some(b) if IS_MAC => {
+                                crate::tr_format!("Resolve All Using {b}", "全部采用 {b} 版本")
+                            }
+                            Some(b) => {
+                                crate::tr_format!("Resolve all using {b}", "全部采用 {b} 版本")
+                            }
                             None => mac_or("Resolve All Using Theirs", "Resolve all using theirs")
                                 .to_string(),
                         },
@@ -747,7 +776,7 @@ impl McoDialog {
                         },
                     ),
                 ];
-                button("resolve-all", "Resolve All", cx)
+                button("resolve-all", crate::tr("Resolve All"), cx)
                     .gap(SPACING_HALF())
                     .child(octicon(Octicon::TriangleDown, t.secondary_button_text))
                     .on_click(cx.listener(move |_, ev: &ClickEvent, window, cx| {
@@ -768,9 +797,12 @@ impl McoDialog {
                                 .text_size(FONT_SIZE_MD())
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child(if conflicted_count == 1 {
-                                    "1 conflicted file".to_string()
+                                    crate::tr("1 conflicted file").to_string()
                                 } else {
-                                    format!("{conflicted_count} conflicted files")
+                                    crate::tr_format!(
+                                        "{conflicted_count} conflicted files",
+                                        "{conflicted_count} 个冲突文件"
+                                    )
                                 }),
                         )
                         .children(resolve_all),
@@ -812,13 +844,12 @@ impl McoDialog {
                         .items_center()
                         .child({
                             let workdir = workdir.clone();
-                            link_button("open-in-shell", "Open in command line,", cx).on_click(
-                                move |_, _, cx| {
+                            link_button("open-in-shell", crate::tr("Open in command line,"), cx)
+                                .on_click(move |_, _, cx| {
                                     if let Some(dir) = &workdir {
                                         Dispatcher::open_in_shell(dir, cx);
                                     }
-                                },
-                            )
+                                })
                         })
                         .child("\u{a0}your tool of choice, or close to resolve manually."),
                 );
@@ -828,8 +859,9 @@ impl McoDialog {
                 div()
                     .mt(SPACING())
                     .text_color(cx.ghd().text_secondary)
-                    .child(format!(
+                    .child(crate::tr_format!(
                         "Closing this dialog keeps the {} in progress: resume it from the banner.",
+                        "关闭对话框后将保留{}的进度，可从横幅中继续。",
                         kind.lower()
                     )),
             );
@@ -837,19 +869,22 @@ impl McoDialog {
         let can_continue = conflicted_count == 0;
         dialog(
             "dialog-conflicts",
-            format!("Resolve conflicts before {label}"),
+            crate::tr_format!(
+                "Resolve conflicts before {label}",
+                "请先解决冲突，再继续{label}"
+            ),
             content,
             vec![
                 DialogButton {
                     id: "conflicts-abort",
-                    label: format!("Abort {label}").into(),
+                    label: crate::tr_format!("Abort {label}", "中止{label}").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(move |_, cx| Dispatcher::request_abort_mco(repo, cx)),
                 },
                 DialogButton {
                     id: "conflicts-continue",
-                    label: format!("Continue {label}").into(),
+                    label: crate::tr_format!("Continue {label}", "继续{label}").into(),
                     primary: true,
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
@@ -887,30 +922,33 @@ impl McoDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(format!(
-                "Do you want to keep this {} in progress? You can resolve the conflicts in \
-                 your own tools and continue from the banner.",
+            .child(crate::tr_format!("Do you want to keep this {} in progress? You can resolve the conflicts in \
+                 your own tools and continue from the banner.", "要保留此次{}的进度吗？可以在其他工具中解决冲突，然后从横幅中继续。",
                 kind.lower()
             ))
             .child(
-                "Aborting takes you back to the original branch state and discards the conflicts you have already resolved.",
+                crate::tr("Aborting takes you back to the original branch state and discards the conflicts you have already resolved."),
             );
         let label = kind.label();
         dialog(
             "dialog-confirm-close-conflicts",
             if IS_MAC {
-                format!("Keep {label} in Progress?")
+                crate::tr_format!("Keep {label} in Progress?", "保留{label}的进度？")
             } else {
-                format!("Keep {} in progress?", label.to_lowercase())
+                crate::tr_format!(
+                    "Keep {} in progress?",
+                    "保留{}的进度？",
+                    label.to_lowercase()
+                )
             },
             content,
             vec![
                 DialogButton {
                     id: "close-conflicts-abort",
                     label: if IS_MAC {
-                        format!("Abort {label}")
+                        crate::tr_format!("Abort {label}", "中止{label}")
                     } else {
-                        format!("Abort {}", label.to_lowercase())
+                        crate::tr_format!("Abort {}", "中止{0}", label.to_lowercase())
                     }
                     .into(),
                     primary: false,
@@ -946,33 +984,37 @@ impl McoDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(format!("Are you sure you want to abort this {}?", kind.lower()))
+            .child(crate::tr_format!("Are you sure you want to abort this {}?", "确定要中止此次{0}吗？", kind.lower()))
             .child(
-                "This will take you back to the original branch state and the conflicts you have already resolved will be discarded.",
+                crate::tr("This will take you back to the original branch state and the conflicts you have already resolved will be discarded."),
             );
         dialog_with_kind(
             "dialog-confirm-abort",
             DialogKind::Warning,
             if IS_MAC {
-                format!("Confirm Abort {}", kind.label())
+                crate::tr_format!("Confirm Abort {}", "确认中止{0}", kind.label())
             } else {
-                format!("Confirm abort {}", kind.label().to_lowercase())
+                crate::tr_format!(
+                    "Confirm abort {}",
+                    "确认中止{0}",
+                    kind.label().to_lowercase()
+                )
             },
             content,
             OkCancelButtonGroup {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "abort-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "abort-ok",
                     label: if IS_MAC {
-                        format!("Abort {}", kind.label())
+                        crate::tr_format!("Abort {}", "中止{0}", kind.label())
                     } else {
-                        format!("Abort {}", kind.label().to_lowercase())
+                        crate::tr_format!("Abort {}", "中止{0}", kind.label().to_lowercase())
                     }
                     .into(),
                     disabled: false,
@@ -1060,15 +1102,28 @@ fn side_label(entry: corvene_core::GitStatusEntry, branch: Option<&str>, resolve
     use corvene_core::GitStatusEntry as E;
     let suffix = branch.map(|b| format!(" from {b}")).unwrap_or_default();
     match (entry, resolved) {
-        (E::Added, false) => format!("Use the added file{suffix}"),
-        (E::Added, true) => format!("Using the added file{suffix}"),
-        (E::Deleted, false) => format!(
+        (E::Added, false) => {
+            crate::tr_format!("Use the added file{suffix}", "使用新增文件{suffix}")
+        }
+        (E::Added, true) => {
+            crate::tr_format!("Using the added file{suffix}", "正在使用新增文件{suffix}")
+        }
+        (E::Deleted, false) => crate::tr_format!(
             "Do not include this file{}",
+            "不包含此文件{}",
             branch.map(|b| format!(" on {b}")).unwrap_or_default()
         ),
-        (E::Deleted, true) => format!("Using the deleted file{suffix}"),
-        (_, false) => format!("Use the modified file{suffix}"),
-        (_, true) => format!("Using the modified file{suffix}"),
+        (E::Deleted, true) => crate::tr_format!(
+            "Using the deleted file{suffix}",
+            "正在使用已删除文件的版本{suffix}"
+        ),
+        (_, false) => {
+            crate::tr_format!("Use the modified file{suffix}", "使用修改后的文件{suffix}")
+        }
+        (_, true) => crate::tr_format!(
+            "Using the modified file{suffix}",
+            "正在使用修改后的文件{suffix}"
+        ),
     }
 }
 
@@ -1129,10 +1184,10 @@ fn unmerged_file_row(
     if !unresolved {
         // resolved: status line + Undo (manual) + green check
         let summary = match (resolution, status.conflict_markers) {
-            (_, Some(0)) => "No conflicts remaining".to_string(),
+            (_, Some(0)) => crate::tr("No conflicts remaining").to_string(),
             (Some(ManualConflictResolution::Ours), _) => side_label(status.us(), our, true),
             (Some(ManualConflictResolution::Theirs), _) => side_label(status.them(), their, true),
-            _ => "No conflicts remaining".to_string(),
+            _ => crate::tr("No conflicts remaining").to_string(),
         };
         let show_undo = summary != "No conflicts remaining";
         let undo_path = file.path.clone();
@@ -1149,7 +1204,7 @@ fn unmerged_file_row(
                 d.child(
                     button(
                         SharedString::from(format!("undo-{}", file.path)),
-                        "Undo",
+                        crate::tr("Undo"),
                         cx,
                     )
                     .mr(SPACING_HALF())
@@ -1176,9 +1231,9 @@ fn unmerged_file_row(
                         .text_size(FONT_SIZE_SM())
                         .text_color(t.color_conflicted)
                         .child(if conflicts == 1 {
-                            "1 conflict".to_string()
+                            crate::tr("1 conflict").to_string()
                         } else {
-                            format!("{conflicts} conflicts")
+                            crate::tr_format!("{conflicts} conflicts", "{conflicts} 个冲突")
                         }),
                 ),
             )
@@ -1192,7 +1247,7 @@ fn unmerged_file_row(
                         d.child(
                             button(
                                 SharedString::from(format!("resolve-in-app-{}", file.path)),
-                                "Resolve",
+                                crate::tr("Resolve"),
                                 cx,
                             )
                             .mr(SPACING_HALF())
@@ -1204,7 +1259,7 @@ fn unmerged_file_row(
                     .child(
                         button(
                             SharedString::from(format!("open-editor-{}", file.path)),
-                            "Open in editor",
+                            crate::tr("Open in editor"),
                             cx,
                         )
                         .rounded_tr(zpx(0.))
@@ -1252,13 +1307,13 @@ fn unmerged_file_row(
                                     let p2 = p.clone();
                                     let absolute = p.to_string_lossy().into_owned();
                                     menu_items.push(MenuItem::new(
-                                        labels::OPEN_WITH_DEFAULT_PROGRAM,
+                                        crate::tr(labels::OPEN_WITH_DEFAULT_PROGRAM),
                                         move |_, cx| {
                                             cx.open_with_system(&p);
                                         },
                                     ));
                                     menu_items.push(MenuItem::new(
-                                        labels::REVEAL_IN_FILE_MANAGER,
+                                        crate::tr(labels::REVEAL_IN_FILE_MANAGER),
                                         move |_, cx| {
                                             Dispatcher::show_in_finder(&p2, cx);
                                         },
@@ -1268,7 +1323,7 @@ fn unmerged_file_row(
                                         let relative = rel_path.clone();
                                         menu_items.push(MenuItem::separator());
                                         menu_items.push(MenuItem::new(
-                                            labels::COPY_FILE_PATH,
+                                            crate::tr(labels::COPY_FILE_PATH),
                                             move |_, cx| {
                                                 cx.write_to_clipboard(ClipboardItem::new_string(
                                                     absolute.clone(),
@@ -1276,7 +1331,7 @@ fn unmerged_file_row(
                                             },
                                         ));
                                         menu_items.push(MenuItem::new(
-                                            labels::COPY_RELATIVE_FILE_PATH,
+                                            crate::tr(labels::COPY_RELATIVE_FILE_PATH),
                                             move |_, cx| {
                                                 cx.write_to_clipboard(ClipboardItem::new_string(
                                                     relative.clone(),
@@ -1298,15 +1353,17 @@ fn unmerged_file_row(
         None => {
             // manual conflict (binary / deleted on one side): Resolve ▾
             let deleted_on = if status.us() == corvene_core::GitStatusEntry::Deleted {
-                Some(our.unwrap_or("target branch"))
+                Some(our.unwrap_or(crate::tr("target branch")))
             } else if status.them() == corvene_core::GitStatusEntry::Deleted {
-                Some(their.unwrap_or("target branch"))
+                Some(their.unwrap_or(crate::tr("target branch")))
             } else {
                 None
             };
             let text = match deleted_on {
-                Some(b) => format!("File does not exist on {b}."),
-                None => "Manual conflict".to_string(),
+                Some(b) => {
+                    crate::tr_format!("File does not exist on {b}.", "文件在 {b} 上不存在。")
+                }
+                None => crate::tr("Manual conflict").to_string(),
             };
             let items = resolution_items();
             row.child(
@@ -1320,7 +1377,7 @@ fn unmerged_file_row(
             .child(
                 button(
                     SharedString::from(format!("resolve-{}", file.path)),
-                    "Resolve",
+                    crate::tr("Resolve"),
                     cx,
                 )
                 .gap(SPACING_HALF())
@@ -1440,8 +1497,7 @@ impl Render for LocalChangesOverwrittenDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(format!(
-                "Unable to {} when changes are present on your branch.{}",
+            .child(crate::tr_format!("Unable to {} when changes are present on your branch.{}", "分支上存在更改，无法执行{0}。{1}",
                 self.retry.name(),
                 if self.files.is_empty() {
                     ""
@@ -1470,8 +1526,7 @@ impl Render for LocalChangesOverwrittenDialog {
                                 .map(|f| div().truncate().child(f.clone())),
                         )
                         .when(self.files.len() > MAX_OVERWRITTEN_LISTED, |d| {
-                            d.child(format!(
-                                "and {} more",
+                            d.child(crate::tr_format!("and {} more", "以及另外 {} 个",
                                 self.files.len() - MAX_OVERWRITTEN_LISTED
                             ))
                         })
@@ -1479,16 +1534,16 @@ impl Render for LocalChangesOverwrittenDialog {
                 )
             })
             .when(!has_stash, |d| {
-                d.child("You can stash your changes now and recover them afterwards.")
+                d.child(crate::tr("You can stash your changes now and recover them afterwards."))
             })
             .when(add_to_stash, |d| {
                 d.child(
-                    "You can add your changes to the branch's stash now and recover them afterwards.",
+                    crate::tr("You can add your changes to the branch's stash now and recover them afterwards."),
                 )
             });
         let mut buttons = vec![DialogButton {
             id: "overwritten-close",
-            label: "Close".into(),
+            label: crate::tr("Close").into(),
             primary: has_stash && !add_to_stash,
             disabled: false,
             on_click: Box::new(close),
@@ -1535,7 +1590,7 @@ impl Render for LocalChangesOverwrittenDialog {
         dialog_with_kind(
             "dialog-local-changes-overwritten",
             DialogKind::Error,
-            "Error",
+            crate::tr("Error"),
             content,
             buttons,
             close,
@@ -1575,7 +1630,7 @@ impl SquashCommitMessageDialog {
         // the prefilled summary is the target's (`getSquashedCommitDescription`)
         let target_message = target_body.map(|body| (summary.clone(), body));
         let summary_state =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Summary (required)"));
+            cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Summary (required)")));
         summary_state.update(cx, |s, cx| s.set_value(summary, window, cx));
         // flag `107-taller-text-areas`: 12 lines instead of GHD's 6
         let rows = if AppState::global(cx)
@@ -1590,7 +1645,7 @@ impl SquashCommitMessageDialog {
         let description_state = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(rows)
-                .placeholder("Description")
+                .placeholder(crate::tr("Description"))
         });
         description_state.update(cx, |s, cx| s.set_value(description, window, cx));
         cx.observe(&summary_state, |_, _, cx| cx.notify()).detach();
@@ -1645,7 +1700,7 @@ impl Render for SquashCommitMessageDialog {
                     div().child(
                         link_button(
                             "squash-keep-target",
-                            "Use only the target commit's message",
+                            crate::tr("Use only the target commit's message"),
                             cx,
                         )
                         .on_click(cx.listener(
@@ -1663,10 +1718,10 @@ impl Render for SquashCommitMessageDialog {
         let title = if editing {
             mac_or("Edit Commit Message", "Edit commit message").to_string()
         } else {
-            format!("Squash {count} Commits")
+            crate::tr_format!("Squash {count} Commits", "压缩 {count} 个提交")
         };
         let ok_label = if editing {
-            "Save".to_string()
+            crate::tr("Save").to_string()
         } else {
             title.clone()
         };
@@ -1678,7 +1733,7 @@ impl Render for SquashCommitMessageDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "squash-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

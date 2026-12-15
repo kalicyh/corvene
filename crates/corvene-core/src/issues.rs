@@ -766,7 +766,7 @@ impl Dispatcher {
                     }
                 });
                 if let Some(err) = failed {
-                    Self::show_error("Could not load more comments", err, cx);
+                    Self::show_error(crate::i18n::tr("Could not load more comments"), err, cx);
                 }
             },
         );
@@ -791,7 +791,7 @@ impl Dispatcher {
         Self::issue_write(
             id,
             number,
-            "Could not comment",
+            crate::i18n::tr("Could not comment"),
             move |client, gh| {
                 let comment = client.create_issue_comment(&gh.owner, &gh.name, number, &body)?;
                 let issue = match change {
@@ -816,8 +816,8 @@ impl Dispatcher {
             id,
             number,
             match change {
-                IssueStateChange::Reopen => "Could not reopen the issue",
-                _ => "Could not close the issue",
+                IssueStateChange::Reopen => crate::i18n::tr("Could not reopen the issue"),
+                _ => crate::i18n::tr("Could not close the issue"),
             },
             move |client, gh| {
                 Ok(IssueWritten {
@@ -840,7 +840,7 @@ impl Dispatcher {
         Self::issue_write(
             id,
             number,
-            "Could not change the labels",
+            crate::i18n::tr("Could not change the labels"),
             move |client, gh| {
                 let update = IssueUpdate {
                     labels: Some(labels),
@@ -861,7 +861,7 @@ impl Dispatcher {
         Self::issue_write(
             id,
             number,
-            "Could not change the assignees",
+            crate::i18n::tr("Could not change the assignees"),
             move |client, gh| {
                 let update = IssueUpdate {
                     assignees: Some(assignees),
@@ -883,9 +883,9 @@ impl Dispatcher {
             id,
             number,
             if locked {
-                "Could not lock the conversation"
+                crate::i18n::tr("Could not lock the conversation")
             } else {
-                "Could not unlock the conversation"
+                crate::i18n::tr("Could not unlock the conversation")
             },
             move |client, gh| {
                 client.set_issue_locked(&gh.owner, &gh.name, number, locked)?;
@@ -915,7 +915,11 @@ impl Dispatcher {
             let host = Self::issues_target(id, cx)
                 .map(|gh| endpoint_host(&gh))
                 .unwrap_or_else(|| "GitHub".to_string());
-            Self::show_error(error_title, format!("Sign in to {host} first."), cx);
+            Self::show_error(
+                error_title,
+                crate::tr_format!("Sign in to {host} first.", "请先登录 {host}。"),
+                cx,
+            );
             return;
         };
         let started = Self::state(cx).update(cx, |s, cx| {
@@ -1063,8 +1067,8 @@ impl Dispatcher {
         };
         let Some((endpoint, token, _)) = Self::api_for_repository(id, &gh, cx) else {
             Self::show_error(
-                "Could not create issue",
-                format!("Sign in to {} first.", endpoint_host(&gh)),
+                crate::i18n::tr("Could not create issue"),
+                crate::tr_format!("Sign in to {} first.", "请先登录 {}。", endpoint_host(&gh)),
                 cx,
             );
             return;
@@ -1113,7 +1117,11 @@ impl Dispatcher {
                     // the `#` suggestions learn about it too
                     Self::refresh_issues(&gh_for_row, cx);
                 }
-                Err(err) => Self::show_error("Could not create issue", err.to_string(), cx),
+                Err(err) => Self::show_error(
+                    crate::i18n::tr("Could not create issue"),
+                    err.to_string(),
+                    cx,
+                ),
             },
         );
     }

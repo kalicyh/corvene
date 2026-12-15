@@ -344,7 +344,7 @@ pub(super) fn stage(
             return message(text);
         }
         if view.sound.failed && view.sound.pending == 0 {
-            return message("The sound could not be read.".into());
+            return message(crate::tr("The sound could not be read.").into());
         }
         let p = view
             .sound
@@ -373,29 +373,29 @@ pub(super) fn stage(
     let show_new = view.diff.current.is_some();
     let lanes: Vec<(Lane, &'static str, Option<Side>, f32)> = match mode {
         AudioDiffMode::Overlay if compares => vec![
-            (Lane::Both, "Old and new", None, 3.),
-            (Lane::Difference, "Difference", None, 1.),
+            (Lane::Both, crate::tr("Old and new"), None, 3.),
+            (Lane::Difference, crate::tr("Difference"), None, 1.),
         ],
         AudioDiffMode::Spectrogram => {
             let mut v = Vec::new();
             if show_old {
-                v.push((Lane::Spectrum(0), "Old", Some(Side::Old), 2.));
+                v.push((Lane::Spectrum(0), crate::tr("Old"), Some(Side::Old), 2.));
             }
             if show_new {
-                v.push((Lane::Spectrum(1), "New", Some(Side::New), 2.));
+                v.push((Lane::Spectrum(1), crate::tr("New"), Some(Side::New), 2.));
             }
             if compares {
-                v.push((Lane::Spectrum(2), "Difference", None, 1.));
+                v.push((Lane::Spectrum(2), crate::tr("Difference"), None, 1.));
             }
             v
         }
         _ => {
             let mut v = Vec::new();
             if show_old {
-                v.push((Lane::Wave(Side::Old), "Old", Some(Side::Old), 1.));
+                v.push((Lane::Wave(Side::Old), crate::tr("Old"), Some(Side::Old), 1.));
             }
             if show_new {
-                v.push((Lane::Wave(Side::New), "New", Some(Side::New), 1.));
+                v.push((Lane::Wave(Side::New), crate::tr("New"), Some(Side::New), 1.));
             }
             v
         }

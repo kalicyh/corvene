@@ -315,9 +315,9 @@ impl Render for PublishRepositoryDialog {
                     .justify_between()
                     .gap(SPACING())
                     .child(div().flex_1().child(if enterprise {
-                        "If you are using GitHub Enterprise at work, sign in to it to get access to your repositories."
+                        crate::tr("If you are using GitHub Enterprise at work, sign in to it to get access to your repositories.")
                     } else {
-                        "Sign in to your GitHub.com account to access your repositories."
+                        crate::tr("Sign in to your GitHub.com account to access your repositories.")
                     }))
                     .child(
                         primary_button("publish-sign-in", mac_or("Sign In", "Sign in"), false, cx).on_click(
@@ -333,13 +333,16 @@ impl Render for PublishRepositoryDialog {
             }
             Some(_) => {
                 let private = self.private;
-                let org_label = self.org.clone().unwrap_or_else(|| "None".to_string());
+                let org_label = self
+                    .org
+                    .clone()
+                    .unwrap_or_else(|| crate::tr("None").to_string());
                 let orgs = self.orgs.clone();
                 let team_label = self
                     .team
                     .as_ref()
                     .map(|(_, name)| name.clone())
-                    .unwrap_or_else(|| "None".to_string());
+                    .unwrap_or_else(|| crate::tr("None").to_string());
                 let teams = if teams_on && self.org.is_some() {
                     self.teams.clone()
                 } else {
@@ -361,7 +364,7 @@ impl Render for PublishRepositoryDialog {
                         .flex()
                         .flex_col()
                         .gap(SPACING_HALF())
-                        .child("Account")
+                        .child(crate::tr("Account"))
                         .child(crate::widgets::select_button(
                             "publish-account",
                             current.map(|l| format!("@{l}")).unwrap_or_default(),
@@ -392,7 +395,7 @@ impl Render for PublishRepositoryDialog {
                             .flex()
                             .flex_col()
                             .gap(SPACING_HALF())
-                            .child("Name")
+                            .child(crate::tr("Name"))
                             .child(text_box("publish-name", &self.name, None, window, cx)),
                     )
                     .when(
@@ -408,7 +411,10 @@ impl Render for PublishRepositoryDialog {
                                     .text_size(FONT_SIZE_SM())
                                     .text_color(t.text_secondary)
                                     .child(octicon(Octicon::Alert, t.dialog_warning))
-                                    .child(format!("Will be created as {name}")),
+                                    .child(crate::tr_format!(
+                                        "Will be created as {name}",
+                                        "将创建为 {name}"
+                                    )),
                             )
                         },
                     )
@@ -417,7 +423,7 @@ impl Render for PublishRepositoryDialog {
                             .flex()
                             .flex_col()
                             .gap(SPACING_HALF())
-                            .child("Description")
+                            .child(crate::tr("Description"))
                             .child(text_box(
                                 "publish-description",
                                 &self.description,
@@ -439,7 +445,7 @@ impl Render for PublishRepositoryDialog {
                                 cx.notify();
                             }))
                             .child(checkbox("publish-private-box", private, false, cx))
-                            .child("Keep this code private"),
+                            .child(crate::tr("Keep this code private")),
                     )
                     .when(!orgs.is_empty(), |d| {
                         d.child(
@@ -447,7 +453,7 @@ impl Render for PublishRepositoryDialog {
                                 .flex()
                                 .flex_col()
                                 .gap(SPACING_HALF())
-                                .child("Organization")
+                                .child(crate::tr("Organization"))
                                 .child(
                                     button("publish-org", "", cx)
                                         .w_full()
@@ -458,15 +464,16 @@ impl Render for PublishRepositoryDialog {
                                             t.secondary_button_text,
                                         ))
                                         .on_click(move |ev: &ClickEvent, window, cx| {
-                                            let mut items = vec![MenuItem::new("None", {
-                                                let weak = weak.clone();
-                                                move |_, cx| {
-                                                    weak.update(cx, |this, cx| {
-                                                        this.set_org(None, cx)
-                                                    })
-                                                    .ok();
-                                                }
-                                            })];
+                                            let mut items =
+                                                vec![MenuItem::new(crate::tr("None"), {
+                                                    let weak = weak.clone();
+                                                    move |_, cx| {
+                                                        weak.update(cx, |this, cx| {
+                                                            this.set_org(None, cx)
+                                                        })
+                                                        .ok();
+                                                    }
+                                                })];
                                             for org in &orgs {
                                                 let org = org.clone();
                                                 let weak = weak.clone();
@@ -496,7 +503,7 @@ impl Render for PublishRepositoryDialog {
                                 .flex()
                                 .flex_col()
                                 .gap(SPACING_HALF())
-                                .child("Team")
+                                .child(crate::tr("Team"))
                                 .child(
                                     button("publish-team", "", cx)
                                         .w_full()
@@ -507,16 +514,17 @@ impl Render for PublishRepositoryDialog {
                                             t.secondary_button_text,
                                         ))
                                         .on_click(move |ev: &ClickEvent, window, cx| {
-                                            let mut items = vec![MenuItem::new("None", {
-                                                let weak = weak.clone();
-                                                move |_, cx| {
-                                                    weak.update(cx, |this, cx| {
-                                                        this.team = None;
-                                                        cx.notify();
-                                                    })
-                                                    .ok();
-                                                }
-                                            })];
+                                            let mut items =
+                                                vec![MenuItem::new(crate::tr("None"), {
+                                                    let weak = weak.clone();
+                                                    move |_, cx| {
+                                                        weak.update(cx, |this, cx| {
+                                                            this.team = None;
+                                                            cx.notify();
+                                                        })
+                                                        .ok();
+                                                    }
+                                                })];
                                             for team in &teams {
                                                 let team = team.clone();
                                                 let weak = weak.clone();
@@ -553,7 +561,7 @@ impl Render for PublishRepositoryDialog {
             .child(div().p(SPACING_DOUBLE()).child(body));
         let mut buttons = vec![DialogButton {
             id: "publish-cancel",
-            label: "Cancel".into(),
+            label: crate::tr("Cancel").into(),
             primary: false,
             disabled: false,
             on_click: Box::new(close),
@@ -570,7 +578,7 @@ impl Render for PublishRepositoryDialog {
             buttons.push(DialogButton {
                 id: "publish-ok",
                 label: if publishing {
-                    "Publishing…".into()
+                    crate::tr("Publishing…").into()
                 } else {
                     mac_or("Publish Repository", "Publish repository").into()
                 },
@@ -626,13 +634,13 @@ impl Render for PushNeedsPullDialog {
             destructive: false,
             cancel: GroupButtonSpec {
                 id: "needs-pull-cancel",
-                label: "Cancel".into(),
+                label: crate::tr("Cancel").into(),
                 disabled: false,
                 on_click: Box::new(close),
             },
             ok: GroupButtonSpec {
                 id: "needs-pull-fetch",
-                label: "Fetch".into(),
+                label: crate::tr("Fetch").into(),
                 disabled: false,
                 on_click: Box::new(move |_, cx| {
                     Dispatcher::close_popup(cx);
@@ -667,7 +675,7 @@ impl Render for PushNeedsPullDialog {
             DialogKind::Warning,
             mac_or("Newer Commits on Remote", "Newer commits on remote"),
             div().child(
-                "Corvene is unable to push commits to this branch because there are commits on the remote that are not present on your local branch. Fetch these new commits before pushing in order to reconcile them with your local commits.",
+                crate::tr("Corvene is unable to push commits to this branch because there are commits on the remote that are not present on your local branch. Fetch these new commits before pushing in order to reconcile them with your local commits."),
             ),
             buttons,
             // nothing focusable in the text: GHD focuses Fetch
@@ -710,9 +718,9 @@ impl Render for ConfirmForcePushDialog {
             .flex_col()
             .gap(SPACING())
             .child(paragraph(vec![
-                "A force push will rewrite history on ".into(),
+                crate::tr("A force push will rewrite history on ").into(),
                 code_ref(self.upstream.clone(), cx).into_any_element().into(),
-                ". Any collaborators working on this branch will need to reset their own local branch to match the history of the remote.".into(),
+                crate::tr(". Any collaborators working on this branch will need to reset their own local branch to match the history of the remote.").into(),
             ]))
             .child(
                 div()
@@ -727,24 +735,24 @@ impl Render for ConfirmForcePushDialog {
                         cx.notify();
                     }))
                     .child(checkbox("force-push-dont-ask-box", dont_ask, false, cx))
-                    .child("Do not show this message again"),
+                    .child(crate::tr("Do not show this message again")),
             );
         dialog_with_kind(
             "dialog-confirm-force-push",
             DialogKind::Warning,
-            "Are you sure you want to force push?",
+            crate::tr("Are you sure you want to force push?"),
             content,
             OkCancelButtonGroup {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "force-push-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "force-push-ok",
-                    label: "I'm sure".into(),
+                    label: crate::tr("I'm sure").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         if dont_ask {
@@ -832,36 +840,36 @@ impl Render for GenericGitAuthDialog {
             .gap(SPACING())
             .child({
                 let mut parts: Vec<Inline> = vec![
-                    "We were unable to authenticate with ".into(),
+                    crate::tr("We were unable to authenticate with ").into(),
                     code_ref(self.remote_url.clone(), cx).into_any_element().into(),
                 ];
                 match &self.fixed_username {
                     Some(u) => {
-                        parts.push(". Please enter the password for the user ".into());
+                        parts.push(crate::tr(". Please enter the password for the user ").into());
                         parts.push(code_ref(u.clone(), cx).into_any_element().into());
-                        parts.push(" to try again.".into());
+                        parts.push(crate::tr(" to try again.").into());
                     }
                     None => parts
-                        .push(". Please enter your username and password to try again.".into()),
+                        .push(crate::tr(". Please enter your username and password to try again.").into()),
                 }
                 paragraph(parts)
             })
             .when(self.fixed_username.is_none(), |d| {
                 d.child(labeled(
-                    "Username",
+                    crate::tr("Username"),
                     text_box("auth-username", &self.username, None, window, cx),
                     cx,
                 ))
             })
             .child(labeled(
-                "Password",
+                crate::tr("Password"),
                 password_text_box("auth-password", &self.password, window, cx),
                 cx,
             ))
             .child(
                 paragraph(vec![
-                    "Depending on your repository's hosting service, you might need to use a Personal Access Token (PAT) as your password. Learn more about creating a PAT in the ".into(),
-                    link_button("auth-docs", "integration docs", cx)
+                    crate::tr("Depending on your repository's hosting service, you might need to use a Personal Access Token (PAT) as your password. Learn more about creating a PAT in the ").into(),
+                    link_button("auth-docs", crate::tr("integration docs"), cx)
                         .on_click(|_, _, cx| {
                             Dispatcher::open_url(
                                 "https://github.com/desktop/desktop/tree/development/docs/integrations",
@@ -881,13 +889,13 @@ impl Render for GenericGitAuthDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "auth-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "auth-save",
-                    label: "Save and Retry".into(),
+                    label: crate::tr("Save and Retry").into(),
                     disabled,
                     on_click: Box::new(move |_, cx| {
                         if disabled {
@@ -946,17 +954,16 @@ impl Render for InitializeLfsDialog {
             .gap(SPACING())
             .child(paragraph(vec![
                 if plural {
-                    "The repositories use "
+                    crate::tr("The repositories use ")
                 } else {
-                    "This repository uses "
+                    crate::tr("This repository uses ")
                 }
                 .into(),
                 link_button("lfs-link", "Git LFS", cx)
                     .on_click(|_, _, cx| Dispatcher::open_url("https://git-lfs.github.com/", cx))
                     .into_any_element()
                     .into(),
-                format!(
-                    ". To contribute to {}, Git LFS must first be initialized. Would you like to do so now?",
+                crate::tr_format!(". To contribute to {}, Git LFS must first be initialized. Would you like to do so now?", "。参与 {} 的开发前必须初始化 Git LFS。要立即初始化吗？",
                     if plural { "them" } else { "it" }
                 )
                 .into(),
@@ -973,7 +980,7 @@ impl Render for InitializeLfsDialog {
             );
         dialog_with_frame(
             "dialog-initialize-lfs",
-            "Initialize Git LFS",
+            crate::tr("Initialize Git LFS"),
             content,
             vec![
                 DialogButton {
@@ -985,7 +992,7 @@ impl Render for InitializeLfsDialog {
                 },
                 DialogButton {
                     id: "lfs-init",
-                    label: "Initialize Git LFS".into(),
+                    label: crate::tr("Initialize Git LFS").into(),
                     primary: true,
                     disabled: false,
                     on_click: Box::new(move |_, cx| {

@@ -37,9 +37,10 @@ impl ConfirmCommitToDefaultBranchDialog {
 impl Render for ConfirmCommitToDefaultBranchDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let close = |_: &mut Window, cx: &mut App| Dispatcher::close_popup(cx);
-        let content = div().child(format!(
+        let content = div().child(crate::tr_format!(
             "You're about to commit directly to {}, the default branch. Are you sure you want \
              to commit?",
+            "即将直接提交到默认分支 {}。确定提交吗？",
             self.branch
         ));
         let (repo, summary, description, unknown) = (
@@ -51,19 +52,19 @@ impl Render for ConfirmCommitToDefaultBranchDialog {
         dialog_with_kind(
             "confirm-commit-to-default-branch",
             DialogKind::Warning,
-            "Commit to Default Branch",
+            crate::tr("Commit to Default Branch"),
             content,
             OkCancelButtonGroup {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "confirm-commit-to-default-branch-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "confirm-commit-to-default-branch-ok",
-                    label: "Commit".into(),
+                    label: crate::tr("Commit").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::close_popup(cx);

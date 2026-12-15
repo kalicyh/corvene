@@ -68,9 +68,9 @@ impl TestNotificationType {
     /// GHD `getTypeFriendlyName`
     pub fn friendly_name(self) -> &'static str {
         match self {
-            TestNotificationType::PullRequestReview => "Pull Request Review",
-            TestNotificationType::PullRequestComment => "Pull Request Comment",
-            TestNotificationType::ChecksFailed => "Pull Request Checks Failed",
+            TestNotificationType::PullRequestReview => crate::i18n::tr("Pull Request Review"),
+            TestNotificationType::PullRequestComment => crate::i18n::tr("Pull Request Comment"),
+            TestNotificationType::ChecksFailed => crate::i18n::tr("Pull Request Checks Failed"),
         }
     }
 }
@@ -143,7 +143,9 @@ impl PullRequestNotification {
             NotificationKind::PullRequestComment { comment } => {
                 format!("@{} commented on your pull request", comment.user.login)
             }
-            NotificationKind::ChecksFailed { .. } => "Pull Request checks failed".to_string(),
+            NotificationKind::ChecksFailed { .. } => {
+                crate::i18n::tr("Pull Request checks failed").to_string()
+            }
         }
     }
 
@@ -169,12 +171,13 @@ impl PullRequestNotification {
                     .filter(|c| c.conclusion == Some(CheckConclusion::Failure))
                     .count();
                 let plural = if failed == 1 {
-                    "check was"
+                    crate::i18n::tr("check was")
                 } else {
-                    "checks were"
+                    crate::i18n::tr("checks were")
                 };
-                format!(
+                crate::tr_format!(
                     "{} #{} ({})\n{failed} {plural} not successful.",
+                    "{} #{}（{}）\n有 {failed} 项{plural}未通过。",
                     pr.title,
                     pr.number,
                     short_sha(commit_sha)

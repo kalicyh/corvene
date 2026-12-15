@@ -1248,7 +1248,7 @@ impl Renderer<'_> {
             .child(octicon(Octicon::Image, t.md_fg_muted))
             .when(!image.alt.is_empty() || failed, |d| {
                 d.child(if image.alt.is_empty() {
-                    SharedString::from("Image")
+                    SharedString::from(crate::tr("Image"))
                 } else {
                     SharedString::from(image.alt.clone())
                 })

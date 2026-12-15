@@ -323,7 +323,7 @@ pub fn plain_folder_menu(
             mac_or("Copy Relative Folder Path", "Copy relative folder path"),
             move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(relative.clone())),
         ),
-        MenuItem::new(labels::REVEAL_IN_FILE_MANAGER, move |_, cx| {
+        MenuItem::new(crate::tr(labels::REVEAL_IN_FILE_MANAGER), move |_, cx| {
             Dispatcher::show_in_finder(&full, cx)
         }),
         MenuItem::separator(),
@@ -520,9 +520,9 @@ pub fn view_toggle_button(cx: &App) -> AnyElement {
     let t = cx.ghd();
     let tree = tree_mode(cx);
     let (icon, label) = if tree {
-        (Octicon::ListUnordered, "Show as List")
+        (Octicon::ListUnordered, crate::tr("Show as List"))
     } else {
-        (Octicon::FileDirectory, "Show as Tree")
+        (Octicon::FileDirectory, crate::tr("Show as Tree"))
     };
     let hover = t.text;
     let icon_color = t.text_secondary;

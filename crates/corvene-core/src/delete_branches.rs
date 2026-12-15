@@ -243,9 +243,9 @@ impl Dispatcher {
                 if !failures.is_empty() {
                     Self::show_error(
                         if failures.len() == 1 {
-                            "Could not delete a branch"
+                            crate::i18n::tr("Could not delete a branch")
                         } else {
-                            "Could not delete some branches"
+                            crate::i18n::tr("Could not delete some branches")
                         },
                         failure_summary(&failures),
                         cx,
@@ -276,7 +276,7 @@ impl Dispatcher {
         let count = branches.len();
         Self::run_history_op_then(
             id,
-            "Could not restore branches",
+            crate::i18n::tr("Could not restore branches"),
             move |git, workdir| {
                 for (branch, sha) in &branches {
                     corvene_git::create_branch(

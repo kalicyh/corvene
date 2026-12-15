@@ -102,10 +102,14 @@ pub fn summary<'a>(
         .text_size(FONT_SIZE_SM())
         .text_color(t.text_secondary)
         .child(octicon(Octicon::Shield, t.text_secondary))
-        .child("Owners:");
+        .child(crate::tr("Owners:"));
     let last = owners.len() - 1;
     for (ix, (owner, files, yours)) in owners.into_iter().enumerate() {
-        let noun = if files == 1 { "file" } else { "files" };
+        let noun = if files == 1 {
+            crate::tr("file")
+        } else {
+            crate::tr("files")
+        };
         let you = if yours { ", you" } else { "" };
         let sep = if ix < last { "," } else { "" };
         row = row.child(

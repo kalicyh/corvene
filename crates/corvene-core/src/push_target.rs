@@ -38,14 +38,19 @@ impl UpstreamMismatch {
     /// The tooltip of the push button and the branch list's arrow.
     pub fn describe(&self) -> String {
         if self.default {
-            format!(
+            crate::tr_format!(
                 "{} tracks {}, the remote's default branch: Push asks before sending its commits there.",
-                self.branch, self.upstream
+                "{} 跟踪远程仓库的默认分支 {}，推送到该分支前将询问你。",
+                self.branch,
+                self.upstream
             )
         } else {
-            format!(
+            crate::tr_format!(
                 "{} tracks {}: Push sends its commits to {}.",
-                self.branch, self.upstream, self.remote_branch
+                "{} 跟踪 {}，推送时会将提交发送到 {}。",
+                self.branch,
+                self.upstream,
+                self.remote_branch
             )
         }
     }
@@ -191,7 +196,7 @@ impl Dispatcher {
                     });
                     Self::push(id, false, Some(branch_done), cx);
                 }
-                Err(err) => Self::show_error("Could not publish branch", &err, cx),
+                Err(err) => Self::show_error(crate::i18n::tr("Could not publish branch"), &err, cx),
             });
         })
         .detach();

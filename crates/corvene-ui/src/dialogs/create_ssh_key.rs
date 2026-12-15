@@ -42,8 +42,8 @@ impl CreateSshKeyDialog {
                     .masked(true)
             })
         };
-        let passphrase = masked("Passphrase (optional)", window, cx);
-        let confirm = masked("Passphrase again", window, cx);
+        let passphrase = masked(crate::tr("Passphrase (optional)"), window, cx);
+        let confirm = masked(crate::tr("Passphrase again"), window, cx);
         let title = cx.new(|cx| {
             InputState::new(window, cx).default_value(corvene_core::ssh_keys::default_key_title())
         });
@@ -54,7 +54,12 @@ impl CreateSshKeyDialog {
             .read(cx)
             .accounts
             .iter()
-            .map(|a| (a.key(), format!("{} on {}", a.login, a.friendly_endpoint())))
+            .map(|a| {
+                (
+                    a.key(),
+                    crate::tr_format!("{} on {}", "{1} 上的 {0}", a.login, a.friendly_endpoint()),
+                )
+            })
             .collect();
         // `Account::key` is `endpoint|login` (`527-multiple-accounts`)
         accounts.sort_by_key(|(key, _)| {
@@ -135,8 +140,11 @@ impl Render for CreateSshKeyDialog {
             )
         });
         let upload_label = match self.accounts.first() {
-            Some((_, label)) if self.accounts.len() == 1 => format!("Add it to GitHub as {label}"),
-            _ => "Add it to GitHub".to_string(),
+            Some((_, label)) if self.accounts.len() == 1 => crate::tr_format!(
+                "Add it to GitHub as {label}",
+                "以 {label} 的名称添加到 GitHub"
+            ),
+            _ => crate::tr("Add it to GitHub").to_string(),
         };
         let content = div()
             .w(crate::theme::fit_width(440.))
@@ -144,11 +152,11 @@ impl Render for CreateSshKeyDialog {
             .flex_col()
             .gap(SPACING())
             .child(
-                "Creates ~/.ssh/id_ed25519, the key ssh uses for remotes with an SSH address \
-                 (git@…).",
+                crate::tr("Creates ~/.ssh/id_ed25519, the key ssh uses for remotes with an SSH address \
+                 (git@…)."),
             )
             .child(labeled(
-                "Passphrase",
+                crate::tr("Passphrase"),
                 password_text_box("create-ssh-key-passphrase", &self.passphrase, window, cx),
                 cx,
             ))
@@ -163,7 +171,7 @@ impl Render for CreateSshKeyDialog {
                     div()
                         .text_size(FONT_SIZE_SM())
                         .text_color(t.error)
-                        .child("The passphrases differ."),
+                        .child(crate::tr("The passphrases differ.")),
                 )
             })
             .when(!cfg!(windows) || passphrase.is_empty(), |d| {
@@ -171,9 +179,9 @@ impl Render for CreateSshKeyDialog {
                     "create-ssh-key-agent",
                     self.add_to_agent,
                     if cfg!(target_os = "macos") && !passphrase.is_empty() {
-                        "Add it to ssh-agent and its passphrase to the keychain"
+                        crate::tr("Add it to ssh-agent and its passphrase to the keychain")
                     } else {
-                        "Add it to ssh-agent"
+                        crate::tr("Add it to ssh-agent")
                     },
                     toggle(|this, on| this.add_to_agent = on, cx),
                     cx,
@@ -183,7 +191,7 @@ impl Render for CreateSshKeyDialog {
                 d.child(checkbox_row(
                     "create-ssh-key-keychain",
                     self.remember_in_keychain,
-                    "Use the keychain's passphrase after a restart (UseKeychain in ~/.ssh/config)",
+                    crate::tr("Use the keychain's passphrase after a restart (UseKeychain in ~/.ssh/config)"),
                     toggle(|this, on| this.remember_in_keychain = on, cx),
                     cx,
                 ))
@@ -199,7 +207,7 @@ impl Render for CreateSshKeyDialog {
                 .when_some(account_select, |d, select| d.child(select))
                 .when(self.upload, |d| {
                     d.child(labeled(
-                        "Title on GitHub",
+                        crate::tr("Title on GitHub"),
                         text_box("create-ssh-key-title", &self.title, None, window, cx),
                         cx,
                     ))
@@ -214,7 +222,7 @@ impl Render for CreateSshKeyDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "create-ssh-key-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
@@ -264,10 +272,9 @@ impl Render for SshKeyNeedsScopeDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(format!(
-                "Corvene's sign-in as {} may not add SSH keys to the account. Sign in again to \
+            .child(crate::tr_format!("Corvene's sign-in as {} may not add SSH keys to the account. Sign in again to \
                  allow it (the write:public_key permission); the key is added once you are \
-                 signed in.",
+                 signed in.", "Corvene 当前以 {} 登录，可能无权为账号添加 SSH 密钥。请重新登录并授予 write:public_key 权限，登录后将自动添加此密钥。",
                 self.login
             ));
         dialog(
@@ -278,7 +285,7 @@ impl Render for SshKeyNeedsScopeDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "ssh-key-needs-scope-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

@@ -25,7 +25,7 @@ impl SshKeyPassphraseDialog {
     pub fn new(path: PathBuf, wrong: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let passphrase = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Passphrase")
+                .placeholder(crate::tr("Passphrase"))
                 .masked(true)
         });
         cx.observe(&passphrase, |_, _, cx| cx.notify()).detach();
@@ -50,11 +50,11 @@ impl Render for SshKeyPassphraseDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(
+            .child(crate::tr(
                 "This key is protected by a passphrase. Corvene keeps its own copy without \
                  one, in storage no other application can read, so that fetches in the \
                  background can use it.",
-            )
+            ))
             .child(password_text_box(
                 "ssh-key-passphrase-input",
                 &self.passphrase,
@@ -66,24 +66,24 @@ impl Render for SshKeyPassphraseDialog {
                     div()
                         .text_size(FONT_SIZE_SM())
                         .text_color(t.error)
-                        .child("That passphrase did not open the key."),
+                        .child(crate::tr("That passphrase did not open the key.")),
                 )
             });
         dialog(
             "ssh-key-passphrase",
-            "SSH key passphrase",
+            crate::tr("SSH key passphrase"),
             content,
             OkCancelButtonGroup {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "ssh-key-passphrase-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(|_, cx| Dispatcher::close_popup(cx)),
                 },
                 ok: GroupButtonSpec {
                     id: "ssh-key-passphrase-ok",
-                    label: "Import".into(),
+                    label: crate::tr("Import").into(),
                     disabled: value.is_empty(),
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::close_popup(cx);

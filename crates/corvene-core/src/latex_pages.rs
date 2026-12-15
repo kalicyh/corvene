@@ -141,8 +141,12 @@ pub fn pages_diff(
     };
     let side = |blob: Option<&LatexBlob>, which: &str| -> Result<Option<ImageBlob>, String> {
         let Some(blob) = blob else { return Ok(None) };
-        let pdf = compile(engine, workdir, path, blob)
-            .map_err(|e| format!("The {which} version did not compile: {e}"))?;
+        let pdf = compile(engine, workdir, path, blob).map_err(|e| {
+            crate::tr_format!(
+                "The {which} version did not compile: {e}",
+                "{which}版本编译失败。{e}"
+            )
+        })?;
         Ok(Some(ImageBlob {
             bytes: pdf.as_ref().clone(),
             media_type: corvene_git::PDF_MEDIA_TYPE.to_string(),
@@ -278,9 +282,9 @@ fn compile_uncached(
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    let mut child = command
-        .spawn()
-        .map_err(|e| format!("the TeX engine did not start: {e}"))?;
+    let mut child = command.spawn().map_err(|e| {
+        crate::tr_format!("the TeX engine did not start: {e}", "TeX 引擎未启动。{e}")
+    })?;
     let started = Instant::now();
     loop {
         match child.try_wait() {

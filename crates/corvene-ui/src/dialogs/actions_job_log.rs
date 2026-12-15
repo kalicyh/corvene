@@ -74,7 +74,7 @@ impl ActionsJobLogDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search log"));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Search log")));
         cx.subscribe(&search, |this, input, ev: &InputEvent, cx| match ev {
             InputEvent::Change => {
                 let text = input.read(cx).value().to_string();
@@ -89,7 +89,10 @@ impl ActionsJobLogDialog {
         window.focus(&handle, cx);
         Self {
             state,
-            copy: CopyButton::new(String::new(), format!("Copy the log of {}", check.name)),
+            copy: CopyButton::new(
+                String::new(),
+                crate::tr_format!("Copy the log of {}", "复制 {} 的日志", check.name),
+            ),
             github,
             check,
             step,
@@ -297,10 +300,11 @@ impl ActionsJobLogDialog {
         let hit_count: Option<String> = if self.query.is_empty() {
             None
         } else if self.hits.is_empty() {
-            Some("No matches".into())
+            Some(crate::tr("No matches").into())
         } else {
-            Some(format!(
+            Some(crate::tr_format!(
                 "{} of {}",
+                "{} / {}",
                 self.current_hit.map(|i| i + 1).unwrap_or(0),
                 self.hits.len()
             ))
@@ -335,16 +339,26 @@ impl ActionsJobLogDialog {
             .when(!self.hits.is_empty(), |d| {
                 let (prev, next) = (entity.clone(), entity.clone());
                 d.child(
-                    small_icon_button("job-log-prev-hit", Octicon::ChevronUp, "Previous match", cx)
-                        .on_click(move |_, _, cx| {
-                            prev.update(cx, |this, cx| this.step_hit(false, cx)).ok();
-                        }),
+                    small_icon_button(
+                        "job-log-prev-hit",
+                        Octicon::ChevronUp,
+                        crate::tr("Previous match"),
+                        cx,
+                    )
+                    .on_click(move |_, _, cx| {
+                        prev.update(cx, |this, cx| this.step_hit(false, cx)).ok();
+                    }),
                 )
                 .child(
-                    small_icon_button("job-log-next-hit", Octicon::ChevronDown, "Next match", cx)
-                        .on_click(move |_, _, cx| {
-                            next.update(cx, |this, cx| this.step_hit(true, cx)).ok();
-                        }),
+                    small_icon_button(
+                        "job-log-next-hit",
+                        Octicon::ChevronDown,
+                        crate::tr("Next match"),
+                        cx,
+                    )
+                    .on_click(move |_, _, cx| {
+                        next.update(cx, |this, cx| this.step_hit(true, cx)).ok();
+                    }),
                 )
             })
             .child(
@@ -360,7 +374,7 @@ impl ActionsJobLogDialog {
                             c(primer::RED_500)
                         },
                     ))
-                    .child("Jump to failure")
+                    .child(crate::tr("Jump to failure"))
                     .on_click(move |_, _, cx| {
                         jump.update(cx, |this, cx| this.jump_to_failure(cx)).ok();
                     }),
@@ -390,7 +404,7 @@ impl ActionsJobLogDialog {
                 .bg(t.secondary_button_background),
             )
             .child(
-                link_button("job-log-open-github", "Open on GitHub", cx)
+                link_button("job-log-open-github", crate::tr("Open on GitHub"), cx)
                     .flex_none()
                     .on_click(move |_, _, cx| Dispatcher::open_url(&url, cx)),
             )
@@ -509,7 +523,7 @@ impl ActionsJobLogDialog {
                     div()
                         .id("job-log-lines")
                         .role(Role::List)
-                        .aria_label(format!("Log of {}", self.check.name))
+                        .aria_label(crate::tr_format!("Log of {}", "{} 的日志", self.check.name))
                         .size_full()
                         .child(
                             list(self.list.clone(), move |ix, _, cx| match weak.upgrade() {
@@ -544,7 +558,7 @@ impl ActionsJobLogDialog {
                 .child(
                     div()
                         .text_color(t.text_secondary)
-                        .child("Fetching the log…"),
+                        .child(crate::tr("Fetching the log…")),
                 ),
         }
     }
@@ -582,11 +596,11 @@ impl Render for ActionsJobLogDialog {
             .child(self.body(cx));
         dialog_with_frame(
             "actions-job-log",
-            "Job log",
+            crate::tr("Job log"),
             content,
             vec![DialogButton {
                 id: "job-log-close",
-                label: "Close".into(),
+                label: crate::tr("Close").into(),
                 primary: true,
                 disabled: false,
                 on_click: Box::new(close),

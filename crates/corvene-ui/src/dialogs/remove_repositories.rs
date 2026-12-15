@@ -34,7 +34,7 @@ impl RemoveRepositoriesDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+        let filter = cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Filter")));
         cx.observe(&filter, |_, _, cx| cx.notify()).detach();
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
         let handle = filter.read(cx).focus_handle(cx);
@@ -121,7 +121,7 @@ impl Render for RemoveRepositoriesDialog {
                     div()
                         .p(SPACING())
                         .text_color(t.text_secondary)
-                        .child("Sorry, I can't find that repository"),
+                        .child(crate::tr("Sorry, I can't find that repository")),
                 )
             })
             .children(shown.into_iter().map(|(id, name, path, missing)| {
@@ -196,7 +196,7 @@ impl Render for RemoveRepositoriesDialog {
                     shown_ids.is_empty(),
                     cx,
                 ))
-                .child("Select all")
+                .child(crate::tr("Select all"))
         };
 
         let content = div()
@@ -204,10 +204,10 @@ impl Render for RemoveRepositoriesDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(
+            .child(crate::tr(
                 "Choose the repositories to remove from Corvene. Their folders stay on disk \
                  unless you also move them to the Trash.",
-            )
+            ))
             .child(crate::widgets::filter_text_box(
                 "remove-repositories-filter",
                 &self.filter,
@@ -224,9 +224,9 @@ impl Render for RemoveRepositoriesDialog {
                     trash,
                     // GHD `TrashNameLabel`
                     if cfg!(windows) {
-                        "Also move these repositories to Recycle Bin"
+                        crate::tr("Also move these repositories to Recycle Bin")
                     } else {
-                        "Also move these repositories to Trash"
+                        crate::tr("Also move these repositories to Trash")
                     },
                     move |value, _, cx| {
                         weak.update(cx, |this, cx| {
@@ -245,7 +245,7 @@ impl Render for RemoveRepositoriesDialog {
             // single-repository confirmation)
             DialogButton {
                 id: "remove-repositories-cancel",
-                label: "Cancel".into(),
+                label: crate::tr("Cancel").into(),
                 primary: true,
                 disabled: false,
                 on_click: Box::new(close),
@@ -253,8 +253,8 @@ impl Render for RemoveRepositoriesDialog {
             DialogButton {
                 id: "remove-repositories-ok",
                 label: match count {
-                    1 => "Remove 1 Repository".into(),
-                    n => format!("Remove {n} Repositories").into(),
+                    1 => crate::tr("Remove 1 Repository").into(),
+                    n => crate::tr_format!("Remove {n} Repositories", "移除 {n} 个仓库").into(),
                 },
                 primary: false,
                 disabled: count == 0,

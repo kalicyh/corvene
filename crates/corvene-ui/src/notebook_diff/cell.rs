@@ -17,9 +17,9 @@ pub(super) const GUTTER: f32 = 74.;
 
 fn kind_label(kind: NbCellKind) -> &'static str {
     match kind {
-        NbCellKind::Code => "Code",
+        NbCellKind::Code => crate::tr("Code"),
         NbCellKind::Markdown => "Markdown",
-        NbCellKind::Raw => "Raw",
+        NbCellKind::Raw => crate::tr("Raw"),
     }
 }
 
@@ -27,10 +27,10 @@ fn kind_label(kind: NbCellKind) -> &'static str {
 fn status_color(status: CellStatus, t: &GhdTheme) -> (Hsla, Option<&'static str>) {
     match status {
         CellStatus::Same => (t.box_border, None),
-        CellStatus::Added => (t.diff_add_border, Some("Added")),
-        CellStatus::Deleted => (t.diff_delete_border, Some("Removed")),
-        CellStatus::Modified => (t.color_modified, Some("Changed")),
-        CellStatus::Moved { .. } => (t.color_renamed, Some("Moved")),
+        CellStatus::Added => (t.diff_add_border, Some(crate::tr("Added"))),
+        CellStatus::Deleted => (t.diff_delete_border, Some(crate::tr("Removed"))),
+        CellStatus::Modified => (t.color_modified, Some(crate::tr("Changed"))),
+        CellStatus::Moved { .. } => (t.color_renamed, Some(crate::tr("Moved"))),
         CellStatus::MovedAway { .. } => (t.box_border, None),
     }
 }
@@ -98,7 +98,7 @@ pub(super) fn cell_row(shared: &Shared, ix: usize, cx: &mut App) -> AnyElement {
         .children(check.map(|state| {
             let weak = weak.clone();
             crate::widgets::checkbox_tristate(("notebook-cell-check", ix), state, false, cx)
-                .ghd_tooltip("Include this cell's change in the commit")
+                .ghd_tooltip(crate::tr("Include this cell's change in the commit"))
                 .on_click(move |_, _, cx| {
                     weak.update(cx, |this, cx| this.toggle_pair(ix, cx)).ok();
                 })
@@ -144,7 +144,7 @@ pub(super) fn cell_row(shared: &Shared, ix: usize, cx: &mut App) -> AnyElement {
         tags.push(
             div()
                 .text_color(t.text_secondary)
-                .child(format!("from cell {}", from + 1))
+                .child(crate::tr_format!("from cell {}", "来自单元格 {}", from + 1))
                 .into_any_element(),
         );
     }
@@ -155,7 +155,7 @@ pub(super) fn cell_row(shared: &Shared, ix: usize, cx: &mut App) -> AnyElement {
         tags.push(
             div()
                 .id(("notebook-hidden", ix))
-                .a11y_button("Show hidden changes")
+                .a11y_button(crate::tr("Show hidden changes"))
                 .flex()
                 .flex_row()
                 .items_center()
@@ -166,8 +166,12 @@ pub(super) fn cell_row(shared: &Shared, ix: usize, cx: &mut App) -> AnyElement {
                 .text_color(t.text_secondary)
                 .hover(move |s| s.bg(hover))
                 .child(div().size(zpx(6.)).rounded_full().bg(t.text_secondary))
-                .child(format!("{} changed (hidden)", names.join(", ")))
-                .ghd_tooltip("Show these changes for this cell")
+                .child(crate::tr_format!(
+                    "{} changed (hidden)",
+                    "{} 已更改（已隐藏）",
+                    names.join(", ")
+                ))
+                .ghd_tooltip(crate::tr("Show these changes for this cell"))
                 .on_click(move |_, _, cx| {
                     weak.update(cx, |this, cx| this.reveal(ix, cx)).ok();
                 })
@@ -293,7 +297,7 @@ pub(super) fn cell_row(shared: &Shared, ix: usize, cx: &mut App) -> AnyElement {
                         .pt(zpx(2.))
                         .text_size(FONT_SIZE_XS())
                         .text_color(t.text_secondary)
-                        .child("Metadata"),
+                        .child(crate::tr("Metadata")),
                 )
                 .child(super::source::text_diff_element(
                     shared,
@@ -371,7 +375,11 @@ fn moved_away_row(to: usize, t: &GhdTheme) -> AnyElement {
                 .text_size(FONT_SIZE_XS())
                 .text_color(t.text_secondary)
                 .child(octicon(Octicon::ArrowDown, t.color_renamed))
-                .child(format!("A cell moved from here to cell {}", to + 1)),
+                .child(crate::tr_format!(
+                    "A cell moved from here to cell {}",
+                    "一个单元格已从此处移动到单元格 {}",
+                    to + 1
+                )),
         )
         .into_any_element()
 }

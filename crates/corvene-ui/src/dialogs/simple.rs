@@ -51,11 +51,11 @@ pub fn cli_installed(path: &std::path::Path) -> CliInstalledContent {
     CliInstalledContent {
         title: mac_or("Command Line Tool Installed", "Command line tool installed").into(),
         text: (
-            "The command line tool has been installed at ".into(),
+            crate::tr("The command line tool has been installed at ").into(),
             path.display().to_string(),
             ".".into(),
         ),
-        buttons: vec![("Ok".into(), CliInstalledAction::Dismiss)],
+        buttons: vec![(crate::tr("Ok").into(), CliInstalledAction::Dismiss)],
     }
 }
 
@@ -81,13 +81,14 @@ impl Render for SimpleDialog {
         match &self.popup {
             Popup::InstallGit { reason } => dialog(
                 "dialog-install-git",
-                "Unable to locate Git",
+                crate::tr("Unable to locate Git"),
                 div()
                     .flex()
                     .flex_col()
                     .gap(SPACING())
-                    .child(format!(
-                        "Corvene was unable to find a usable Git on your system ({reason})."
+                    .child(crate::tr_format!(
+                        "Corvene was unable to find a usable Git on your system ({reason}).",
+                        "Corvene 在系统中找不到可用的 Git（{reason}）。"
                     ))
                     .child(mac_or(
                         "Install the Xcode Command Line Tools (xcode-select --install) or run \
@@ -98,13 +99,13 @@ impl Render for SimpleDialog {
                     destructive: false,
                     cancel: GroupButtonSpec {
                         id: "install-git-cancel",
-                        label: "Cancel".into(),
+                        label: crate::tr("Cancel").into(),
                         disabled: false,
                         on_click: Box::new(close),
                     },
                     ok: GroupButtonSpec {
                         id: "install-git-retry",
-                        label: "Retry".into(),
+                        label: crate::tr("Retry").into(),
                         disabled: false,
                         on_click: Box::new(|_, cx| {
                             Dispatcher::close_popup(cx);
@@ -129,9 +130,9 @@ impl Render for SimpleDialog {
                         s.flags.bool(corvene_core::flags::ids::ERROR_DIALOG_COPY),
                         s.flags.bool(corvene_core::flags::ids::GIT_ERROR_DIALOG),
                         if cfg!(target_os = "macos") {
-                            format!("{} > Settings.", s.product_name())
+                            crate::tr_format!("{} > Settings.", "{} › 设置。", s.product_name())
                         } else {
-                            "File > Options.".to_string()
+                            crate::tr("File > Options.").to_string()
                         },
                     )
                 };
@@ -181,7 +182,7 @@ impl Render for SimpleDialog {
                     };
                     buttons.push(DialogButton {
                         id: "error-copy",
-                        label: "Copy".into(),
+                        label: crate::tr("Copy").into(),
                         primary: false,
                         disabled: false,
                         on_click: Box::new(move |_, cx| {
@@ -191,7 +192,7 @@ impl Render for SimpleDialog {
                 }
                 buttons.push(DialogButton {
                     id: "error-close",
-                    label: "Close".into(),
+                    label: crate::tr("Close").into(),
                     primary: true,
                     disabled: false,
                     on_click: Box::new(close),
@@ -231,23 +232,23 @@ impl Render for SimpleDialog {
                         .flex_col()
                         .gap(SPACING())
                         .child(message.clone())
-                        .child(
+                        .child(crate::tr(
                             "If no other Git program is working on this repository, a Git \
                              process that crashed left the lock file behind. Removing it lets \
                              Git continue; Corvene first checks that no Git process is running \
                              in the repository.",
-                        ),
+                        )),
                     vec![
                         DialogButton {
                             id: "index-lock-close",
-                            label: "Close".into(),
+                            label: crate::tr("Close").into(),
                             primary: false,
                             disabled: false,
                             on_click: Box::new(close),
                         },
                         DialogButton {
                             id: "index-lock-remove",
-                            label: "Remove Lock File".into(),
+                            label: crate::tr("Remove Lock File").into(),
                             primary: true,
                             disabled: false,
                             on_click: Box::new(move |_, cx| {
@@ -314,29 +315,53 @@ fn config_lock_file_exists(lock: std::path::PathBuf, cx: &App) -> AnyElement {
         .flex_col()
         .gap(SPACING())
         .child(crate::widgets::paragraph(vec![
-            "Failed to update Git configuration file. A lock file already exists at ".into(),
+            crate::tr("Failed to update Git configuration file. A lock file already exists at ").into(),
             crate::widgets::code_ref(path, cx).into_any_element().into(),
             ".".into(),
         ]))
         .child(crate::widgets::paragraph(vec![
-            "This can happen if another tool is currently modifying the Git configuration or if \
+            crate::tr("This can happen if another tool is currently modifying the Git configuration or if \
              a Git process has terminated earlier without cleaning up the lock file. Do you want \
-             to "
+             to ")
             .into(),
-            crate::widgets::link_button("config-lock-delete", "delete the lock file", cx)
+            crate::widgets::link_button("config-lock-delete", crate::tr("delete the lock file"), cx)
                 .on_click(move |_, _, cx| Dispatcher::delete_config_lock_file(lock.clone(), cx))
                 .into_any_element()
                 .into(),
-            " and try again?".into(),
+            crate::tr(" and try again?").into(),
         ]))
         .into_any_element()
+}
+
+/// Translate known Git explanations only. Leave stderr, paths and the
+/// fallback first error line verbatim, including when they match a label.
+fn git_explanation(git: &GitFailure, settings_menu: &str, structured: bool) -> Option<String> {
+    let text = if structured {
+        git.lead(settings_menu)
+    } else {
+        git.description(settings_menu)
+    }?;
+    if !corvene_core::i18n::chinese() {
+        return Some(text);
+    }
+    if git.known.is_some_and(|known| known.is_auth_failure())
+        && git.description(settings_menu).as_ref() == Some(&text)
+    {
+        return Some(format!(
+            "认证失败。请检查以下项目。\n\n- 检查登录状态，或退出后重新登录以刷新令牌。可前往 {settings_menu}\n- 确认你有访问仓库的权限，并检查仓库是否已归档。\n- 如果使用 SSH，请检查密钥是否已添加到 ssh-agent 并关联到账号，以及主机密钥验证是否通过。\n- 使用用户名和密码时，托管服务可能要求改用个人访问令牌。"
+        ));
+    }
+    if git.known.is_some() || corvene_git::environment_error(&git.output).is_some() {
+        return Some(crate::tr(&text).to_owned());
+    }
+    Some(text)
 }
 
 /// GHD's `AppError` content for a failed git command: the lead (Corvene's
 /// explanation, else GHD's description) as a paragraph; git's output in
 /// monospace when GHD has no description for it (`isRawGitError`).
 fn ghd_git_error(lead: &str, git: &GitFailure, settings_menu: &str) -> AnyElement {
-    let description = git.description(settings_menu);
+    let description = git_explanation(git, settings_menu, false);
     let raw = description.is_none();
     let lead = if lead.is_empty() {
         description
@@ -378,13 +403,13 @@ fn structured_git_error(
 ) -> AnyElement {
     let t = cx.ghd();
     let lead = if lead.is_empty() {
-        git.lead(settings_menu)
+        git_explanation(git, settings_menu, true)
     } else {
         Some(lead.to_string())
     };
     let exit = match git.exit_code {
-        Some(code) => format!("exit code {code}"),
-        None => "killed by a signal".to_string(),
+        Some(code) => crate::tr_format!("exit code {code}", "退出码 {code}"),
+        None => crate::tr("killed by a signal").to_string(),
     };
     let label = |text: &'static str| {
         div()
@@ -467,33 +492,31 @@ fn structured_git_error(
             .child(path_list("git-error-files", files.clone()));
     }
     if !details.rejected.is_empty() {
-        body = body
-            .child(label("Rejected"))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(zpx(2.))
-                    .children(details.rejected.iter().map(|(refs, reason)| {
-                        div()
-                            .flex()
-                            .flex_row()
-                            .items_baseline()
-                            .gap(SPACING_HALF())
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .child(crate::widgets::code_ref(refs.clone(), cx)),
-                            )
-                            .when(!reason.is_empty(), |d| {
-                                d.child(div().text_color(t.text_secondary).child(reason.clone()))
-                            })
-                    })),
-            );
+        body = body.child(label(crate::tr("Rejected"))).child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(zpx(2.))
+                .children(details.rejected.iter().map(|(refs, reason)| {
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_baseline()
+                        .gap(SPACING_HALF())
+                        .child(
+                            div()
+                                .flex_none()
+                                .child(crate::widgets::code_ref(refs.clone(), cx)),
+                        )
+                        .when(!reason.is_empty(), |d| {
+                            d.child(div().text_color(t.text_secondary).child(reason.clone()))
+                        })
+                })),
+        );
     }
     if !details.remote.is_empty() {
         // what the server said, as a quote: a 2 px bar on the left
-        body = body.child(label("The server said")).child(
+        body = body.child(label(crate::tr("The server said"))).child(
             div()
                 .flex()
                 .flex_col()
@@ -514,7 +537,11 @@ fn structured_git_error(
             div()
                 .text_size(FONT_SIZE_SM())
                 .text_color(t.text_secondary)
-                .child(format!("Hint: {}", details.hints.join(" "))),
+                .child(crate::tr_format!(
+                    "Hint: {}",
+                    "提示：{}",
+                    details.hints.join(" ")
+                )),
         );
     }
     let header = div()
@@ -540,9 +567,9 @@ fn structured_git_error(
             crate::widgets::link_button(
                 "git-error-toggle",
                 if show_output {
-                    "Hide output"
+                    crate::tr("Hide output")
                 } else {
-                    "Show output"
+                    crate::tr("Show output")
                 },
                 cx,
             )
@@ -559,7 +586,7 @@ fn structured_git_error(
         .line_height(zpx(18.))
         .text_color(t.text)
         .child(if git.output.trim_end().is_empty() {
-            "(no output)".to_string()
+            crate::tr("(no output)").to_string()
         } else {
             git.output.trim_end().to_string()
         })

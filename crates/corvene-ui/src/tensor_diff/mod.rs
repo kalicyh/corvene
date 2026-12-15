@@ -265,7 +265,7 @@ impl TensorDiffView {
         if let Some(filter) = &self.filter {
             return filter.clone();
         }
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+        let filter = cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter"));
         cx.subscribe(&filter, |this, input, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::Change) {
                 this.filter_text = input.read(cx).value().to_string();
@@ -300,7 +300,9 @@ impl TensorDiffView {
     fn compare(&mut self, names: Vec<String>, cx: &mut Context<Self>) {
         self.stop();
         let Some(job) = Dispatcher::tensor_values_job(self.repo, cx) else {
-            self.outcome = Some(Outcome::Failed("The repository could not be found.".into()));
+            self.outcome = Some(Outcome::Failed(
+                crate::tr("The repository could not be found.").into(),
+            ));
             cx.notify();
             return;
         };
@@ -533,7 +535,11 @@ impl TensorDiffView {
                 "tensor-added",
                 format!("+{}", c.added),
                 t.color_new,
-                plural(c.added, "tensor added", "tensors added"),
+                plural(
+                    c.added,
+                    crate::tr("tensor added"),
+                    crate::tr("tensors added"),
+                ),
             );
         }
         if c.removed > 0 {
@@ -541,7 +547,11 @@ impl TensorDiffView {
                 "tensor-removed",
                 format!("−{}", c.removed),
                 t.color_deleted,
-                plural(c.removed, "tensor removed", "tensors removed"),
+                plural(
+                    c.removed,
+                    crate::tr("tensor removed"),
+                    crate::tr("tensors removed"),
+                ),
             );
         }
         if c.changed > 0 {
@@ -551,8 +561,8 @@ impl TensorDiffView {
                 t.color_modified,
                 plural(
                     c.changed,
-                    "tensor changed shape, type or size",
-                    "tensors changed shape, type or size",
+                    crate::tr("tensor changed shape, type or size"),
+                    crate::tr("tensors changed shape, type or size"),
                 ),
             );
         }
@@ -561,15 +571,20 @@ impl TensorDiffView {
                 "tensor-renamed",
                 format!("→{}", c.renamed),
                 t.color_renamed,
-                plural(c.renamed, "tensor renamed", "tensors renamed"),
+                plural(
+                    c.renamed,
+                    crate::tr("tensor renamed"),
+                    crate::tr("tensors renamed"),
+                ),
             );
         }
         if data.both() {
             let text = if c.layout_changes() == 0 {
-                "No layout changes".to_string()
+                crate::tr("No layout changes").to_string()
             } else if c.unchanged > 0 {
-                format!(
+                crate::tr_format!(
                     "{} unchanged",
+                    "{} 项未更改",
                     crate::format::format_count(c.unchanged as u64)
                 )
             } else {
@@ -632,7 +647,7 @@ impl TensorDiffView {
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.text_secondary)
                     .child(formats)
-                    .ghd_tooltip("Model file format"),
+                    .ghd_tooltip(crate::tr("Model file format")),
             )
             .children(pills)
             .child(div().flex_1().min_w(SPACING()))
@@ -643,7 +658,7 @@ impl TensorDiffView {
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
                     .child(sizes)
-                    .ghd_tooltip("File size"),
+                    .ghd_tooltip(crate::tr("File size")),
             )
             .into_any_element()
     }
@@ -676,14 +691,14 @@ impl TensorDiffView {
             if single || old_notes.contains(n) {
                 notes.push(n.clone());
             } else {
-                notes.push(format!("After: {n}"));
+                notes.push(crate::tr_format!("After: {n}", "更改后为 {n}"));
             }
         }
         for n in old_notes {
             if single {
                 notes.push(n.clone());
             } else if !new_notes.contains(n) {
-                notes.push(format!("Before: {n}"));
+                notes.push(crate::tr_format!("Before: {n}", "更改前为 {n}"));
             }
         }
         let sep = || div().flex_none().child("·");
@@ -708,8 +723,8 @@ impl TensorDiffView {
                         div()
                             .id("tensor-parameters")
                             .flex_none()
-                            .child(format!("{params} parameters"))
-                            .ghd_tooltip(format!("{exact} parameters")),
+                            .child(crate::tr_format!("{params} parameters", "{params} 个参数"))
+                            .ghd_tooltip(crate::tr_format!("{exact} parameters", "{exact} 个参数")),
                     )
                     .child(sep())
                     .child(div().flex_none().child(format!(
@@ -717,11 +732,10 @@ impl TensorDiffView {
                         if new_count == 1 { "tensor" } else { "tensors" }
                     )))
                     .child(sep())
-                    .child(
-                        div()
-                            .flex_none()
-                            .child(format!("{tensor_bytes} of tensor data")),
-                    ),
+                    .child(div().flex_none().child(crate::tr_format!(
+                        "{tensor_bytes} of tensor data",
+                        "{tensor_bytes} 张量数据"
+                    ))),
             )
             .children(notes.into_iter().map(|n| {
                 div()
@@ -743,19 +757,21 @@ impl TensorDiffView {
     /// The tab switch, filter, Show unchanged and Compare Values.
     fn toolbar(&mut self, data: &Data, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.ghd().clone();
-        let tensors_label: SharedString = format!(
+        let tensors_label: SharedString = crate::tr_format!(
             "Tensors {}",
+            "张量 {}",
             crate::format::format_count(data.rows.len() as u64)
         )
         .into();
         let meta_label: SharedString = if data.meta_changed > 0 {
-            format!(
+            crate::tr_format!(
                 "Metadata · {} changed",
+                "元数据 · {} 项已更改",
                 crate::format::format_count(data.meta_changed as u64)
             )
             .into()
         } else {
-            "Metadata".into()
+            crate::tr("Metadata").into()
         };
         let weak = cx.weak_entity();
         let tabs = segmented(
@@ -812,9 +828,9 @@ impl TensorDiffView {
                 },
                 show,
                 if show {
-                    "Hide unchanged"
+                    crate::tr("Hide unchanged")
                 } else {
-                    "Show unchanged"
+                    crate::tr("Show unchanged")
                 },
                 move |_, cx| {
                     weak.update(cx, |this, cx| this.set_show_unchanged(!show, cx))
@@ -836,35 +852,35 @@ impl TensorDiffView {
                     .child(
                         div()
                             .id("tensor-reading")
-                            .a11y_live("Reading values")
+                            .a11y_live(crate::tr("Reading values"))
                             .text_size(FONT_SIZE_SM())
                             .text_color(t.text_secondary)
                             .whitespace_nowrap()
                             .child(if run.canceled {
-                                "Canceling…".to_string()
+                                crate::tr("Canceling…").to_string()
                             } else {
-                                format!(
+                                crate::tr_format!(
                                     "Reading values of {}…",
+                                    "正在读取 {} 的数值…",
                                     plural(run.tensors, "tensor", "tensors")
                                 )
                             }),
                     )
                     .child(
-                        crate::widgets::button("tensor-compare-cancel", "Cancel", cx).on_click(
-                            move |_, _, cx| {
+                        crate::widgets::button("tensor-compare-cancel", crate::tr("Cancel"), cx)
+                            .on_click(move |_, _, cx| {
                                 weak.update(cx, |this, cx| this.cancel(cx)).ok();
-                            },
-                        ),
+                            }),
                     )
                     .into_any_element(),
                 None => {
                     let filtered = !self.filter_text.trim().is_empty();
-                    crate::widgets::button("tensor-compare", "Compare Values", cx)
+                    crate::widgets::button("tensor-compare", crate::tr("Compare Values"), cx)
                         .flex_none()
                         .ghd_tooltip(if filtered {
-                            "Read the listed tensors' values and compare them"
+                            crate::tr("Read the listed tensors' values and compare them")
                         } else {
-                            "Read every tensor's values and compare them"
+                            crate::tr("Read every tensor's values and compare them")
                         })
                         .on_click(move |_, _, cx| {
                             weak.update(cx, |this, cx| {
@@ -908,18 +924,24 @@ impl TensorDiffView {
                 changed,
                 identical,
             }) => {
-                let mut text = format!("Compared {}.", plural(*compared, "tensor", "tensors"));
+                let mut text = crate::tr_format!(
+                    "Compared {}.",
+                    "已比较 {}。",
+                    plural(*compared, "tensor", "tensors")
+                );
                 if *changed > 0 || *identical > 0 {
-                    text.push_str(&format!(
+                    text.push_str(&crate::tr_format!(
                         " {} changed, {} identical.",
+                        " {} 项已更改，{} 项相同。",
                         crate::format::format_count(*changed as u64),
                         crate::format::format_count(*identical as u64)
                     ));
                 }
                 let skipped = compared - changed - identical;
                 if skipped > 0 && data.both() {
-                    text.push_str(&format!(
+                    text.push_str(&crate::tr_format!(
                         " {} not compared.",
+                        " {} 项未比较。",
                         crate::format::format_count(skipped as u64)
                     ));
                 }
@@ -928,12 +950,16 @@ impl TensorDiffView {
             Some(Outcome::Canceled { compared }) => (
                 Octicon::Stop,
                 t.text_secondary,
-                format!("Canceled after {}.", plural(*compared, "tensor", "tensors")),
+                crate::tr_format!(
+                    "Canceled after {}.",
+                    "完成 {} 后已取消。",
+                    plural(*compared, "tensor", "tensors")
+                ),
             ),
             Some(Outcome::Failed(e)) => (
                 Octicon::Alert,
                 t.error,
-                format!("Could not read the values. {e}"),
+                crate::tr_format!("Could not read the values. {e}", "无法读取数值。{e}"),
             ),
             None if data.both()
                 && data.counts.layout_changes() == 0
@@ -943,9 +969,11 @@ impl TensorDiffView {
                 (
                     Octicon::Info,
                     t.text_secondary,
-                    "The tensor layout did not change. Compare Values to see whether the \
-                     weights did."
-                        .to_string(),
+                    crate::tr(
+                        "The tensor layout did not change. Compare Values to see whether the \
+                     weights did.",
+                    )
+                    .to_string(),
                 )
             }
             None => return None,
@@ -986,11 +1014,15 @@ impl TensorDiffView {
             .child(message)
             .when(show_link, |d| {
                 d.child(
-                    crate::widgets::link_button("tensor-empty-show", "Show unchanged", cx)
-                        .on_click(move |_, _, cx| {
-                            weak.update(cx, |this, cx| this.set_show_unchanged(true, cx))
-                                .ok();
-                        }),
+                    crate::widgets::link_button(
+                        "tensor-empty-show",
+                        crate::tr("Show unchanged"),
+                        cx,
+                    )
+                    .on_click(move |_, _, cx| {
+                        weak.update(cx, |this, cx| this.set_show_unchanged(true, cx))
+                            .ok();
+                    }),
                 )
             })
             .into_any_element()
@@ -999,13 +1031,13 @@ impl TensorDiffView {
     fn tensors_body(&mut self, data: &Rc<Data>, cx: &mut Context<Self>) -> AnyElement {
         let filtering = !self.filter_text.trim().is_empty();
         if data.rows.is_empty() {
-            return self.empty("This file has no tensors.", false, cx);
+            return self.empty(crate::tr("This file has no tensors."), false, cx);
         }
         if self.items.is_empty() {
             return if filtering {
-                self.empty("No tensors match the filter.", false, cx)
+                self.empty(crate::tr("No tensors match the filter."), false, cx)
             } else {
-                self.empty("No tensors changed.", !self.show_unchanged, cx)
+                self.empty(crate::tr("No tensors changed."), !self.show_unchanged, cx)
             };
         }
         let width = self.list.viewport_bounds().size.width;
@@ -1041,13 +1073,17 @@ impl TensorDiffView {
 
     fn metadata_body(&mut self, data: &Rc<Data>, cx: &mut Context<Self>) -> AnyElement {
         if data.meta.is_empty() {
-            return self.empty("This file has no metadata.", false, cx);
+            return self.empty(crate::tr("This file has no metadata."), false, cx);
         }
         if self.meta_items.is_empty() {
             return if self.filter_text.trim().is_empty() {
-                self.empty("No metadata changed.", !self.show_unchanged_meta, cx)
+                self.empty(
+                    crate::tr("No metadata changed."),
+                    !self.show_unchanged_meta,
+                    cx,
+                )
             } else {
-                self.empty("No metadata matches the filter.", false, cx)
+                self.empty(crate::tr("No metadata matches the filter."), false, cx)
             };
         }
         let rows = Rc::new(metadata::Rows {

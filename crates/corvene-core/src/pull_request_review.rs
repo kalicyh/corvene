@@ -313,8 +313,8 @@ impl Dispatcher {
         match pr {
             Some(pr) => Self::review_pull_request(id, pr, cx),
             None => Self::show_error(
-                "No pull request",
-                "The current branch has no open pull request.",
+                crate::i18n::tr("No pull request"),
+                crate::i18n::tr("The current branch has no open pull request."),
                 cx,
             ),
         }
@@ -481,9 +481,10 @@ impl Dispatcher {
                     }
                 }
                 if !have(&display_head) {
-                    return Err(format!(
+                    return Err(crate::tr_format!(
                         "The pull request's head commit ({}) is not in this repository. \
                          Fetch the branch and try again.",
+                        "此仓库中没有拉取请求的最新提交（{}）。请先获取分支，然后重试。",
                         &display_head[..display_head.len().min(7)]
                     ));
                 }
@@ -503,16 +504,18 @@ impl Dispatcher {
                     .find(|c| have(c))
                     .cloned()
                     .ok_or_else(|| {
-                        format!(
+                        crate::tr_format!(
                             "The base branch {} is not in this repository. Fetch it and try again.",
+                            "此仓库中没有基准分支 {}。请先获取该分支，然后重试。",
                             pr.base.ref_name
                         )
                     })?;
                 let base_sha = corvene_git::merge_base(git.clone(), &workdir, &base, &display_head)
                     .map_err(|e| e.to_string())?
                     .ok_or_else(|| {
-                        format!(
+                        crate::tr_format!(
                             "{} and the pull request have no common history.",
+                            "{} 与拉取请求没有共同历史记录。",
                             pr.base.ref_name
                         )
                     })?;
@@ -1007,8 +1010,10 @@ impl Dispatcher {
         let api = Self::review_client(id, cx);
         if api.is_none() {
             Self::show_error(
-                "Not signed in",
-                "Sign in to the repository's GitHub account to take part in the review.",
+                crate::i18n::tr("Not signed in"),
+                crate::i18n::tr(
+                    "Sign in to the repository's GitHub account to take part in the review.",
+                ),
                 cx,
             );
             return None;
@@ -1077,8 +1082,8 @@ impl Dispatcher {
         };
         let Some(pr_id) = pr_id else {
             Self::show_error(
-                "Could not comment",
-                "The pull request has not been read from GitHub yet.",
+                crate::i18n::tr("Could not comment"),
+                crate::i18n::tr("The pull request has not been read from GitHub yet."),
                 cx,
             );
             return;
@@ -1097,7 +1102,7 @@ impl Dispatcher {
             Self::state(cx).update(cx, |s, cx| {
                 if let Some(review) = s.repo_state_mut(id).pull_request_review.as_mut() {
                     review.error = Some(
-                        "This line is not on GitHub yet: push the branch before commenting on it."
+                        crate::i18n::tr("This line is not on GitHub yet: push the branch before commenting on it.")
                             .to_string(),
                     );
                     cx.notify();
@@ -1114,7 +1119,8 @@ impl Dispatcher {
             start_side: start_line.map(|_| target.side),
             body,
         };
-        let Some((_, client)) = Self::review_begin(id, "Posting the comment…", cx) else {
+        let Some((_, client)) = Self::review_begin(id, crate::i18n::tr("Posting the comment…"), cx)
+        else {
             return;
         };
         spawn_bg(
@@ -1186,7 +1192,8 @@ impl Dispatcher {
         else {
             return;
         };
-        let Some((_, client)) = Self::review_begin(id, "Posting the reply…", cx) else {
+        let Some((_, client)) = Self::review_begin(id, crate::i18n::tr("Posting the reply…"), cx)
+        else {
             return;
         };
         spawn_bg(
@@ -1201,8 +1208,9 @@ impl Dispatcher {
                 let mut review = match review_pending {
                     Some(p) => p,
                     None => {
-                        let pr_id =
-                            pr_id.ok_or("The pull request has not been read from GitHub yet.")?;
+                        let pr_id = pr_id.ok_or(crate::i18n::tr(
+                            "The pull request has not been read from GitHub yet.",
+                        ))?;
                         PendingReview {
                             id: client
                                 .start_pending_review(&pr_id, &commit)
@@ -1245,9 +1253,9 @@ impl Dispatcher {
         let Some((_, client)) = Self::review_begin(
             id,
             if resolved {
-                "Resolving the thread…"
+                crate::i18n::tr("Resolving the thread…")
             } else {
-                "Unresolving the thread…"
+                crate::i18n::tr("Unresolving the thread…")
             },
             cx,
         ) else {
@@ -1315,7 +1323,9 @@ impl Dispatcher {
         else {
             return;
         };
-        let Some((_, client)) = Self::review_begin(id, "Submitting the review…", cx) else {
+        let Some((_, client)) =
+            Self::review_begin(id, crate::i18n::tr("Submitting the review…"), cx)
+        else {
             return;
         };
         Self::close_popup_if(|p| matches!(p, Popup::SubmitPullRequestReview { .. }), cx);
@@ -1328,8 +1338,9 @@ impl Dispatcher {
                         .submit_review(&p.id, event, &body)
                         .map_err(|e| e.to_string()),
                     None => {
-                        let pr_id =
-                            pr_id.ok_or("The pull request has not been read from GitHub yet.")?;
+                        let pr_id = pr_id.ok_or(crate::i18n::tr(
+                            "The pull request has not been read from GitHub yet.",
+                        ))?;
                         client
                             .add_review(&pr_id, &commit, event, &body)
                             .map(|_| ())
@@ -1355,7 +1366,11 @@ impl Dispatcher {
                 } else {
                     // the dialog closed: say why
                     if let Err(err) = &result {
-                        Self::show_error("Could not submit the review", err.clone(), cx);
+                        Self::show_error(
+                            crate::i18n::tr("Could not submit the review"),
+                            err.clone(),
+                            cx,
+                        );
                     }
                 }
                 Self::review_end(id, result, true, cx);
@@ -1374,7 +1389,9 @@ impl Dispatcher {
         else {
             return;
         };
-        let Some((_, client)) = Self::review_begin(id, "Discarding the review…", cx) else {
+        let Some((_, client)) =
+            Self::review_begin(id, crate::i18n::tr("Discarding the review…"), cx)
+        else {
             return;
         };
         Self::close_popup_if(|p| matches!(p, Popup::SubmitPullRequestReview { .. }), cx);
@@ -1404,7 +1421,8 @@ impl Dispatcher {
         if body.is_empty() {
             return;
         }
-        let Some((_, client)) = Self::review_begin(id, "Saving the comment…", cx) else {
+        let Some((_, client)) = Self::review_begin(id, crate::i18n::tr("Saving the comment…"), cx)
+        else {
             return;
         };
         spawn_bg(
@@ -1420,7 +1438,9 @@ impl Dispatcher {
 
     /// Delete one of the viewer's comments.
     pub fn delete_review_comment(id: u64, comment_id: String, cx: &mut dyn Host) {
-        let Some((_, client)) = Self::review_begin(id, "Deleting the comment…", cx) else {
+        let Some((_, client)) =
+            Self::review_begin(id, crate::i18n::tr("Deleting the comment…"), cx)
+        else {
             return;
         };
         spawn_bg(
@@ -1460,7 +1480,8 @@ impl Dispatcher {
         else {
             return;
         };
-        let Some((_, client)) = Self::review_begin(id, "Posting the comment…", cx) else {
+        let Some((_, client)) = Self::review_begin(id, crate::i18n::tr("Posting the comment…"), cx)
+        else {
             return;
         };
         spawn_bg(

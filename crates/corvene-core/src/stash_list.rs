@@ -144,7 +144,9 @@ impl Dispatcher {
                         crate::changelists::StashFate::Applied,
                         cx,
                     ),
-                    Err(err) => Self::show_error("Could not apply stash", &err, cx),
+                    Err(err) => {
+                        Self::show_error(crate::i18n::tr("Could not apply stash"), &err, cx)
+                    }
                 }
                 Self::refresh_repository(id, cx);
             },
@@ -170,7 +172,7 @@ impl Dispatcher {
         let sha = stash.sha.clone();
         Self::run_history_op_then(
             id,
-            "Could not discard stash",
+            crate::i18n::tr("Could not discard stash"),
             move |git, workdir| corvene_git::drop_desktop_stash_entry(git, &workdir, &sha),
             move |cx| {
                 Self::note_changelist_stash_fate(
@@ -197,7 +199,7 @@ impl Dispatcher {
     pub fn restore_discarded_stash(id: u64, sha: String, message: String, cx: &mut dyn Host) {
         Self::run_history_op_then(
             id,
-            "Could not restore stash",
+            crate::i18n::tr("Could not restore stash"),
             move |git, workdir| corvene_git::store_stash(git, &workdir, &sha, &message),
             |cx| Self::set_banner(Banner::StashRestored, cx),
             cx,
@@ -254,7 +256,11 @@ impl Dispatcher {
                         return;
                     }
                     Err(err) => {
-                        Self::show_error("Could not discard the file from the stash", &err, cx);
+                        Self::show_error(
+                            crate::i18n::tr("Could not discard the file from the stash"),
+                            &err,
+                            cx,
+                        );
                         Self::refresh_repository(id, cx);
                         return;
                     }
@@ -317,7 +323,9 @@ impl Dispatcher {
                         }
                         Self::set_banner(Banner::StashRestored, cx);
                     }
-                    Err(err) => Self::show_error("Could not restore stash", &err, cx),
+                    Err(err) => {
+                        Self::show_error(crate::i18n::tr("Could not restore stash"), &err, cx)
+                    }
                 }
                 Self::refresh_repository(id, cx);
             },
@@ -342,7 +350,7 @@ impl Dispatcher {
             .bool(crate::flags::ids::STASH_PROTECTS_ASSUME_UNCHANGED);
         Self::run_history_op(
             id,
-            "Could not stash changes",
+            crate::i18n::tr("Could not stash changes"),
             move |git, workdir| {
                 corvene_git::create_stash_with_message(
                     git,
@@ -387,7 +395,11 @@ impl Dispatcher {
             move |result, cx| {
                 match result {
                     Ok(kept) => Self::note_stash_pop(id, path, kept, cx),
-                    Err(err) => Self::show_error("Could not create branch from stash", &err, cx),
+                    Err(err) => Self::show_error(
+                        crate::i18n::tr("Could not create branch from stash"),
+                        &err,
+                        cx,
+                    ),
                 }
                 Self::state(cx).update(cx, |s, cx| {
                     let rs = s.repo_state_mut(id);

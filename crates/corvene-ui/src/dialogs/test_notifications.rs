@@ -91,21 +91,25 @@ impl TestNotificationsDialog {
         let settings_link = move |cx: &Context<Self>| {
             let url = settings_url.clone();
             Inline::Element(
-                link_button("test-notifications-settings", "Notifications Settings", cx)
-                    .on_click(move |_, _, cx| corvene_core::Dispatcher::open_url(&url, cx))
-                    .into_any_element(),
+                link_button(
+                    "test-notifications-settings",
+                    crate::tr("Notifications Settings"),
+                    cx,
+                )
+                .on_click(move |_, _, cx| corvene_core::Dispatcher::open_url(&url, cx))
+                .into_any_element(),
             )
         };
         let parts: Vec<Inline> = match self.permission? {
             NotificationPermission::Unsupported => return None,
             NotificationPermission::Default => vec![
-                "You need to ".into(),
+                crate::tr("You need to ").into(),
                 Inline::Element(
-                    link_button("test-notifications-grant", "grant permission", cx)
+                    link_button("test-notifications-grant", crate::tr("grant permission"), cx)
                         .on_click(cx.listener(|this, _, _, cx| this.grant_permission(cx)))
                         .into_any_element(),
                 ),
-                " to display these notifications from Corvene.".into(),
+                crate::tr(" to display these notifications from Corvene.").into(),
             ],
             NotificationPermission::Denied => vec![
                 Inline::Element(
@@ -113,13 +117,13 @@ impl TestNotificationsDialog {
                         .text_color(t.dialog_warning)
                         .into_any_element(),
                 ),
-                " Corvene has no permission to display notifications. Please, enable them in the "
+                crate::tr(" Corvene has no permission to display notifications. Please, enable them in the ")
                     .into(),
                 settings_link(cx),
                 ".".into(),
             ],
             NotificationPermission::Granted => vec![
-                "Make sure notifications are properly configured for Corvene in the ".into(),
+                crate::tr("Make sure notifications are properly configured for Corvene in the ").into(),
                 settings_link(cx),
                 ".".into(),
             ],
@@ -161,15 +165,15 @@ impl Render for TestNotificationsDialog {
             .flex_col()
             .gap(SPACING())
             .children(self.hint(cx))
-            .child("Select the type of notification to display:")
+            .child(crate::tr("Select the type of notification to display:"))
             .child(types);
         dialog(
             "test-notifications",
-            "Test Notifications",
+            crate::tr("Test Notifications"),
             content,
             vec![DialogButton {
                 id: "test-notifications-close",
-                label: "Close".into(),
+                label: crate::tr("Close").into(),
                 primary: true,
                 disabled: false,
                 on_click: Box::new(|_, cx| Dispatcher::close_popup(cx)),

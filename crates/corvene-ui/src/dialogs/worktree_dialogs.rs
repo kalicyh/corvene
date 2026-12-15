@@ -71,12 +71,12 @@ impl AddWorktreeDialog {
             .unwrap_or_default();
         let name = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("worktree name")
+                .placeholder(crate::tr("worktree name"))
                 .default_value(initial_name)
         });
         let path = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("worktree path")
+                .placeholder(crate::tr("worktree path"))
                 .default_value(dir.display().to_string())
         });
         let branch = cx.new(|cx| {
@@ -254,8 +254,8 @@ impl Render for AddWorktreeDialog {
         });
         let branch_hint = existing.map(|kind| {
             let verb = match kind {
-                BranchKind::Remote => "Will check out remote branch ",
-                BranchKind::Local => "Will check out existing branch ",
+                BranchKind::Remote => crate::tr("Will check out remote branch "),
+                BranchKind::Local => crate::tr("Will check out existing branch "),
             };
             paragraph(vec![
                 verb.into(),
@@ -267,7 +267,7 @@ impl Render for AddWorktreeDialog {
         });
         let path_message = full.as_ref().map(|p| {
             paragraph(vec![
-                "Worktree will be created at ".into(),
+                crate::tr("Worktree will be created at ").into(),
                 Inline::Element(ref_chip(p.display().to_string(), cx).into_any_element()),
                 ".".into(),
             ])
@@ -298,7 +298,7 @@ impl Render for AddWorktreeDialog {
                             cx,
                         ))
                         .child(
-                            button("worktree-choose", "Choose…", cx)
+                            button("worktree-choose", crate::tr("Choose…"), cx)
                                 .flex_none()
                                 .on_click(
                                     cx.listener(|this, _, window, cx| this.choose(window, cx)),
@@ -363,7 +363,10 @@ impl Render for AddWorktreeDialog {
                                 .mt(zpx(-6.))
                                 .text_size(FONT_SIZE_SM())
                                 .text_color(t.text_secondary)
-                                .child(format!("Defaults to {branch_placeholder}")),
+                                .child(crate::tr_format!(
+                                    "Defaults to {branch_placeholder}",
+                                    "默认为 {branch_placeholder}"
+                                )),
                         )
                     },
                 )
@@ -373,14 +376,14 @@ impl Render for AddWorktreeDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "add-worktree-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "add-worktree-ok",
                     label: if self.creating {
-                        "Creating Worktree…".into()
+                        crate::tr("Creating Worktree…").into()
                     } else {
                         mac_or("Create Worktree", "Create worktree").into()
                     },
@@ -443,7 +446,7 @@ impl Render for RenameWorktreeDialog {
             "rename-worktree",
             mac_or("Rename Worktree", "Rename worktree"),
             div().w(crate::theme::fit_width(400.)).child(labeled(
-                "Name",
+                crate::tr("Name"),
                 text_box("rename-worktree-name", &self.name, None, window, cx),
                 cx,
             )),
@@ -451,13 +454,13 @@ impl Render for RenameWorktreeDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "rename-worktree-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "rename-worktree-ok",
-                    label: format!("Rename {current}").into(),
+                    label: crate::tr_format!("Rename {current}", "重命名 {current}").into(),
                     disabled,
                     on_click: Box::new(move |_, cx| {
                         if !disabled {
@@ -513,13 +516,13 @@ impl Render for DeleteWorktreeDialog {
             .gap(SPACING())
             .child(paragraph(if missing {
                 vec![
-                    "The folder for the worktree ".into(),
+                    crate::tr("The folder for the worktree ").into(),
                     Inline::Element(ref_chip(name, cx).into_any_element()),
-                    " no longer exists. Remove it from this repository?".into(),
+                    crate::tr(" no longer exists. Remove it from this repository?").into(),
                 ]
             } else {
                 vec![
-                    "Are you sure you want to delete the worktree ".into(),
+                    crate::tr("Are you sure you want to delete the worktree ").into(),
                     Inline::Element(ref_chip(name, cx).into_any_element()),
                     "?".into(),
                 ]
@@ -543,7 +546,7 @@ impl Render for DeleteWorktreeDialog {
                             false,
                             cx,
                         ))
-                        .child("Do not show this message again"),
+                        .child(crate::tr("Do not show this message again")),
                 )
             });
         let title = if missing {
@@ -552,9 +555,19 @@ impl Render for DeleteWorktreeDialog {
             mac_or("Delete Worktree", "Delete worktree")
         };
         let ok_label = if missing {
-            crate::dialog::confirm_label("Remove", "Remove Worktree", "Remove worktree", cx)
+            crate::dialog::confirm_label(
+                crate::tr("Remove"),
+                crate::tr("Remove Worktree"),
+                crate::tr("Remove worktree"),
+                cx,
+            )
         } else {
-            crate::dialog::confirm_label("Delete", "Delete Worktree", "Delete worktree", cx)
+            crate::dialog::confirm_label(
+                crate::tr("Delete"),
+                crate::tr("Delete Worktree"),
+                crate::tr("Delete worktree"),
+                cx,
+            )
         };
         // destructive Ok: Cancel is the default button
         dialog_with_kind(
@@ -566,7 +579,7 @@ impl Render for DeleteWorktreeDialog {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "delete-worktree-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
@@ -648,9 +661,9 @@ impl Render for DeleteWorktreeFailedDialog {
             .gap(SPACING())
             .w(crate::theme::fit_width(460.))
             .child(paragraph(vec![
-                "Deleting the worktree ".into(),
+                crate::tr("Deleting the worktree ").into(),
                 Inline::Element(ref_chip(name.clone(), cx).into_any_element()),
-                " failed.".into(),
+                crate::tr(" failed.").into(),
             ]))
             .child(
                 // GHD `Terminal` output
@@ -669,7 +682,7 @@ impl Render for DeleteWorktreeFailedDialog {
                     .with_scrollbar(),
             )
             .child(paragraph(vec![
-                "Would you like to forcefully delete the worktree ".into(),
+                crate::tr("Would you like to forcefully delete the worktree ").into(),
                 Inline::Element(ref_chip(name, cx).into_any_element()),
                 "?".into(),
             ]));
@@ -682,13 +695,13 @@ impl Render for DeleteWorktreeFailedDialog {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "delete-worktree-failed-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(dismiss.clone()),
                 },
                 ok: GroupButtonSpec {
                     id: "delete-worktree-failed-ok",
-                    label: "Forcefully delete".into(),
+                    label: crate::tr("Forcefully delete").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::close_popup(cx);
@@ -783,18 +796,19 @@ impl Render for MoveChangesToWorktreeDialog {
                 )
         });
         let files = if changed == 1 {
-            "1 changed file".to_string()
+            crate::tr("1 changed file").to_string()
         } else {
-            format!("{changed} changed files")
+            crate::tr_format!("{changed} changed files", "{changed} 个已更改文件")
         };
         let content = div()
             .w(crate::theme::fit_width(408.))
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(format!(
+            .child(crate::tr_format!(
                 "Your {files} will be stashed here and restored in the worktree you pick. \
-                 That worktree must have no changes of its own."
+                 That worktree must have no changes of its own.",
+                "你的{files}将先贮藏在这里，再恢复到所选工作树。该工作树必须没有本地更改。"
             ))
             .child(
                 div()
@@ -838,7 +852,7 @@ impl Render for MoveChangesToWorktreeDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "move-changes-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

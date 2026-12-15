@@ -140,7 +140,7 @@ impl Dispatcher {
         // the refresh after it asks for the locks again
         Self::run_history_op(
             id,
-            "Could not lock the file",
+            crate::i18n::tr("Could not lock the file"),
             move |git, workdir| corvene_git::lfs_lock(git, &workdir, &paths, askpass.as_ref()),
             cx,
         );
@@ -165,7 +165,7 @@ impl Dispatcher {
         Self::mark_lfs_locks_stale(id, cx);
         Self::run_history_op(
             id,
-            "Could not unlock the file",
+            crate::i18n::tr("Could not unlock the file"),
             move |git, workdir| {
                 corvene_git::lfs_unlock(git, &workdir, &ids, force, askpass.as_ref())
             },

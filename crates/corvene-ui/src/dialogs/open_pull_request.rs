@@ -101,7 +101,7 @@ impl OpenPullRequestDialog {
             }
         })
         .detach();
-        let base_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+        let base_filter = cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Filter")));
         cx.observe(&base_filter, |_, _, cx| cx.notify()).detach();
         Self {
             state,
@@ -198,7 +198,7 @@ impl OpenPullRequestDialog {
         let label = preview
             .base_branch
             .clone()
-            .unwrap_or_else(|| "Choose a branch".to_string());
+            .unwrap_or_else(|| crate::tr("Choose a branch").to_string());
         let hover_bg = t.secondary_button_hover_background;
         div()
             .id("pr-base-select")
@@ -313,10 +313,12 @@ impl OpenPullRequestDialog {
                                     .p(SPACING())
                                     .text_size(FONT_SIZE())
                                     .text_color(t.text_secondary)
-                                    .child(div().child("Sorry, I can't find that remote branch."))
-                                    .child(div().child(
+                                    .child(div().child(crate::tr(
+                                        "Sorry, I can't find that remote branch.",
+                                    )))
+                                    .child(div().child(crate::tr(
                                         "You can only open pull requests against remote branches.",
-                                    ))
+                                    )))
                                     .into_any_element()
                             } else {
                                 div()
@@ -446,18 +448,22 @@ impl OpenPullRequestDialog {
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(t.text)
-                        .child("Checking mergeability…"),
+                        .child(crate::tr("Checking mergeability…")),
                 )
-                .child("Don’t worry, you can still create the pull request.")
+                .child(crate::tr(
+                    "Don’t worry, you can still create the pull request.",
+                ))
                 .into_any_element(),
             Some(MergeStatus::Invalid) => row
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(t.text)
-                        .child("Error checking merge status."),
+                        .child(crate::tr("Error checking merge status.")),
                 )
-                .child("Unable to merge unrelated histories in this repository")
+                .child(crate::tr(
+                    "Unable to merge unrelated histories in this repository",
+                ))
                 .into_any_element(),
             Some(MergeStatus::Clean) => row
                 .child(
@@ -469,9 +475,9 @@ impl OpenPullRequestDialog {
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(c(primer::GREEN_500))
                         .child(octicon(Octicon::Check, c(primer::GREEN_500)))
-                        .child("Able to merge."),
+                        .child(crate::tr("Able to merge.")),
                 )
-                .child("These branches can be automatically merged.")
+                .child(crate::tr("These branches can be automatically merged."))
                 .into_any_element(),
             Some(MergeStatus::Conflicts) => row
                 .child(
@@ -483,9 +489,11 @@ impl OpenPullRequestDialog {
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(c(primer::RED_500))
                         .child(octicon(Octicon::X, c(primer::RED_500)))
-                        .child("Can't automatically merge."),
+                        .child(crate::tr("Can't automatically merge.")),
                 )
-                .child("Don’t worry, you can still create the pull request.")
+                .child(crate::tr(
+                    "Don’t worry, you can still create the pull request.",
+                ))
                 .into_any_element(),
         }
     }
@@ -555,73 +563,74 @@ impl Render for OpenPullRequestDialog {
                 .flags
                 .bool(corvene_core::flags::ids::PR_PREVIEW_EMPTY_FILES_MESSAGE);
         // `renderContent`: no base branch / no changes / files + diff
-        let content: AnyElement = if preview.base_branch.is_none() {
-            self.message(
-                "Could not find a default branch to compare against.",
-                div()
-                    .child("Select a base branch above.")
-                    .into_any_element(),
-                cx,
-            )
-        } else if preview.commit_shas.as_ref().is_some_and(|s| s.is_empty()) {
-            let base = preview.base_branch.clone().unwrap_or_default();
-            let current = preview.current_branch.clone();
-            let body = if preview.merge_status == Some(MergeStatus::Invalid) {
-                div()
+        let content: AnyElement =
+            if preview.base_branch.is_none() {
+                self.message(
+                    crate::tr("Could not find a default branch to compare against."),
+                    div()
+                        .child(crate::tr("Select a base branch above."))
+                        .into_any_element(),
+                    cx,
+                )
+            } else if preview.commit_shas.as_ref().is_some_and(|s| s.is_empty()) {
+                let base = preview.base_branch.clone().unwrap_or_default();
+                let current = preview.current_branch.clone();
+                let body = if preview.merge_status == Some(MergeStatus::Invalid) {
+                    div()
+                        .flex()
+                        .flex_row()
+                        .flex_wrap()
+                        .items_center()
+                        .justify_center()
+                        .gap(zpx(3.))
+                        .child(code_ref(base, cx))
+                        .child("and")
+                        .child(code_ref(current, cx))
+                        .child(crate::tr("are entirely different commit histories."))
+                        .into_any_element()
+                } else {
+                    div()
+                        .flex()
+                        .flex_row()
+                        .flex_wrap()
+                        .items_center()
+                        .justify_center()
+                        .gap(zpx(3.))
+                        .child(code_ref(base, cx))
+                        .child(crate::tr("is up to date with all commits from"))
+                        .child(code_ref(current, cx))
+                        .child(".")
+                        .into_any_element()
+                };
+                self.message(crate::tr("There are no changes."), body, cx)
+            } else if no_file_changes && preview.commit_shas.is_some() {
+                let base = preview.base_branch.clone().unwrap_or_default();
+                let current = preview.current_branch.clone();
+                let body = div()
                     .flex()
                     .flex_row()
                     .flex_wrap()
                     .items_center()
                     .justify_center()
                     .gap(zpx(3.))
+                    .child(crate::tr("No file changes between"))
                     .child(code_ref(base, cx))
                     .child("and")
                     .child(code_ref(current, cx))
-                    .child("are entirely different commit histories.")
+                    .child(".")
+                    .into_any_element();
+                self.message(crate::tr("There are no file changes."), body, cx)
+            } else if preview.commit_shas.is_none() {
+                div()
+                    .size_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_color(t.text_secondary)
+                    .child(crate::tr("Loading…"))
                     .into_any_element()
             } else {
                 div()
-                    .flex()
-                    .flex_row()
-                    .flex_wrap()
-                    .items_center()
-                    .justify_center()
-                    .gap(zpx(3.))
-                    .child(code_ref(base, cx))
-                    .child("is up to date with all commits from")
-                    .child(code_ref(current, cx))
-                    .child(".")
-                    .into_any_element()
-            };
-            self.message("There are no changes.", body, cx)
-        } else if no_file_changes && preview.commit_shas.is_some() {
-            let base = preview.base_branch.clone().unwrap_or_default();
-            let current = preview.current_branch.clone();
-            let body = div()
-                .flex()
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                .justify_center()
-                .gap(zpx(3.))
-                .child("No file changes between")
-                .child(code_ref(base, cx))
-                .child("and")
-                .child(code_ref(current, cx))
-                .child(".")
-                .into_any_element();
-            self.message("There are no file changes.", body, cx)
-        } else if preview.commit_shas.is_none() {
-            div()
-                .size_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_color(t.text_secondary)
-                .child("Loading…")
-                .into_any_element()
-        } else {
-            div()
                 .size_full()
                 .flex()
                 .flex_col()
@@ -637,7 +646,7 @@ impl Render for OpenPullRequestDialog {
                         .border_color(t.box_border)
                         .rounded_t(BORDER_RADIUS())
                         .text_size(FONT_SIZE())
-                        .child(div().flex_1().child("Showing changes from all commits"))
+                        .child(div().flex_1().child(crate::tr("Showing changes from all commits")))
                         .child(diff_options_button(&self.diff, cx)),
                 )
                 // `1314-code-owners`: who owns the changed files, as the
@@ -692,7 +701,7 @@ impl Render for OpenPullRequestDialog {
                                                 &self.resizable,
                                                 Some(&self.file_list_focus),
                                                 crate::active_resizable::ResizableDescription::new(
-                                                    "Pull request file list",
+                                                    crate::tr("Pull request file list"),
                                                     FILE_LIST_MIN()..FILE_LIST_MAX(),
                                                 ),
                                                 self.file_list(&preview, cx),
@@ -775,7 +784,7 @@ impl Render for OpenPullRequestDialog {
                         ),
                 )
                 .into_any_element()
-        };
+            };
         let close = cx.listener(|this, _, _, cx| this.close(cx));
         let compare_only = preview.compare_only;
         let title = if compare_only {
@@ -789,8 +798,9 @@ impl Render for OpenPullRequestDialog {
         } else {
             mac_or("Create Pull Request", "Create pull request")
         };
-        let ok_title = format!(
+        let ok_title = crate::tr_format!(
             "{} pull request on GitHub{}.",
+            "{} 个 GitHub 拉取请求{}。",
             if has_pr { "View" } else { "Create" },
             if enterprise { " Enterprise" } else { "" }
         );
@@ -860,7 +870,7 @@ impl Render for OpenPullRequestDialog {
                                             .child(
                                                 div()
                                                     .id("open-pull-request-close")
-                                                    .icon_button_label("Close")
+                                                    .icon_button_label(crate::tr("Close"))
                                                     .size(zpx(16.))
                                                     // `close-button` mixin
                                                     .mr(-SPACING())
@@ -888,8 +898,9 @@ impl Render for OpenPullRequestDialog {
                                                     .flex_wrap()
                                                     .gap(zpx(4.))
                                                     .when(!compare_only, |d| {
-                                                        d.child(format!(
+                                                        d.child(crate::tr_format!(
                                                             "Merge {commit_count} commit{} into",
+                                                            "将 {commit_count} 个提交{}合并到",
                                                             if commit_count == 1 {
                                                                 ""
                                                             } else {
@@ -897,7 +908,9 @@ impl Render for OpenPullRequestDialog {
                                                             }
                                                         ))
                                                     })
-                                                    .when(compare_only, |d| d.child("Comparing"))
+                                                    .when(compare_only, |d| {
+                                                        d.child(crate::tr("Comparing"))
+                                                    })
                                                     .child(self.base_select(&preview, cx))
                                                     .child(if compare_only {
                                                         "with"
@@ -909,8 +922,9 @@ impl Render for OpenPullRequestDialog {
                                                         cx,
                                                     ))
                                                     .child(if compare_only {
-                                                        format!(
+                                                        crate::tr_format!(
                                                             "({commit_count} commit{})",
+                                                            "（{commit_count} 个提交{}）",
                                                             if commit_count == 1 {
                                                                 ""
                                                             } else {
@@ -928,15 +942,19 @@ impl Render for OpenPullRequestDialog {
                                                     .flex()
                                                     .flex_row()
                                                     .text_size(FONT_SIZE_SM())
-                                                    .child(
-                                                        div()
-                                                            .text_color(t.color_new)
-                                                            .child(format!("{added} added lines")),
-                                                    )
+                                                    .child(div().text_color(t.color_new).child(
+                                                        crate::tr_format!(
+                                                            "{added} added lines",
+                                                            "新增 {added} 行"
+                                                        ),
+                                                    ))
                                                     .child(", ")
                                                     .child(
                                                         div().text_color(t.color_deleted).child(
-                                                            format!("{deleted} removed lines"),
+                                                            crate::tr_format!(
+                                                                "{deleted} removed lines",
+                                                                "删除 {deleted} 行"
+                                                            ),
                                                         ),
                                                     ),
                                             ),
@@ -972,11 +990,13 @@ impl Render for OpenPullRequestDialog {
                                     )
                                     .when(compare_only, |d| {
                                         d.child(
-                                            button("open-pull-request-close-button", "Close", cx)
-                                                .min_w(zpx(120.))
-                                                .on_click(
-                                                    cx.listener(|this, _, _, cx| this.close(cx)),
-                                                ),
+                                            button(
+                                                "open-pull-request-close-button",
+                                                crate::tr("Close"),
+                                                cx,
+                                            )
+                                            .min_w(zpx(120.))
+                                            .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
                                         )
                                     })
                                     .children(
@@ -985,7 +1005,7 @@ impl Render for OpenPullRequestDialog {
                                                 crate::dialog::ok_cancel_order(vec![
                                                     button(
                                                         "open-pull-request-cancel",
-                                                        "Cancel",
+                                                        crate::tr("Cancel"),
                                                         cx,
                                                     )
                                                     .min_w(zpx(120.))
@@ -1070,7 +1090,7 @@ pub(crate) fn range_file_list(
             div()
                 .id(SharedString::from(format!("{id}-rows")))
                 .role(Role::List)
-                .aria_label("Changed files")
+                .aria_label(crate::tr("Changed files"))
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()

@@ -65,14 +65,14 @@ pub fn markdown_editor(
         .bg(t.box_alt_background)
         .border_b_1()
         .border_color(t.box_border)
-        .child(tab(0, "Write", !preview))
-        .child(tab(1, "Preview", preview));
+        .child(tab(0, crate::tr("Write"), !preview))
+        .child(tab(1, crate::tr("Preview"), preview));
     let body = if preview {
         let text = state.read(cx).value().to_string();
         let content = if text.trim().is_empty() {
             div()
                 .text_color(t.text_secondary)
-                .child("Nothing to preview")
+                .child(crate::tr("Nothing to preview"))
                 .into_any_element()
         } else {
             // `1333-markdown-math`

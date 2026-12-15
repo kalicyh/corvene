@@ -222,20 +222,20 @@ impl RunRow {
     /// The run's status in words, as GitHub's run page heads it.
     pub fn status_text(&self) -> &'static str {
         match self.status {
-            CheckStatus::Queued => "Queued",
-            CheckStatus::InProgress => "In progress",
-            CheckStatus::Pending => "Waiting",
+            CheckStatus::Queued => crate::i18n::tr("Queued"),
+            CheckStatus::InProgress => crate::i18n::tr("In progress"),
+            CheckStatus::Pending => crate::i18n::tr("Waiting"),
             CheckStatus::Completed => match self.conclusion {
-                Some(CheckConclusion::Success) => "Success",
-                Some(CheckConclusion::Failure) => "Failure",
+                Some(CheckConclusion::Success) => crate::i18n::tr("Success"),
+                Some(CheckConclusion::Failure) => crate::i18n::tr("Failure"),
                 Some(CheckConclusion::Cancelled) => "Cancelled",
-                Some(CheckConclusion::Skipped) => "Skipped",
-                Some(CheckConclusion::TimedOut) => "Timed out",
-                Some(CheckConclusion::ActionRequired) => "Action required",
-                Some(CheckConclusion::Neutral) => "Neutral",
-                Some(CheckConclusion::Stale) => "Stale",
-                Some(CheckConclusion::Unknown) => "Startup failure",
-                None => "Completed",
+                Some(CheckConclusion::Skipped) => crate::i18n::tr("Skipped"),
+                Some(CheckConclusion::TimedOut) => crate::i18n::tr("Timed out"),
+                Some(CheckConclusion::ActionRequired) => crate::i18n::tr("Action required"),
+                Some(CheckConclusion::Neutral) => crate::i18n::tr("Neutral"),
+                Some(CheckConclusion::Stale) => crate::i18n::tr("Stale"),
+                Some(CheckConclusion::Unknown) => crate::i18n::tr("Startup failure"),
+                None => crate::i18n::tr("Completed"),
             },
         }
     }
@@ -359,16 +359,24 @@ impl WorkflowInput {
     pub fn validate(&self, value: &str) -> Option<String> {
         let value = value.trim();
         if self.required && value.is_empty() && self.kind != InputKind::Boolean {
-            return Some(format!("{} is required.", self.label()));
+            return Some(crate::tr_format!(
+                "{} is required.",
+                "必须填写{}。",
+                self.label()
+            ));
         }
         match &self.kind {
-            InputKind::Number if !value.is_empty() && value.parse::<f64>().is_err() => {
-                Some(format!("{} must be a number.", self.label()))
-            }
+            InputKind::Number if !value.is_empty() && value.parse::<f64>().is_err() => Some(
+                crate::tr_format!("{} must be a number.", "{} 必须为数字。", self.label()),
+            ),
             InputKind::Choice(options)
                 if !value.is_empty() && !options.iter().any(|o| o == value) =>
             {
-                Some(format!("{} must be one of its options.", self.label()))
+                Some(crate::tr_format!(
+                    "{} must be one of its options.",
+                    "请选择 {} 的有效选项。",
+                    self.label()
+                ))
             }
             _ => None,
         }
@@ -413,8 +421,12 @@ fn triggers(doc: &Yaml) -> Option<&Yaml> {
 /// Read a workflow file's `on.workflow_dispatch`: whether it is there (as a
 /// string, an entry of a list or a key) and its inputs.
 pub fn parse_workflow_dispatch(yaml: &str) -> Result<DispatchSpec, String> {
-    let docs = YamlLoader::load_from_str(yaml)
-        .map_err(|e| format!("The workflow file could not be read: {e}"))?;
+    let docs = YamlLoader::load_from_str(yaml).map_err(|e| {
+        crate::tr_format!(
+            "The workflow file could not be read: {e}",
+            "无法读取工作流文件。{e}"
+        )
+    })?;
     let Some(doc) = docs.first() else {
         return Ok(DispatchSpec::default());
     };
@@ -669,14 +681,16 @@ impl ActionsViewState {
     /// `repo` scope (`public_repo` is enough for a public repository).
     pub fn write_blocker(&self) -> Option<String> {
         if self.signed_out {
-            return Some(format!(
+            return Some(crate::tr_format!(
                 "Sign in to {} to run workflows.",
+                "请登录 {} 以运行工作流。",
                 host_name(&self.github)
             ));
         }
         if self.github.permissions == Some(RepositoryPermission::Read) {
-            return Some(format!(
+            return Some(crate::tr_format!(
                 "You can read {} but not write to it, so you cannot run its workflows.",
+                "你对 {} 只有读取权限，无法运行其中的工作流。",
                 self.github.full_name()
             ));
         }
@@ -687,7 +701,7 @@ impl ActionsViewState {
                 .any(|s| s == "repo" || (!self.github.private && s == "public_repo"));
         if scoped {
             return Some(
-                "Your sign-in does not allow running workflows (it lacks the repo permission). Sign out and sign in again to allow it."
+                crate::i18n::tr("Your sign-in does not allow running workflows (it lacks the repo permission). Sign out and sign in again to allow it.")
                     .into(),
             );
         }
@@ -755,40 +769,47 @@ pub fn actions_of(s: &AppState) -> Option<&ActionsViewState> {
 pub fn describe_error(err: &GitHubError, what: &str, gh: &GitHubRepository) -> String {
     let host = host_name(gh);
     match err {
-        GitHubError::Http(e) => format!("Could not {what}: {host} could not be reached ({e})."),
+        GitHubError::Http(e) => crate::tr_format!(
+            "Could not {what}: {host} could not be reached ({e}).",
+            "无法连接 {host}，因此无法{what}（{e}）。"
+        ),
         GitHubError::Api {
             status, message, ..
         } => {
             let lower = message.to_lowercase();
             if lower.contains("rate limit") {
-                format!(
-                    "Could not {what}: the GitHub API rate limit is used up for now. Try again in a few minutes."
+                crate::tr_format!(
+                    "Could not {what}: the GitHub API rate limit is used up for now. Try again in a few minutes.",
+                    "暂时已达到 GitHub API 请求上限，无法{what}。请稍后重试。"
                 )
             } else if *status == 401 {
-                format!(
-                    "Could not {what}: the sign-in to {host} is no longer valid. Sign in again."
+                crate::tr_format!(
+                    "Could not {what}: the sign-in to {host} is no longer valid. Sign in again.",
+                    "登录 {host} 的凭据已失效，无法{what}。请重新登录。"
                 )
             } else if lower.contains("re-authorize sso") || lower.contains("saml") {
-                format!("Could not {what}: {message}")
+                crate::tr_format!("Could not {what}: {message}", "无法{what}。{message}")
             } else if *status == 403
                 || (*status == 404 && what.starts_with("re-run"))
                 || (*status == 404 && what.starts_with("cancel"))
                 || (*status == 404 && what.starts_with("run "))
             {
-                format!(
+                crate::tr_format!(
                     "Could not {what}: your account is not allowed to. Running workflows needs write access to {}. ({message})",
+                    "你的账号无权{what}。运行工作流需要 {} 的写入权限。（{message}）",
                     gh.full_name()
                 )
             } else if *status == 404 {
-                format!(
+                crate::tr_format!(
                     "Could not {what}: {} has no Actions, or your account cannot see them.",
+                    "无法{what}。{} 未启用 Actions，或你的账号无权查看。",
                     gh.full_name()
                 )
             } else {
-                format!("Could not {what}: {message}")
+                crate::tr_format!("Could not {what}: {message}", "无法{what}。{message}")
             }
         }
-        other => format!("Could not {what}: {other}"),
+        other => crate::tr_format!("Could not {what}: {other}", "无法{what}。{other}"),
     }
 }
 
@@ -825,10 +846,10 @@ pub fn run_notification_text(run: &RunRow, gh: &GitHubRepository) -> (String, St
     let verb = match run.conclusion {
         Some(CheckConclusion::Success) => "succeeded",
         Some(CheckConclusion::Failure) => "failed",
-        Some(CheckConclusion::Cancelled) => "was cancelled",
-        Some(CheckConclusion::TimedOut) => "timed out",
-        Some(CheckConclusion::Skipped) => "was skipped",
-        Some(CheckConclusion::ActionRequired) => "needs action",
+        Some(CheckConclusion::Cancelled) => crate::i18n::tr("was cancelled"),
+        Some(CheckConclusion::TimedOut) => crate::i18n::tr("timed out"),
+        Some(CheckConclusion::Skipped) => crate::i18n::tr("was skipped"),
+        Some(CheckConclusion::ActionRequired) => crate::i18n::tr("needs action"),
         _ => "finished",
     };
     let title = format!("{} {verb}", run.workflow_name);
@@ -1044,7 +1065,7 @@ impl Dispatcher {
                 (
                     result.map_err(|e| {
                         (
-                            describe_error(&e, "load the workflows", &gh),
+                            describe_error(&e, crate::i18n::tr("load the workflows"), &gh),
                             e.is_token_invalidated(),
                         )
                     }),
@@ -1114,7 +1135,7 @@ impl Dispatcher {
                 (
                     result.map_err(|e| {
                         (
-                            describe_error(&e, "load the runs", &gh),
+                            describe_error(&e, crate::i18n::tr("load the runs"), &gh),
                             e.is_token_invalidated(),
                         )
                     }),
@@ -1342,7 +1363,7 @@ impl Dispatcher {
                 (
                     result.map_err(|e| {
                         (
-                            describe_error(&e, "load the jobs", &gh),
+                            describe_error(&e, crate::i18n::tr("load the jobs"), &gh),
                             e.is_token_invalidated(),
                         )
                     }),
@@ -1509,16 +1530,16 @@ impl Dispatcher {
     pub fn rerun_actions_run(run: u64, failed_only: bool, cx: &mut dyn Host) {
         Self::run_action(
             run,
-            "Re-running…",
+            crate::i18n::tr("Re-running…"),
             if failed_only {
-                "re-run the failed jobs"
+                crate::i18n::tr("re-run the failed jobs")
             } else {
-                "re-run the jobs"
+                crate::i18n::tr("re-run the jobs")
             },
             if failed_only {
-                "Re-running the failed jobs."
+                crate::i18n::tr("Re-running the failed jobs.")
             } else {
-                "Re-running all jobs."
+                crate::i18n::tr("Re-running all jobs.")
             },
             true,
             move |client, gh| client.rerun_workflow_run(&gh.owner, &gh.name, run, failed_only),
@@ -1530,9 +1551,9 @@ impl Dispatcher {
     pub fn rerun_actions_job(run: u64, job: u64, cx: &mut dyn Host) {
         Self::run_action(
             run,
-            "Re-running…",
-            "re-run the job",
-            "Re-running the job.",
+            crate::i18n::tr("Re-running…"),
+            crate::i18n::tr("re-run the job"),
+            crate::i18n::tr("Re-running the job."),
             true,
             move |client, gh| client.rerun_workflow_job(&gh.owner, &gh.name, job),
             cx,
@@ -1542,9 +1563,9 @@ impl Dispatcher {
     pub fn cancel_actions_run(run: u64, cx: &mut dyn Host) {
         Self::run_action(
             run,
-            "Cancelling…",
-            "cancel the run",
-            "Cancelling the run.",
+            crate::i18n::tr("Cancelling…"),
+            crate::i18n::tr("cancel the run"),
+            crate::i18n::tr("Cancelling the run."),
             false,
             move |client, gh| client.cancel_workflow_run(&gh.owner, &gh.name, run),
             cx,
@@ -1554,9 +1575,9 @@ impl Dispatcher {
     pub fn delete_actions_run_logs(run: u64, cx: &mut dyn Host) {
         Self::run_action(
             run,
-            "Deleting logs…",
-            "delete the logs",
-            "The run's logs were deleted.",
+            crate::i18n::tr("Deleting logs…"),
+            crate::i18n::tr("delete the logs"),
+            crate::i18n::tr("The run's logs were deleted."),
             false,
             move |client, gh| client.delete_workflow_run_logs(&gh.owner, &gh.name, run),
             cx,
@@ -1701,9 +1722,11 @@ impl Dispatcher {
                     Err(err) => DefinitionState::Failed(err),
                 },
                 Ok(None) => DefinitionState::Missing,
-                Err(err) => {
-                    DefinitionState::Failed(describe_error(&err, "read the workflow file", &gh))
-                }
+                Err(err) => DefinitionState::Failed(describe_error(
+                    &err,
+                    crate::i18n::tr("read the workflow file"),
+                    &gh,
+                )),
             },
             move |state, cx| {
                 Self::update_actions(generation, cx, |v| {
@@ -1745,7 +1768,7 @@ impl Dispatcher {
                 (
                     result.map_err(|e| {
                         (
-                            describe_error(&e, "run the workflow", &gh),
+                            describe_error(&e, crate::i18n::tr("run the workflow"), &gh),
                             e.is_token_invalidated(),
                         )
                     }),
@@ -1763,9 +1786,12 @@ impl Dispatcher {
                             let name = v
                                 .workflow(workflow)
                                 .map(|w| w.name.clone())
-                                .unwrap_or_else(|| "The workflow".into());
+                                .unwrap_or_else(|| crate::i18n::tr("The workflow").into());
                             v.notice = Some(Notice {
-                                text: format!("{name} was started on {target}."),
+                                text: crate::tr_format!(
+                                    "{name} was started on {target}.",
+                                    "已在 {target} 上启动 {name}。"
+                                ),
                                 error: false,
                             });
                             v.pending_dispatch = Some(PendingDispatch {

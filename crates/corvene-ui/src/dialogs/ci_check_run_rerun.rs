@@ -73,7 +73,7 @@ impl CiCheckRunRerunDialog {
 
     /// `getTitle`
     fn title(&self, with_descriptor: bool) -> String {
-        let s = if self.checks.len() == 1 { "" } else { "s" };
+        let s = crate::plural_suffix(self.checks.len() != 1);
         let descriptor = match (with_descriptor, self.failed_only, self.checks.len()) {
             (true, true, _) => mac_or("Failed ", "failed "),
             (true, false, 1) => mac_or("Single ", "single "),
@@ -115,97 +115,103 @@ impl Render for CiCheckRunRerunDialog {
         let t = cx.ghd();
         let close = |_: &mut Window, cx: &mut App| Dispatcher::close_popup(cx);
         let loading = self.loading_suites || self.loading_rerun;
-        let content: AnyElement =
-            if self.loading_suites && self.checks.len() > 1 {
-                // `.loading-rerun-checks`
+        let content: AnyElement = if self.loading_suites && self.checks.len() > 1 {
+            // `.loading-rerun-checks`
+            div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .text_center()
+                .min_h(zpx(100.))
+                .child(
+                    crate::widgets::blankslate_image("empty-no-pull-requests.svg", cx).w(zpx(240.)),
+                )
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(crate::tr("Please wait")),
+                )
+                .child(
+                    div()
+                        .text_size(FONT_SIZE_SM())
+                        .child(crate::tr("Determining which checks can be re-run.")),
+                )
+                .into_any_element()
+        } else {
+            let dependents = (!self.rerunnable.is_empty()).then(|| {
+                let (name, adjective): (AnyElement, &str) = if self.checks.len() == 1 {
+                    (
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(self.checks[0].name.clone())
+                            .into_any_element(),
+                        "its",
+                    )
+                } else {
+                    (
+                        div().child(crate::tr("these workflows")).into_any_element(),
+                        "their",
+                    )
+                };
                 div()
                     .flex()
+                    .flex_row()
+                    .flex_wrap()
+                    .gap(zpx(3.))
+                    .child(crate::tr("A new attempt of"))
+                    .child(name)
+                    .child(crate::tr_format!(
+                        "will be started, including all of {adjective} dependents:",
+                        "将开始运行，包括{adjective}所有依赖任务"
+                    ))
+            });
+            let list = (!self.rerunnable.is_empty()).then(|| {
+                // `.check-run-rerun-list` (condensed rows)
+                div()
+                    .id("check-run-rerun-list")
+                    .my(SPACING())
+                    .p(SPACING())
+                    .max_h(zpx(300.))
+                    .overflow_y_scroll()
+                    .border_1()
+                    .border_color(t.box_border)
+                    .rounded(BORDER_RADIUS())
+                    .flex()
                     .flex_col()
-                    .items_center()
-                    .text_center()
-                    .min_h(zpx(100.))
-                    .child(
-                        crate::widgets::blankslate_image("empty-no-pull-requests.svg", cx)
-                            .w(zpx(240.)),
-                    )
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Please wait"))
-                    .child(
+                    .children(self.rerunnable.iter().map(|check| {
                         div()
-                            .text_size(FONT_SIZE_SM())
-                            .child("Determining which checks can be re-run."),
-                    )
-                    .into_any_element()
-            } else {
-                let dependents = (!self.rerunnable.is_empty()).then(|| {
-                    let (name, adjective): (AnyElement, &str) = if self.checks.len() == 1 {
-                        (
-                            div()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(self.checks[0].name.clone())
-                                .into_any_element(),
-                            "its",
-                        )
-                    } else {
-                        (div().child("these workflows").into_any_element(), "their")
-                    };
-                    div()
-                        .flex()
-                        .flex_row()
-                        .flex_wrap()
-                        .gap(zpx(3.))
-                        .child("A new attempt of")
-                        .child(name)
-                        .child(format!(
-                            "will be started, including all of {adjective} dependents:"
-                        ))
-                });
-                let list = (!self.rerunnable.is_empty()).then(|| {
-                    // `.check-run-rerun-list` (condensed rows)
-                    div()
-                        .id("check-run-rerun-list")
-                        .my(SPACING())
-                        .p(SPACING())
-                        .max_h(zpx(300.))
-                        .overflow_y_scroll()
-                        .border_1()
-                        .border_color(t.box_border)
-                        .rounded(BORDER_RADIUS())
-                        .flex()
-                        .flex_col()
-                        .children(self.rerunnable.iter().map(|check| {
-                            div()
-                                .flex()
-                                .flex_row()
-                                .items_center()
-                                .gap(SPACING())
-                                .child(
-                                    div()
-                                        .flex_none()
-                                        .p(zpx(3.))
-                                        .child(ci_status(check.status, check.conclusion)),
-                                )
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .truncate()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .child(check.name.clone()),
-                                )
-                        }))
-                        .with_scrollbar()
-                });
-                let warning =
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(SPACING())
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .p(zpx(3.))
+                                    .child(ci_status(check.status, check.conclusion)),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(check.name.clone()),
+                            )
+                    }))
+                    .with_scrollbar()
+            });
+            let warning =
                     (!self.loading_suites && !self.non_rerunnable.is_empty()).then(|| {
                         let n = self.non_rerunnable.len();
                         let failed = if self.failed_only { "failed " } else { "" };
                         let prefix = if self.rerunnable.is_empty() {
-                            format!("There are no {failed}checks that can be re-run")
+                            crate::tr_format!("There are no {failed}checks that can be re-run", "没有可重新运行的{failed}检查")
                         } else {
                             format!(
                                 "There {} {n} {failed}check{} that cannot be re-run",
                                 if n == 1 { "is" } else { "are" },
-                                if n == 1 { "" } else { "s" }
+                                crate::plural_suffix(n != 1)
                             )
                         };
                         div()
@@ -216,21 +222,20 @@ impl Render for CiCheckRunRerunDialog {
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
                     .child(octicon(Octicon::Alert, t.dialog_warning).flex_none().mt(zpx(1.)))
-                    .child(div().flex_1().child(format!(
-                        "{prefix}. A check run cannot be re-run if the check is more than one \
+                    .child(div().flex_1().child(crate::tr_format!("{prefix}. A check run cannot be re-run if the check is more than one \
                          month old, the check or its dependent has not completed, or the check \
-                         is not configured to be re-run."
+                         is not configured to be re-run.", "{prefix}。检查时间已超过一个月、检查或其依赖任务尚未完成，或未配置重新运行时，无法重新运行此检查。"
                     )))
                     });
-                div()
-                    .flex()
-                    .flex_col()
-                    .text_size(FONT_SIZE())
-                    .children(dependents)
-                    .children(list)
-                    .children(warning)
-                    .into_any_element()
-            };
+            div()
+                .flex()
+                .flex_col()
+                .text_size(FONT_SIZE())
+                .children(dependents)
+                .children(list)
+                .children(warning)
+                .into_any_element()
+        };
         let weak = cx.weak_entity();
         dialog(
             "rerun-check-runs",
@@ -240,7 +245,7 @@ impl Render for CiCheckRunRerunDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "rerun-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

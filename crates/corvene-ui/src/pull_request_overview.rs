@@ -66,7 +66,7 @@ impl PullRequestOverviewView {
         }
         let input = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder("Leave a comment")
+                .placeholder(crate::tr("Leave a comment"))
                 .rows(3)
         });
         cx.observe(&input, |_, _, cx| cx.notify()).detach();
@@ -160,8 +160,8 @@ fn review_icon(state: &str, t: &GhdTheme) -> (Octicon, Hsla, Hsla) {
 fn review_verb(state: &str) -> &'static str {
     match state {
         "APPROVED" => "approved",
-        "CHANGES_REQUESTED" => "requested changes",
-        "DISMISSED" => "left a review that was dismissed",
+        "CHANGES_REQUESTED" => crate::tr("requested changes"),
+        "DISMISSED" => crate::tr("left a review that was dismissed"),
         _ => "reviewed",
     }
 }
@@ -225,16 +225,22 @@ impl PullRequestOverviewView {
     ) -> Div {
         let pr = &review.pull_request;
         let (state_text, icon, color) = match overview.map(|o| (o.state.as_str(), o.is_draft)) {
-            Some(("MERGED", _)) => ("Merged", Octicon::GitMerge, c(primer::PURPLE_500)),
+            Some(("MERGED", _)) => (
+                crate::tr("Merged"),
+                Octicon::GitMerge,
+                c(primer::PURPLE_500),
+            ),
             Some(("CLOSED", _)) => (
-                "Closed",
+                crate::tr("Closed"),
                 Octicon::GitPullRequest,
                 github_list::closed_color(t),
             ),
-            Some((_, true)) | None if pr.draft => {
-                ("Draft", Octicon::GitPullRequestDraft, t.pr_draft_icon)
-            }
-            _ => ("Open", Octicon::GitPullRequest, t.pr_open_icon),
+            Some((_, true)) | None if pr.draft => (
+                crate::tr("Draft"),
+                Octicon::GitPullRequestDraft,
+                t.pr_draft_icon,
+            ),
+            _ => (crate::tr("Open"), Octicon::GitPullRequest, t.pr_open_icon),
         };
         let author = overview
             .and_then(|o| o.author.as_ref().map(|a| a.login.clone()))
@@ -255,15 +261,19 @@ impl PullRequestOverviewView {
             Some(repo) => format!("{repo}:{head}"),
             None => head,
         };
-        let mut meta = format!("{author} wants to merge");
+        let mut meta = crate::tr_format!("{author} wants to merge", "{author} 希望合并");
         if let Some(o) = overview {
-            meta.push_str(&format!(
+            meta.push_str(&crate::tr_format!(
                 " {} commit{}",
+                " {} 个提交{}",
                 o.commit_count,
-                if o.commit_count == 1 { "" } else { "s" }
+                crate::plural_suffix(o.commit_count != 1)
             ));
         }
-        meta.push_str(&format!(" into {base} from {head}"));
+        meta.push_str(&crate::tr_format!(
+            " into {base} from {head}",
+            "从 {head} 合并到 {base}"
+        ));
         if !opened.is_empty() {
             meta.push_str(&format!(" • opened {opened}"));
         }
@@ -284,22 +294,33 @@ impl PullRequestOverviewView {
             size.push(
                 div()
                     .text_color(t.text_secondary)
-                    .child(format!(
+                    .child(crate::tr_format!(
                         "{} file{}",
+                        "{} 个文件{}",
                         o.changed_files,
-                        if o.changed_files == 1 { "" } else { "s" }
+                        crate::plural_suffix(o.changed_files != 1)
                     ))
                     .into_any_element(),
             );
         }
         if let Some(branch) = &review.local_branch {
-            size.push(pill(format!("checked out: {branch}"), t.text_secondary).into_any_element());
+            size.push(
+                pill(
+                    crate::tr_format!("checked out: {branch}", "已检出 {branch}"),
+                    t.text_secondary,
+                )
+                .into_any_element(),
+            );
         } else if review.display_head.is_some() {
-            size.push(pill("GitHub's head", t.text_secondary).into_any_element());
+            size.push(pill(crate::tr("GitHub's head"), t.text_secondary).into_any_element());
         }
         if review.display_head.is_some() && !review.same_head() {
             size.push(
-                pill("local commits ahead of GitHub", c(primer::YELLOW_700)).into_any_element(),
+                pill(
+                    crate::tr("local commits ahead of GitHub"),
+                    c(primer::YELLOW_700),
+                )
+                .into_any_element(),
             );
         }
         div()
@@ -407,16 +428,19 @@ impl PullRequestOverviewView {
                         div()
                             .text_size(FONT_SIZE_SM())
                             .text_color(t.text_secondary)
-                            .child("awaiting"),
+                            .child(crate::tr("awaiting")),
                     )
-                    .ghd_tooltip(format!("Review requested from {name}"))
+                    .ghd_tooltip(crate::tr_format!(
+                        "Review requested from {name}",
+                        "已请求 {name} 审查"
+                    ))
                     .into_any_element(),
             );
         }
         if !reviewers.is_empty() {
             blocks.push(
                 meta_block(
-                    "Reviewers",
+                    crate::tr("Reviewers"),
                     div().flex().flex_col().gap(zpx(3.)).children(reviewers),
                     t,
                 )
@@ -426,7 +450,7 @@ impl PullRequestOverviewView {
         if !overview.assignees.is_empty() {
             blocks.push(
                 meta_block(
-                    "Assignees",
+                    crate::tr("Assignees"),
                     div()
                         .flex()
                         .flex_col()
@@ -440,7 +464,7 @@ impl PullRequestOverviewView {
         if !overview.labels.is_empty() {
             blocks.push(
                 meta_block(
-                    "Labels",
+                    crate::tr("Labels"),
                     div().flex().flex_row().flex_wrap().gap(zpx(4.)).children(
                         overview.labels.iter().enumerate().map(|(i, l)| {
                             label_chip(("overview-label", i), &l.name, &l.color, false, cx)
@@ -452,24 +476,30 @@ impl PullRequestOverviewView {
             );
         }
         if let Some(m) = &overview.milestone {
-            blocks.push(meta_block("Milestone", div().child(m.clone()), t).into_any_element());
+            blocks.push(
+                meta_block(crate::tr("Milestone"), div().child(m.clone()), t).into_any_element(),
+            );
         }
         // merge state and the review decision
         let mut status: Vec<AnyElement> = Vec::new();
         let decision = match overview.review_decision.as_deref() {
-            Some("APPROVED") => Some(("Approved", t.pr_approved_icon_background)),
-            Some("CHANGES_REQUESTED") => {
-                Some(("Changes requested", t.pr_changes_requested_icon_background))
-            }
-            Some("REVIEW_REQUIRED") => Some(("Review required", c(primer::YELLOW_700))),
+            Some("APPROVED") => Some((crate::tr("Approved"), t.pr_approved_icon_background)),
+            Some("CHANGES_REQUESTED") => Some((
+                crate::tr("Changes requested"),
+                t.pr_changes_requested_icon_background,
+            )),
+            Some("REVIEW_REQUIRED") => Some((crate::tr("Review required"), c(primer::YELLOW_700))),
             _ => None,
         };
         if let Some((text, color)) = decision {
             status.push(pill(text, color).into_any_element());
         }
         let merge = match overview.mergeable.as_str() {
-            "MERGEABLE" => Some(("No conflicts with the base branch", t.pr_open_icon)),
-            "CONFLICTING" => Some(("Conflicts with the base branch", t.dialog_error)),
+            "MERGEABLE" => Some((
+                crate::tr("No conflicts with the base branch"),
+                t.pr_open_icon,
+            )),
+            "CONFLICTING" => Some((crate::tr("Conflicts with the base branch"), t.dialog_error)),
             _ => None,
         };
         if let Some((text, color)) = merge.filter(|_| overview.state == "OPEN") {
@@ -477,12 +507,13 @@ impl PullRequestOverviewView {
         }
         if let Some(rollup) = overview.checks {
             let (text, color) = match rollup {
-                RollupState::Success => ("All checks have passed", t.pr_open_icon),
-                RollupState::Pending | RollupState::Expected => {
-                    ("Some checks haven't completed yet", c(primer::YELLOW_700))
-                }
+                RollupState::Success => (crate::tr("All checks have passed"), t.pr_open_icon),
+                RollupState::Pending | RollupState::Expected => (
+                    crate::tr("Some checks haven't completed yet"),
+                    c(primer::YELLOW_700),
+                ),
                 RollupState::Failure | RollupState::Error => {
-                    ("Some checks were not successful", t.dialog_error)
+                    (crate::tr("Some checks were not successful"), t.dialog_error)
                 }
             };
             status.push(pill(text, color).into_any_element());
@@ -490,7 +521,7 @@ impl PullRequestOverviewView {
         if !status.is_empty() {
             blocks.push(
                 meta_block(
-                    "Status",
+                    crate::tr("Status"),
                     div()
                         .flex()
                         .flex_row()
@@ -581,7 +612,10 @@ impl PullRequestOverviewView {
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(format!("Checks: {summary}")),
+                        .child(crate::tr_format!(
+                            "Checks: {summary}",
+                            "检查结果为 {summary}"
+                        )),
                 )
                 .child(list),
         )
@@ -601,10 +635,11 @@ impl PullRequestOverviewView {
                 div()
                     .text_color(t.text_secondary)
                     .text_size(FONT_SIZE_SM())
-                    .child(format!(
+                    .child(crate::tr_format!(
                         "{} earlier event{} on GitHub",
+                        "在 GitHub 上另有 {} 条早期事件{}",
                         overview.timeline_more,
-                        if overview.timeline_more == 1 { "" } else { "s" }
+                        crate::plural_suffix(overview.timeline_more != 1)
                     ))
                     .into_any_element(),
             );
@@ -701,8 +736,9 @@ impl PullRequestOverviewView {
                     date,
                 } => event(
                     Octicon::GitCommit,
-                    format!(
+                    crate::tr_format!(
                         "{author} committed {headline} ({})",
+                        "{author} 提交了 {headline}（{}）",
                         &oid[..oid.len().min(7)]
                     ),
                     date,
@@ -739,10 +775,11 @@ impl PullRequestOverviewView {
                         .as_ref()
                         .map(|a| (a.login.as_str(), a.avatar_url.as_deref())),
                     if *comment_count > 0 {
-                        format!(
+                        crate::tr_format!(
                             "{} with {comment_count} comment{}",
+                            "{}，包含 {comment_count} 条评论{}",
                             review_verb(state),
-                            if *comment_count == 1 { "" } else { "s" }
+                            crate::plural_suffix(*comment_count != 1)
                         )
                     } else {
                         review_verb(state).to_string()
@@ -758,13 +795,19 @@ impl PullRequestOverviewView {
                     date,
                 } => event(
                     Octicon::Eye,
-                    format!("{actor} requested a review from {reviewer}"),
+                    crate::tr_format!(
+                        "{actor} requested a review from {reviewer}",
+                        "{actor} 请求 {reviewer} 审查"
+                    ),
                     date,
                     t,
                 ),
-                TimelineItem::ReviewDismissed { actor, date } => {
-                    event(Octicon::X, format!("{actor} dismissed a review"), date, t)
-                }
+                TimelineItem::ReviewDismissed { actor, date } => event(
+                    Octicon::X,
+                    crate::tr_format!("{actor} dismissed a review", "{actor} 撤销了一项审查"),
+                    date,
+                    t,
+                ),
                 TimelineItem::Labeled {
                     actor,
                     label,
@@ -772,8 +815,9 @@ impl PullRequestOverviewView {
                     date,
                 } => event(
                     Octicon::Tag,
-                    format!(
+                    crate::tr_format!(
                         "{actor} {} the {} label",
+                        "{actor} {}标签 {}",
                         if *added { "added" } else { "removed" },
                         label.name
                     ),
@@ -787,7 +831,10 @@ impl PullRequestOverviewView {
                     date,
                 } => event(
                     Octicon::Pencil,
-                    format!("{actor} changed the title from \"{from}\" to \"{to}\""),
+                    crate::tr_format!(
+                        "{actor} changed the title from \"{from}\" to \"{to}\"",
+                        "{actor} 将标题从“{from}”改为“{to}”"
+                    ),
                     date,
                     t,
                 ),
@@ -798,40 +845,55 @@ impl PullRequestOverviewView {
                     date,
                 } => event(
                     Octicon::RepoPush,
-                    format!("{actor} force-pushed from {before} to {after}"),
+                    crate::tr_format!(
+                        "{actor} force-pushed from {before} to {after}",
+                        "{actor} 从 {before} 强制推送到 {after}"
+                    ),
                     date,
                     t,
                 ),
                 TimelineItem::ReadyForReview { actor, date } => event(
                     Octicon::GitPullRequest,
-                    format!("{actor} marked this pull request as ready for review"),
+                    crate::tr_format!(
+                        "{actor} marked this pull request as ready for review",
+                        "{actor} 将此拉取请求标记为可供审查"
+                    ),
                     date,
                     t,
                 ),
                 TimelineItem::ConvertedToDraft { actor, date } => event(
                     Octicon::GitPullRequestDraft,
-                    format!("{actor} converted this to a draft"),
+                    crate::tr_format!(
+                        "{actor} converted this to a draft",
+                        "{actor} 将此拉取请求转为草稿"
+                    ),
                     date,
                     t,
                 ),
                 TimelineItem::Merged { actor, into, date } => event(
                     Octicon::GitMerge,
-                    format!("{actor} merged this pull request into {into}"),
+                    crate::tr_format!(
+                        "{actor} merged this pull request into {into}",
+                        "{actor} 将此拉取请求合并到 {into}"
+                    ),
                     date,
                     t,
                 ),
-                TimelineItem::Closed { actor, date } => {
-                    event(Octicon::X, format!("{actor} closed this"), date, t)
-                }
+                TimelineItem::Closed { actor, date } => event(
+                    Octicon::X,
+                    crate::tr_format!("{actor} closed this", "{actor} 关闭了此拉取请求"),
+                    date,
+                    t,
+                ),
                 TimelineItem::Reopened { actor, date } => event(
                     Octicon::IssueReopened,
-                    format!("{actor} reopened this"),
+                    crate::tr_format!("{actor} reopened this", "{actor} 重新打开了此拉取请求"),
                     date,
                     t,
                 ),
                 TimelineItem::HeadRefDeleted { actor, date } => event(
                     Octicon::GitBranch,
-                    format!("{actor} deleted the head branch"),
+                    crate::tr_format!("{actor} deleted the head branch", "{actor} 删除了来源分支"),
                     date,
                     t,
                 ),
@@ -841,7 +903,11 @@ impl PullRequestOverviewView {
             .flex()
             .flex_col()
             .gap(SPACING_HALF())
-            .child(div().font_weight(FontWeight::SEMIBOLD).child("Timeline"))
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(crate::tr("Timeline")),
+            )
             .children(items)
     }
 }
@@ -889,7 +955,7 @@ impl Render for PullRequestOverviewView {
                 if blocks.is_empty() {
                     div()
                         .text_color(t.text_secondary)
-                        .child("No description provided.")
+                        .child(crate::tr("No description provided."))
                         .into_any_element()
                 } else {
                     // `1333-markdown-math`: parsed again with math
@@ -937,15 +1003,15 @@ impl Render for PullRequestOverviewView {
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Add a comment"),
+                    .child(crate::tr("Add a comment")),
             )
             .child(Textarea::new(&comment_box))
             .child(div().flex().flex_row().justify_end().child(
-                primary_button("overview-comment", "Comment", !can_post, cx).on_click(cx.listener(
-                    move |this, _, _, cx| {
+                primary_button("overview-comment", crate::tr("Comment"), !can_post, cx).on_click(
+                    cx.listener(move |this, _, _, cx| {
                         this.post_comment(id, &input, cx);
-                    },
-                )),
+                    }),
+                ),
             ));
         let content = div()
             .id("pr-overview-scroll")
@@ -960,7 +1026,7 @@ impl Render for PullRequestOverviewView {
             .text_size(FONT_SIZE())
             .line_height(zpx(18.))
             .when(loading, |d| {
-                d.child(github_list::loading("the pull request", "overview-spin", &t))
+                d.child(github_list::loading(crate::tr("the pull request"), "overview-spin", &t))
             })
             .when_some(error, |d, message| {
                 d.child(github_list::error(
@@ -973,7 +1039,7 @@ impl Render for PullRequestOverviewView {
                 d.child(
                     div()
                         .text_color(t.text_secondary)
-                        .child("Sign in to the repository's GitHub account to read the description, reviews and timeline."),
+                        .child(crate::tr("Sign in to the repository's GitHub account to read the description, reviews and timeline.")),
                 )
             })
             .children(meta)

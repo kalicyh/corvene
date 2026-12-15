@@ -64,13 +64,13 @@ fn lookup_types(f: &FeatureRow) -> String {
             (LayoutTable::Gsub, 3) => "alternate",
             (LayoutTable::Gsub, 4) => "ligature",
             (LayoutTable::Gsub, 5 | 6) => "contextual",
-            (LayoutTable::Gsub, 8) => "reverse chaining",
-            (LayoutTable::Gpos, 1) => "single adjustment",
-            (LayoutTable::Gpos, 2) => "pair adjustment",
+            (LayoutTable::Gsub, 8) => crate::tr("reverse chaining"),
+            (LayoutTable::Gpos, 1) => crate::tr("single adjustment"),
+            (LayoutTable::Gpos, 2) => crate::tr("pair adjustment"),
             (LayoutTable::Gpos, 3) => "cursive",
-            (LayoutTable::Gpos, 4) => "mark to base",
-            (LayoutTable::Gpos, 5) => "mark to ligature",
-            (LayoutTable::Gpos, 6) => "mark to mark",
+            (LayoutTable::Gpos, 4) => crate::tr("mark to base"),
+            (LayoutTable::Gpos, 5) => crate::tr("mark to ligature"),
+            (LayoutTable::Gpos, 6) => crate::tr("mark to mark"),
             (LayoutTable::Gpos, 7 | 8) => "contextual",
             _ => "other",
         })
@@ -223,7 +223,11 @@ impl FontDiffView {
                                 .flex_none()
                                 .text_size(FONT_SIZE_SM())
                                 .text_color(t.text_secondary)
-                                .child(if new_side { "After" } else { "Before" }),
+                                .child(if new_side {
+                                    crate::tr("After")
+                                } else {
+                                    crate::tr("Before")
+                                }),
                         )
                     })
                     .child(
@@ -257,8 +261,9 @@ impl FontDiffView {
                 let effective = forced.unwrap_or(default_on);
                 let view = view.clone();
                 let hover = t.box_hover_background;
-                let tip = format!(
+                let tip = crate::tr_format!(
                     "{}{} · {} · click to {}",
+                    "{}{} · {} · 点击可{}",
                     tag,
                     name.as_ref().map(|n| format!(" ({n})")).unwrap_or_default(),
                     match forced {
@@ -374,9 +379,10 @@ impl FontDiffView {
         let mut entries: Vec<(String, String, Option<String>, Status)> = vec![
             (
                 KERNING.to_string(),
-                "Kerning".to_string(),
-                Some(format!(
+                crate::tr("Kerning").to_string(),
+                Some(crate::tr_format!(
                     "{} pairs",
+                    "{} 对",
                     face.kerning_counts.1.max(face.kerning_counts.0)
                 )),
                 if both && !face.kerning.is_empty() {
@@ -387,7 +393,7 @@ impl FontDiffView {
             ),
             (
                 SCRIPTS.to_string(),
-                "Scripts & languages".to_string(),
+                crate::tr("Scripts & languages").to_string(),
                 None,
                 if both && face.scripts.iter().any(|s| s.status().is_change()) {
                     Status::Modified
@@ -502,8 +508,9 @@ impl FontDiffView {
         let lookups = |side: Option<&corvene_fonts::layout::Feature>| {
             side.map(|s| s.lookups.len()).unwrap_or(0)
         };
-        let mut notes = vec![format!(
+        let mut notes = vec![crate::tr_format!(
             "{} · {} lookups{}",
+            "{} · {} 个查找表{}",
             lookup_types(f),
             lookups(f.new.as_ref().or(f.old.as_ref())),
             if both && lookups(f.old.as_ref()) != lookups(f.new.as_ref()) {
@@ -519,8 +526,9 @@ impl FontDiffView {
             .map(|x| x.contextual)
             .unwrap_or(0);
         if contextual > 0 {
-            notes.push(format!(
-                "{contextual} contextual lookups are compared as a whole, not rule by rule."
+            notes.push(crate::tr_format!(
+                "{contextual} contextual lookups are compared as a whole, not rule by rule.",
+                "{contextual} 个上下文查找表采用整体比较。"
             ));
         }
         if both
@@ -530,8 +538,10 @@ impl FontDiffView {
             && f.lookups_changed == Some(true)
         {
             notes.push(
-                "The lookups changed in ways not listed here (positioning, context or flags)."
-                    .to_string(),
+                crate::tr(
+                    "The lookups changed in ways not listed here (positioning, context or flags).",
+                )
+                .to_string(),
             );
         }
         if f.new
@@ -539,8 +549,9 @@ impl FontDiffView {
             .or(f.old.as_ref())
             .is_some_and(|x| x.truncated)
         {
-            notes.push(format!(
+            notes.push(crate::tr_format!(
                 "Only the first {} rules were read.",
+                "仅读取了前 {} 条规则。",
                 corvene_fonts::layout::MAX_RULES
             ));
         }
@@ -577,8 +588,11 @@ impl FontDiffView {
                     .collect();
                 if !named.is_empty() {
                     sections.push(
-                        super::overview::section(&format!("{} rules", named.len()), &t)
-                            .into_any_element(),
+                        super::overview::section(
+                            &crate::tr_format!("{} rules", "{} 条规则", named.len()),
+                            &t,
+                        )
+                        .into_any_element(),
                     );
                     sections.extend(rule_rows(
                         self,
@@ -592,15 +606,22 @@ impl FontDiffView {
         } else {
             if !f.added_rules.is_empty() {
                 sections.push(
-                    super::overview::section(&format!("{} rules added", f.added_rules.len()), &t)
-                        .into_any_element(),
+                    super::overview::section(
+                        &crate::tr_format!("{} rules added", "新增 {} 条规则", f.added_rules.len()),
+                        &t,
+                    )
+                    .into_any_element(),
                 );
                 sections.extend(rule_rows(self, &f.added_rules, true, Status::Added, cx));
             }
             if !f.removed_rules.is_empty() {
                 sections.push(
                     super::overview::section(
-                        &format!("{} rules removed", f.removed_rules.len()),
+                        &crate::tr_format!(
+                            "{} rules removed",
+                            "移除 {} 条规则",
+                            f.removed_rules.len()
+                        ),
                         &t,
                     )
                     .into_any_element(),
@@ -618,7 +639,11 @@ impl FontDiffView {
                     div()
                         .text_size(FONT_SIZE_SM())
                         .text_color(t.text_secondary)
-                        .child(format!("{} rules unchanged", f.unchanged_rules))
+                        .child(crate::tr_format!(
+                            "{} rules unchanged",
+                            "{} 条规则未更改",
+                            f.unchanged_rules
+                        ))
                         .into_any_element(),
                 );
             }
@@ -684,7 +709,7 @@ impl FontDiffView {
         };
         let output = self.run_image(face, new_side, &output_names, 0, ink, window, cx);
         let arrow = match r.kind {
-            RuleKind::Alternate => "→ one of",
+            RuleKind::Alternate => crate::tr("→ one of"),
             _ => "→",
         };
         let cell = |d: Option<Drawn>| {
@@ -737,16 +762,18 @@ impl FontDiffView {
             return div()
                 .p(SPACING())
                 .text_color(t.text_secondary)
-                .child(format!("{n} kerning pairs."))
+                .child(crate::tr_format!("{n} kerning pairs.", "{n} 个字距对。"))
                 .into_any_element();
         }
         if face.kerning.is_empty() {
             return div()
                 .p(SPACING())
                 .text_color(t.text_secondary)
-                .child(format!(
+                .child(crate::tr_format!(
                     "No kerning pair changed ({} pairs before, {} after).",
-                    face.kerning_counts.0, face.kerning_counts.1
+                    "字距对未更改（之前 {} 对，之后 {} 对）。",
+                    face.kerning_counts.0,
+                    face.kerning_counts.1
                 ))
                 .into_any_element();
         }
@@ -764,12 +791,13 @@ impl FontDiffView {
             .border_color(t.box_border)
             .text_size(FONT_SIZE_SM())
             .text_color(t.text_secondary)
-            .child(div().w(zpx(RUN_WIDTH)).child("Before"))
-            .child(div().w(zpx(RUN_WIDTH)).child("After"))
-            .child(div().flex_1().child("Pair"))
-            .child(div().w(zpx(140.)).child("Value"))
-            .child(div().child(format!(
+            .child(div().w(zpx(RUN_WIDTH)).child(crate::tr("Before")))
+            .child(div().w(zpx(RUN_WIDTH)).child(crate::tr("After")))
+            .child(div().flex_1().child(crate::tr("Pair")))
+            .child(div().w(zpx(140.)).child(crate::tr("Value")))
+            .child(div().child(crate::tr_format!(
                 "{} changed of {} → {}{}",
+                "{} 个已更改，共 {} → {}{}",
                 face.kerning.len(),
                 face.kerning_counts.0,
                 face.kerning_counts.1,

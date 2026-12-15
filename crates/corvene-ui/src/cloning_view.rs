@@ -50,7 +50,11 @@ pub fn cloning_view(clone: &CloneState, cancellable: bool, cx: &App) -> impl Int
                                 .font_weight(FontWeight::LIGHT)
                                 .truncate()
                                 // GHD `Cloning {repository.name}`
-                                .child(format!("Cloning {}", clone.name())),
+                                .child(crate::tr_format!(
+                                    "Cloning {}",
+                                    "正在克隆 {0}",
+                                    clone.name()
+                                )),
                         ),
                 )
                 // Corvene (`293-clone-multiple`): the clone's place in the queue
@@ -60,7 +64,10 @@ pub fn cloning_view(clone: &CloneState, cancellable: bool, cx: &App) -> impl Int
                             .mb(SPACING())
                             .text_size(FONT_SIZE())
                             .text_color(t.text_secondary)
-                            .child(format!("Cloning {ix} of {total}")),
+                            .child(crate::tr_format!(
+                                "Cloning {ix} of {total}",
+                                "正在克隆第 {ix} 个，共 {total} 个"
+                            )),
                     )
                 })
                 .child(
@@ -85,7 +92,7 @@ pub fn cloning_view(clone: &CloneState, cancellable: bool, cx: &App) -> impl Int
                     let cancelling = clone.cancel.is_cancelled();
                     d.child(
                         div().mt(SPACING_DOUBLE()).flex().justify_end().child(
-                            crate::widgets::button("cancel-clone", "Cancel", cx)
+                            crate::widgets::button("cancel-clone", crate::tr("Cancel"), cx)
                                 .when(cancelling, |b| b.opacity(0.6))
                                 .when(!cancelling, |b| {
                                     b.on_click(|_, _, cx| Dispatcher::cancel_clone(cx))

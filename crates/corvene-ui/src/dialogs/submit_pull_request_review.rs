@@ -34,7 +34,7 @@ impl SubmitPullRequestReviewDialog {
     ) -> Self {
         let body = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder("Leave a comment")
+                .placeholder(crate::tr("Leave a comment"))
                 .rows(6)
         });
         cx.observe(&body, |_, _, cx| cx.notify()).detach();
@@ -136,12 +136,11 @@ impl Render for SubmitPullRequestReviewDialog {
                 div()
                     .text_color(t.text_secondary)
                     .child(if pending > 0 {
-                        format!(
-                            "{pending} pending comment{} will be submitted with this review of #{number} {title}.",
-                            if pending == 1 { "" } else { "s" }
+                        crate::tr_format!("{pending} pending comment{} will be submitted with this review of #{number} {title}.", "将随 #{number} {title} 的审查提交 {pending} 条待提交评论{}。",
+                            crate::plural_suffix(pending != 1)
                         )
                     } else {
-                        format!("Review of #{number} {title}.")
+                        crate::tr_format!("Review of #{number} {title}.", "审查 #{number} {title}。")
                     }),
             )
             .child(resizable_text_area(
@@ -157,36 +156,36 @@ impl Render for SubmitPullRequestReviewDialog {
                     .child(option(
                         "review-comment",
                         ReviewEvent::Comment,
-                        "Comment",
-                        "Submit general feedback without explicit approval.",
+                        crate::tr("Comment"),
+                        crate::tr("Submit general feedback without explicit approval."),
                         false,
                     ))
                     .child(option(
                         "review-approve",
                         ReviewEvent::Approve,
-                        "Approve",
+                        crate::tr("Approve"),
                         if own {
-                            "Pull request authors can't approve their own pull request."
+                            crate::tr("Pull request authors can't approve their own pull request.")
                         } else {
-                            "Submit feedback and approve merging these changes."
+                            crate::tr("Submit feedback and approve merging these changes.")
                         },
                         own,
                     ))
                     .child(option(
                         "review-request-changes",
                         ReviewEvent::RequestChanges,
-                        "Request changes",
+                        crate::tr("Request changes"),
                         if own {
-                            "Pull request authors can't request changes on their own pull request."
+                            crate::tr("Pull request authors can't request changes on their own pull request.")
                         } else {
-                            "Submit feedback that must be addressed before merging."
+                            crate::tr("Submit feedback that must be addressed before merging.")
                         },
                         own,
                     )),
             )
             .when(pending > 0, |d| {
                 d.child(
-                    link_button("discard-review", "Discard the pending review", cx)
+                    link_button("discard-review", crate::tr("Discard the pending review"), cx)
                         .text_color(t.dialog_error)
                         .on_click(move |_, _, cx| Dispatcher::discard_pending_review(repo, cx)),
                 )
@@ -198,7 +197,7 @@ impl Render for SubmitPullRequestReviewDialog {
         let buttons = vec![
             DialogButton {
                 id: "submit-review",
-                label: "Submit review".into(),
+                label: crate::tr("Submit review").into(),
                 primary: true,
                 disabled: submit_disabled,
                 on_click: Box::new(move |_, cx| {
@@ -207,7 +206,7 @@ impl Render for SubmitPullRequestReviewDialog {
             },
             DialogButton {
                 id: "submit-review-cancel",
-                label: "Cancel".into(),
+                label: crate::tr("Cancel").into(),
                 primary: false,
                 disabled: false,
                 on_click: Box::new(|_, cx| Dispatcher::close_popup(cx)),
@@ -215,7 +214,7 @@ impl Render for SubmitPullRequestReviewDialog {
         ];
         dialog(
             "dialog-submit-pull-request-review",
-            "Review changes",
+            crate::tr("Review changes"),
             content,
             buttons,
             |_, cx| Dispatcher::close_popup(cx),

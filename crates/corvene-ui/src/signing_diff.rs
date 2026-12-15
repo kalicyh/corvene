@@ -205,9 +205,9 @@ fn status_colors(status: &RowStatus, t: &GhdTheme) -> (Hsla, Hsla) {
 
 fn status_label(status: &RowStatus) -> Option<&'static str> {
     match status {
-        RowStatus::Added => Some("Added"),
-        RowStatus::Removed => Some("Removed"),
-        RowStatus::Changed { .. } => Some("Changed"),
+        RowStatus::Added => Some(crate::tr("Added")),
+        RowStatus::Removed => Some(crate::tr("Removed")),
+        RowStatus::Changed { .. } => Some(crate::tr("Changed")),
         RowStatus::Unchanged => None,
     }
 }
@@ -261,7 +261,7 @@ fn days(n: i64) -> String {
     if n == 1 {
         "1 day".to_string()
     } else {
-        format!("{} days", crate::format::format_count(n as u64))
+        crate::tr_format!("{} days", "{} 天", crate::format::format_count(n as u64))
     }
 }
 
@@ -280,8 +280,9 @@ fn expiry(row: &ItemRow, now: i64) -> Option<(Expiry, String)> {
     {
         return Some((
             Expiry::NotYetValid,
-            format!(
+            crate::tr_format!(
                 "Valid from {}",
+                "生效日期为 {}",
                 crate::format::format_date(system_time(start))
             ),
         ));
@@ -290,25 +291,33 @@ fn expiry(row: &ItemRow, now: i64) -> Option<(Expiry, String)> {
     Some(if end <= now {
         let ago = (now - end) / DAY;
         let text = if ago == 0 {
-            "Expired today".to_string()
+            crate::tr("Expired today").to_string()
         } else if ago < 365 {
-            format!("Expired {} ago", days(ago))
+            crate::tr_format!("Expired {} ago", "已于 {} 前过期", days(ago))
         } else {
-            format!("Expired {}", crate::format::format_date(system_time(end)))
+            crate::tr_format!(
+                "Expired {}",
+                "已于 {} 过期",
+                crate::format::format_date(system_time(end))
+            )
         };
         (Expiry::Expired, text)
     } else if end - now < EXPIRY_WARNING_DAYS * DAY {
         let left = (end - now) / DAY;
         let text = if left == 0 {
-            "Expires today".to_string()
+            crate::tr("Expires today").to_string()
         } else {
-            format!("Expires in {}", days(left))
+            crate::tr_format!("Expires in {}", "将在 {} 后过期", days(left))
         };
         (Expiry::Soon, text)
     } else {
         (
             Expiry::Later,
-            format!("Expires {}", crate::format::format_date(system_time(end))),
+            crate::tr_format!(
+                "Expires {}",
+                "于 {} 过期",
+                crate::format::format_date(system_time(end))
+            ),
         )
     })
 }
@@ -505,7 +514,7 @@ impl SigningDiffView {
         let input = cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
-                .placeholder("Password")
+                .placeholder(crate::tr("Password"))
         });
         cx.subscribe_in(&input, window, |this, _, ev: &InputEvent, window, cx| {
             if let InputEvent::PressEnter { .. } = ev {
@@ -627,7 +636,7 @@ impl Rows {
             .pt(SPACING())
             .text_color(t.text_secondary)
             .child(octicon(Octicon::Info, t.text_secondary))
-            .child("No certificate or key fields changed.")
+            .child(crate::tr("No certificate or key fields changed."))
             .into_any_element()
     }
 
@@ -638,9 +647,9 @@ impl Rows {
         };
         let count = crate::format::format_count(r.count as u64);
         let label = if open {
-            format!("Hide {count} unchanged")
+            crate::tr_format!("Hide {count} unchanged", "隐藏 {count} 个未更改项")
         } else {
-            format!("{count} unchanged")
+            crate::tr_format!("{count} unchanged", "{count} 项未更改")
         };
         let view = self.view.clone();
         div()
@@ -694,14 +703,16 @@ impl Rows {
         };
         let mut tooltip = Vec::new();
         if let Some(start) = row.not_before {
-            tooltip.push(format!(
+            tooltip.push(crate::tr_format!(
                 "Valid from {}",
+                "生效日期为 {}",
                 crate::format::format_date_time(system_time(start))
             ));
         }
         if let Some(end) = row.not_after {
-            tooltip.push(format!(
+            tooltip.push(crate::tr_format!(
                 "Valid until {}",
+                "有效期至 {}",
                 crate::format::format_date_time(system_time(end))
             ));
         }
@@ -907,7 +918,11 @@ impl Rows {
             let value = copy_value.clone();
             div()
                 .id(ElementId::Name(format!("signing-copy-{ix}-{fx}").into()))
-                .a11y_button(if copied { "Copied!" } else { "Copy value" })
+                .a11y_button(if copied {
+                    crate::tr("Copied!")
+                } else {
+                    crate::tr("Copy value")
+                })
                 .flex_none()
                 .size(zpx(20.))
                 .flex()
@@ -926,7 +941,11 @@ impl Rows {
                     },
                     t.text_secondary,
                 ))
-                .ghd_tooltip(if copied { "Copied!" } else { "Copy value" })
+                .ghd_tooltip(if copied {
+                    crate::tr("Copied!")
+                } else {
+                    crate::tr("Copy value")
+                })
                 .control_focus(cx)
                 .on_click(move |_, _, cx| {
                     let value = value.clone();
@@ -964,7 +983,7 @@ impl Rows {
                     use crate::context_menu::MenuItem;
                     let view = view.clone();
                     let value = copy_value.clone();
-                    let items = vec![MenuItem::new("Copy value", move |_, cx| {
+                    let items = vec![MenuItem::new(crate::tr("Copy value"), move |_, cx| {
                         let value = value.clone();
                         view.update(cx, |this, cx| this.copy((ix, fx), value, cx))
                             .ok();
@@ -981,7 +1000,7 @@ impl SigningDiffView {
         self.current
             .as_ref()
             .or(self.previous.as_ref())
-            .map_or("Signing material", |f| f.kind.display_name())
+            .map_or(crate::tr("Signing material"), |f| f.kind.display_name())
     }
 
     fn notes(&self) -> Vec<String> {
@@ -1001,16 +1020,17 @@ impl SigningDiffView {
         let counts = self.prepared.counts;
         let top = |f: &Option<Arc<SigningFile>>| f.as_ref().map(|f| f.items.len());
         let items = match (top(&self.previous), top(&self.current)) {
-            (Some(a), Some(b)) if a != b => format!(
+            (Some(a), Some(b)) if a != b => crate::tr_format!(
                 "{} → {} items",
+                "{} → {} 项",
                 crate::format::format_count(a as u64),
                 crate::format::format_count(b as u64)
             ),
             (_, Some(n)) | (Some(n), None) => {
                 if n == 1 {
-                    "1 item".to_string()
+                    crate::tr("1 item").to_string()
                 } else {
-                    format!("{} items", crate::format::format_count(n as u64))
+                    crate::tr_format!("{} items", "{} 项", crate::format::format_count(n as u64))
                 }
             }
             (None, None) => String::new(),
@@ -1032,13 +1052,18 @@ impl SigningDiffView {
         };
         let mut pills = Vec::new();
         if counts.added > 0 {
-            pills.push(pill(Octicon::DiffAdded, counts.added, "added", t.color_new));
+            pills.push(pill(
+                Octicon::DiffAdded,
+                counts.added,
+                crate::tr("added"),
+                t.color_new,
+            ));
         }
         if counts.removed > 0 {
             pills.push(pill(
                 Octicon::DiffRemoved,
                 counts.removed,
-                "removed",
+                crate::tr("removed"),
                 t.color_deleted,
             ));
         }
@@ -1046,7 +1071,7 @@ impl SigningDiffView {
             pills.push(pill(
                 Octicon::DiffModified,
                 counts.changed,
-                "changed",
+                crate::tr("changed"),
                 t.color_modified,
             ));
         }
@@ -1056,7 +1081,7 @@ impl SigningDiffView {
         let toggle = (counts.changed > 0).then(|| {
             div()
                 .id("signing-only-changes")
-                .a11y_button("Show only changes")
+                .a11y_button(crate::tr("Show only changes"))
                 .flex_none()
                 .h(zpx(22.))
                 .px(SPACING_HALF())
@@ -1076,11 +1101,11 @@ impl SigningDiffView {
                         .text_color(t.text)
                         .hover(|d| d.bg(t.box_hover_background))
                 })
-                .child("Show only changes")
+                .child(crate::tr("Show only changes"))
                 .ghd_tooltip(if only {
-                    "Show every field of a changed item"
+                    crate::tr("Show every field of a changed item")
                 } else {
-                    "Hide the fields that did not change"
+                    crate::tr("Hide the fields that did not change")
                 })
                 .control_focus(cx)
                 .on_click(move |_, _, cx| {
@@ -1189,17 +1214,17 @@ impl SigningDiffView {
                         .items_center()
                         .gap(SPACING_HALF())
                         .child(octicon(Octicon::Lock, t.text_secondary))
-                        .child(
+                        .child(crate::tr(
                             "This file is protected with a password. Enter it to see its \
                              certificates.",
-                        ),
+                        )),
                 )
                 .when(wrong, |d| {
                     d.child(
                         div()
                             .text_size(FONT_SIZE_SM())
                             .text_color(t.input_error_text)
-                            .child("That password is not correct."),
+                            .child(crate::tr("That password is not correct.")),
                     )
                 })
                 .child(
@@ -1217,7 +1242,11 @@ impl SigningDiffView {
                         .child(
                             crate::widgets::primary_button(
                                 "signing-unlock",
-                                if unlocking { "Unlocking…" } else { "Unlock" },
+                                if unlocking {
+                                    crate::tr("Unlocking…")
+                                } else {
+                                    crate::tr("Unlock")
+                                },
                                 unlocking,
                                 cx,
                             )
@@ -1256,12 +1285,12 @@ impl Render for SigningDiffView {
         let header = self.header_strip(cx);
         let password = self.password_panel(window, cx);
         let body = if self.loading {
-            self.placeholder("Reading certificates and keys…", cx)
+            self.placeholder(crate::tr("Reading certificates and keys…"), cx)
         } else if self.entries.is_empty() {
             if password.is_some() {
                 div().flex_1().into_any_element()
             } else {
-                self.placeholder("No certificate or key fields changed.", cx)
+                self.placeholder(crate::tr("No certificate or key fields changed."), cx)
             }
         } else {
             let rows = Rc::new(Rows {

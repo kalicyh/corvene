@@ -227,7 +227,7 @@ pub fn group_check_runs(checks: &[RefCheck]) -> Vec<(String, Vec<RefCheck>)> {
             group = format!("{group} ({})", w.event);
         }
         if group == "Other" && check.app_name == "GitHub Code Scanning" {
-            group = "Code scanning results".to_string();
+            group = crate::i18n::tr("Code scanning results").to_string();
         }
         match groups.iter_mut().find(|(name, _)| *name == group) {
             Some((_, items)) => items.push(check.clone()),

@@ -353,7 +353,10 @@ impl Dispatcher {
         cx: &mut dyn Host,
     ) {
         let Some((git, workdir)) = Self::repo_context(id, cx) else {
-            then(Some("The repository is not available.".into()), cx);
+            then(
+                Some(crate::i18n::tr("The repository is not available.").into()),
+                cx,
+            );
             return;
         };
         let (github, remote) = {
@@ -364,11 +367,17 @@ impl Dispatcher {
             )
         };
         let (Some(github), Some(remote)) = (github, remote) else {
-            then(Some("The repository has no GitHub remote.".into()), cx);
+            then(
+                Some(crate::i18n::tr("The repository has no GitHub remote.").into()),
+                cx,
+            );
             return;
         };
         let Some((endpoint, token, _)) = Self::api_for_repository(id, &github, cx) else {
-            then(Some("You are not signed in to GitHub.".into()), cx);
+            then(
+                Some(crate::i18n::tr("You are not signed in to GitHub.").into()),
+                cx,
+            );
             return;
         };
         let original = github.clone();
@@ -696,7 +705,11 @@ impl Dispatcher {
             move || corvene_git::set_remote_url(git, &workdir, UPSTREAM_REMOTE_NAME, &parent_url),
             move |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not update the upstream remote", &err, cx);
+                    Self::show_error(
+                        crate::i18n::tr("Could not update the upstream remote"),
+                        &err,
+                        cx,
+                    );
                 }
                 Self::refresh_repository(id, cx);
             },

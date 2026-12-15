@@ -105,9 +105,10 @@ impl Render for ChooseRepositoryAccountDialog {
             .flex_col()
             .gap(SPACING())
             .max_w(zpx(400.))
-            .child(format!(
+            .child(crate::tr_format!(
                 "More than one of your {host} accounts has access to {repo_name}. Which one \
-                 should this repository use for fetching, pushing and everything from GitHub?"
+                 should this repository use for fetching, pushing and everything from GitHub?",
+                "你有多个 {host} 账号可访问 {repo_name}。要用哪个账号来获取、推送和访问 GitHub？"
             ))
             .child(div().flex().flex_col().gap(SPACING_HALF()).children(rows))
             .child(
@@ -129,7 +130,7 @@ impl Render for ChooseRepositoryAccountDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "choose-account-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

@@ -181,6 +181,7 @@ pub(crate) fn main() {
         } = store_thread
             .join()
             .expect("the store thread does not panic");
+        corvene_core::i18n::set_language(launch_flags.text(corvene_core::flags::ids::APP_LANGUAGE));
         sync_renderer_flags(&launch_flags);
         phase(started, "store ready");
         // the kit theme below takes the monospace family off macOS
@@ -241,6 +242,12 @@ pub(crate) fn main() {
             Dispatcher::set_banner(corvene_core::Banner::TemporaryStore { path }, cx);
         }
         let state = corvene_core::AppState::global(cx);
+        corvene_core::i18n::set_language(
+            state
+                .read(cx)
+                .flags
+                .text(corvene_core::flags::ids::APP_LANGUAGE),
+        );
         Dispatcher::load_custom_emoji(cx);
         // a notification click brings the (possibly hidden) window forward
         // and opens its dialog; installed before the first frame so a click
@@ -309,6 +316,15 @@ pub(crate) fn main() {
             .flags
             .bool(corvene_core::flags::ids::KEYMAP_OVERRIDES);
         cx.observe(&state, move |state, cx| {
+            let language_changed = corvene_core::i18n::set_language(
+                state
+                    .read(cx)
+                    .flags
+                    .text(corvene_core::flags::ids::APP_LANGUAGE),
+            );
+            if language_changed {
+                corvene_ui::language_changed(cx);
+            }
             corvene_ui::widgets::sync_hover_while_typing(cx);
             // `428-menu-bar-status-item`: the item follows the model; a
             // newly watched repository gets its status at once
@@ -386,7 +402,7 @@ pub(crate) fn main() {
                     cx,
                 );
             }
-            if menu_key != last_menu_key || keymap_changed {
+            if menu_key != last_menu_key || keymap_changed || language_changed {
                 last_menu_key = menu_key;
                 menus::install(cx, &last_menu_key);
             }

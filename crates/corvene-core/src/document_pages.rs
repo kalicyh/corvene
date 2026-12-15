@@ -100,7 +100,7 @@ pub fn pages_diff(
 ) -> Result<Diff, String> {
     let program = soffice();
     if program.is_none() && !own {
-        return Err("LibreOffice is not installed.".into());
+        return Err(crate::i18n::tr("LibreOffice is not installed.").into());
     }
     let ext = path.rsplit_once('.').map_or("docx", |(_, e)| e);
     let current = current.filter(|_| kind != FileStatusKind::Deleted);
@@ -115,7 +115,7 @@ pub fn pages_diff(
         let part = |f: f32| progress(base + f / sides.max(1) as f32);
         let converted = match program {
             Some(program) if !blob.file.is_empty() => to_pdf(program, &blob.file, ext),
-            _ => Err("LibreOffice is not installed.".into()),
+            _ => Err(crate::i18n::tr("LibreOffice is not installed.").into()),
         };
         let pdf = match converted {
             Ok(pdf) => pdf,
@@ -138,7 +138,7 @@ pub fn pages_diff(
     let previous = side(previous)?;
     let current = side(current)?;
     if previous.is_none() && current.is_none() {
-        return Err("Neither version could be read.".into());
+        return Err(crate::i18n::tr("Neither version could be read.").into());
     }
     Ok(Diff::Image { previous, current })
 }
@@ -221,7 +221,9 @@ fn to_pdf(program: &Path, bytes: &[u8], ext: &str) -> Result<Arc<Vec<u8>>, Strin
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|e| format!("LibreOffice did not start: {e}"))?;
+        .map_err(|e| {
+            crate::tr_format!("LibreOffice did not start: {e}", "LibreOffice 未启动。{e}")
+        })?;
     let started = Instant::now();
     loop {
         match child.try_wait() {
@@ -229,14 +231,14 @@ fn to_pdf(program: &Path, bytes: &[u8], ext: &str) -> Result<Arc<Vec<u8>>, Strin
             Ok(None) if started.elapsed() > TIMEOUT => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err("LibreOffice took too long.".into());
+                return Err(crate::i18n::tr("LibreOffice took too long.").into());
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(50)),
             Err(e) => return Err(e.to_string()),
         }
     }
     let pdf = std::fs::read(out.join("document.pdf"))
-        .map_err(|_| "LibreOffice could not convert the file.".to_string())?;
+        .map_err(|_| crate::i18n::tr("LibreOffice could not convert the file.").to_string())?;
     let pdf = Arc::new(pdf);
     remember(key, &pdf);
     Ok(pdf)

@@ -73,7 +73,11 @@ impl ReleasesList {
         let t = cx.ghd();
         let subtitle = (releases.loaded && !releases.signed_out).then(|| {
             let n = releases.rows.len();
-            format!("{n} release{}", if n == 1 { "" } else { "s" })
+            crate::tr_format!(
+                "{n} release{}",
+                "{n} 个版本{}",
+                crate::plural_suffix(n != 1)
+            )
         });
         header(
             Octicon::Tag,
@@ -164,7 +168,7 @@ impl Render for ReleasesList {
             github_list::error(message, move |_, cx| Dispatcher::load_releases(id, cx), cx)
                 .into_any_element()
         } else if releases.rows.is_empty() {
-            github_list::message("No releases yet", &t).into_any_element()
+            github_list::message(crate::tr("No releases yet"), &t).into_any_element()
         } else {
             let now = SystemTime::now();
             let focus = self.focus.clone();
@@ -263,13 +267,13 @@ impl Render for ReleasesList {
                                                     .child(row.display_name().to_string()),
                                             )
                                             .when(row.draft, |d| {
-                                                d.child(pill("Draft", draft_color))
+                                                d.child(pill(crate::tr("Draft"), draft_color))
                                             })
                                             .when(row.prerelease, |d| {
-                                                d.child(pill("Pre-release", pre_color))
+                                                d.child(pill(crate::tr("Pre-release"), pre_color))
                                             })
                                             .when(latest == Some(row.id), |d| {
-                                                d.child(pill("Latest", latest_color))
+                                                d.child(pill(crate::tr("Latest"), latest_color))
                                             }),
                                     )
                                     .child(
@@ -304,7 +308,10 @@ impl Render for ReleasesList {
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.dialog_error)
                     .truncate()
-                    .child(format!("Could not refresh: {message}"))
+                    .child(crate::tr_format!(
+                        "Could not refresh: {message}",
+                        "无法刷新。{message}"
+                    ))
             });
 
         let view = cx.entity().downgrade();

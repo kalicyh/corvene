@@ -73,34 +73,34 @@ impl Render for AddLicenseDialog {
         let picked = self.licenses.get(self.selected).map(|l| l.name.clone());
         dialog(
             "add-license",
-            "Add License",
+            crate::tr("Add License"),
             div()
                 .w(zpx(358.))
                 .flex()
                 .flex_col()
                 .gap(SPACING())
-                .child(labeled("License", self.license_select(cx), cx))
+                .child(labeled(crate::tr("License"), self.license_select(cx), cx))
                 .child(
                     div()
                         .text_size(FONT_SIZE_SM())
                         .text_color(t.text_secondary)
-                        .child(
+                        .child(crate::tr(
                             "Writes the license to a LICENSE file in the repository, filled in \
                              with your Git name and this year. An existing license file is \
                              never replaced.",
-                        ),
+                        )),
                 ),
             OkCancelButtonGroup {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "add-license-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "add-license-ok",
-                    label: "Add License".into(),
+                    label: crate::tr("Add License").into(),
                     disabled: picked.is_none(),
                     on_click: Box::new(move |_, cx| {
                         if let Some(name) = picked.clone() {

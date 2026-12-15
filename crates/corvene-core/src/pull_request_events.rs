@@ -197,12 +197,12 @@ impl PullRequestEventNotification {
     pub fn title(&self) -> String {
         match &self.event {
             PullRequestEvent::ReviewRequested { team: None, .. } => {
-                "Your review was requested".into()
+                crate::i18n::tr("Your review was requested").into()
             }
             PullRequestEvent::ReviewRequested {
                 team: Some(team), ..
             } => {
-                format!("A review was requested from @{team}")
+                crate::tr_format!("A review was requested from @{team}", "已请求 @{team} 审查")
             }
             // GHD's review notification title
             PullRequestEvent::Reviewed { review } => format!(
@@ -225,7 +225,13 @@ impl PullRequestEventNotification {
         let head = format!("{} #{}", pr.title, pr.number);
         match &self.event {
             PullRequestEvent::ReviewRequested { .. } | PullRequestEvent::Merged { .. } => {
-                format!("{head}\n{}/{} by @{}", self.owner, self.name, pr.author)
+                crate::tr_format!(
+                    "{head}\n{}/{} by @{}",
+                    "{head}\n{}/{}，作者 @{}",
+                    self.owner,
+                    self.name,
+                    pr.author
+                )
             }
             PullRequestEvent::Reviewed { review } => {
                 format!("{head}\n{}", truncate_with_ellipsis(&review.body, 50))

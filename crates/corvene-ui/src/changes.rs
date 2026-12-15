@@ -486,7 +486,7 @@ impl VisibleData {
             }
             push(
                 corvene_core::changelists::UNGROUPED,
-                "Changes".into(),
+                crate::tr("Changes").into(),
                 String::new(),
             );
             indices = ordered;
@@ -1075,18 +1075,26 @@ impl ChangesSidebar {
             }
         })
         .detach();
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+        let filter = cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter"));
         cx.observe(&filter, |this, _, cx| {
             this.select_first_visible_if_hidden(cx);
             cx.notify()
         })
         .detach();
-        let summary = cx.new(|cx| InputState::new(window, cx).placeholder("Summary (required)"));
-        let tag = cx.new(|cx| InputState::new(window, cx).placeholder("Tag (optional)"));
+        let summary =
+            cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Summary (required)")));
+        let tag = cx.new(|cx| crate::widgets::localized_input(window, cx, "Tag (optional)"));
         let description = cx.new(|cx| {
+            cx.observe_global_in::<crate::LanguageChanged>(
+                window,
+                |input: &mut TextareaState, window, cx| {
+                    input.set_placeholder(crate::tr("Description"), window, cx);
+                },
+            )
+            .detach();
             TextareaState::new(window, cx)
                 .rows(4)
-                .placeholder("Description")
+                .placeholder(crate::tr("Description"))
         });
         // `AuthorInput` wraps its tokens and grows with them
         let co_authors = cx.new(|cx| {
@@ -1146,7 +1154,7 @@ impl ChangesSidebar {
         })
         .detach();
         // `783-amend-author`
-        let amend_author = cx.new(|cx| InputState::new(window, cx).placeholder("Name <email>"));
+        let amend_author = cx.new(|cx| crate::widgets::localized_input(window, cx, "Name <email>"));
         cx.subscribe(&amend_author, |this, input, ev: &InputEvent, cx| {
             if !matches!(ev, InputEvent::Change) {
                 return;
@@ -1206,7 +1214,7 @@ impl ChangesSidebar {
             rule_hint_bounds: Rc::new(Cell::new(Bounds::default())),
             recalled: None,
             co_author_hint: None,
-            summary_placeholder: "Summary (required)".into(),
+            summary_placeholder: crate::tr("Summary (required)").into(),
             draft_repo: None,
             programmatic_text: None,
             amend_author,
@@ -1540,9 +1548,13 @@ impl ChangesSidebar {
             .bool(corvene_core::flags::ids::CO_AUTHOR_VALIDATION)
         {
             let hint = if self.is_own_author(&author, cx) {
-                Some("You are the author of this commit already".to_string())
+                Some(crate::tr("You are the author of this commit already").to_string())
             } else if already {
-                Some(format!("{} is already a co-author", author.display_text()))
+                Some(crate::tr_format!(
+                    "{} is already a co-author",
+                    "{} 已是共同作者",
+                    author.display_text()
+                ))
             } else {
                 None
             };
@@ -1719,7 +1731,7 @@ impl ChangesSidebar {
                     .flex()
                     .items_center()
                     .text_color(t.text_secondary)
-                    .child("Co-Authors "),
+                    .child(crate::tr("Co-Authors ")),
             )
             .child(
                 div().flex_1().min_w(zpx(80.)).child(
@@ -1750,11 +1762,13 @@ impl ChangesSidebar {
                                 }
                             };
                             let title = match unknown {
-                                Some(UnknownAuthorState::Error) => {
-                                    Some(format!("Could not find user with username {}", id))
-                                }
+                                Some(UnknownAuthorState::Error) => Some(crate::tr_format!(
+                                    "Could not find user with username {}",
+                                    "找不到用户名为 {0} 的用户",
+                                    id
+                                )),
                                 Some(UnknownAuthorState::Searching) => {
-                                    Some(format!("Searching for @{id}"))
+                                    Some(crate::tr_format!("Searching for @{id}", "正在搜索 @{id}"))
                                 }
                                 None => author.map(|a| a.full_text()),
                             };
@@ -2063,7 +2077,7 @@ impl ChangesSidebar {
             if let Some(guesses) = suggestions {
                 if guesses.is_empty() {
                     menu = menu.menu_with_disabled(
-                        "No Guesses Found",
+                        crate::tr("No Guesses Found"),
                         true,
                         Box::new(SpellSuggestion0),
                     );
@@ -2079,16 +2093,19 @@ impl ChangesSidebar {
                     menu = menu.menu(guess, action);
                 }
                 menu = menu
-                    .menu("Add to Dictionary", Box::new(SpellAddToDictionary))
+                    .menu(
+                        crate::tr("Add to Dictionary"),
+                        Box::new(SpellAddToDictionary),
+                    )
                     .separator();
             }
-            menu.menu("Undo", Box::new(Undo))
-                .menu("Redo", Box::new(Redo))
+            menu.menu(crate::tr("Undo"), Box::new(Undo))
+                .menu(crate::tr("Redo"), Box::new(Redo))
                 .separator()
-                .menu("Cut", Box::new(Cut))
-                .menu("Copy", Box::new(Copy))
-                .menu("Paste", Box::new(Paste))
-                .menu("Select All", Box::new(SelectAll))
+                .menu(crate::tr("Cut"), Box::new(Cut))
+                .menu(crate::tr("Copy"), Box::new(Copy))
+                .menu(crate::tr("Paste"), Box::new(Paste))
+                .menu(crate::tr("Select All"), Box::new(SelectAll))
                 .separator()
                 .menu(
                     if enabled {
@@ -2739,7 +2756,7 @@ impl ChangesSidebar {
             }
         };
         let mut items = vec![
-            MenuItem::checkbox("None", current.is_none(), pick(None)),
+            MenuItem::checkbox(crate::tr("None"), current.is_none(), pick(None)),
             MenuItem::separator(),
         ];
         items.extend(CONVENTIONAL_TYPES.iter().map(|(ty, what)| {
@@ -2788,9 +2805,9 @@ impl ChangesSidebar {
                 .text_size(FONT_SIZE())
                 .text_color(color)
                 .hover(|s| s.bg(t.box_hover_background))
-                .a11y_button("Commit type")
+                .a11y_button(crate::tr("Commit type"))
                 .control_focus(cx)
-                .ghd_tooltip("Commit type")
+                .ghd_tooltip(crate::tr("Commit type"))
                 .on_click(cx.listener(|this, ev: &ClickEvent, window, cx| {
                     this.open_conventional_type_menu(ev.position(), window, cx)
                 }))
@@ -2819,7 +2836,7 @@ impl ChangesSidebar {
             .flex()
             .items_center()
             .justify_center()
-            .a11y_button("Open Summary Length Info")
+            .a11y_button(crate::tr("Open Summary Length Info"))
             .child(octicon(Octicon::LightBulb, t.text).size(zpx(12.)));
         // the tooltip wrapper positions its element relatively: place a box
         Some(
@@ -2831,8 +2848,8 @@ impl ChangesSidebar {
                 .h(TEXT_FIELD_HEIGHT() - zpx(4.))
                 .child(crate::widgets::with_titled_tooltip(
                     hint,
-                    "Great commit summaries contain fewer than 50 characters",
-                    "Place extra information in the description field.",
+                    crate::tr("Great commit summaries contain fewer than 50 characters"),
+                    crate::tr("Place extra information in the description field."),
                     crate::widgets::TooltipDirection::North,
                     std::time::Duration::ZERO,
                 ))
@@ -3301,11 +3318,11 @@ impl ChangesSidebar {
         let sparse = s.selected_state()?.sparse_checkout?;
         let t = cx.ghd();
         let detail = match (sparse.cone, sparse.patterns) {
-            (true, 0) => "Only the files at the top".to_string(),
-            (true, 1) => "1 folder checked out".to_string(),
-            (true, n) => format!("{n} folders checked out"),
-            (false, 1) => "1 pattern".to_string(),
-            (false, n) => format!("{n} patterns"),
+            (true, 0) => crate::tr("Only the files at the top").to_string(),
+            (true, 1) => crate::tr("1 folder checked out").to_string(),
+            (true, n) => crate::tr_format!("{n} folders checked out", "已检出 {n} 个文件夹"),
+            (false, 1) => crate::tr("1 pattern").to_string(),
+            (false, n) => crate::tr_format!("{n} patterns", "{n} 条规则"),
         };
         Some(
             div()
@@ -3330,7 +3347,12 @@ impl ChangesSidebar {
                                 .flex_none()
                                 .mr(SPACING_HALF()),
                         )
-                        .child(div().min_w_0().truncate().child("Sparse checkout is on")),
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .child(crate::tr("Sparse checkout is on")),
+                        ),
                 )
                 .child(
                     div()
@@ -3341,8 +3363,12 @@ impl ChangesSidebar {
                         .gap_x(SPACING())
                         .child(div().text_color(t.text_secondary).child(detail))
                         .child(
-                            crate::widgets::link_button("sparse-checkout-edit", "Edit…", cx)
-                                .on_click(move |_, _, cx| Dispatcher::show_sparse_checkout(id, cx)),
+                            crate::widgets::link_button(
+                                "sparse-checkout-edit",
+                                crate::tr("Edit…"),
+                                cx,
+                            )
+                            .on_click(move |_, _, cx| Dispatcher::show_sparse_checkout(id, cx)),
                         )
                         .child(
                             crate::widgets::link_button(
@@ -3381,14 +3407,17 @@ impl ChangesSidebar {
                         .flex_row()
                         .items_center()
                         .child(octicon(Octicon::Alert, t.file_warning).mr(SPACING_HALF()))
-                        .child("Hidden changes will be committed."),
+                        .child(crate::tr("Hidden changes will be committed.")),
                 )
                 .child(
                     // `showFilesToBeCommitted`: clear the filters, then list
                     // only what is included in the commit
                     crate::widgets::link_button(
                         "hidden-changes-adjust",
-                        format!("Adjust the filters to see all {count} changes"),
+                        crate::tr_format!(
+                            "Adjust the filters to see all {count} changes",
+                            "调整筛选器以查看全部 {count} 个更改"
+                        ),
                         cx,
                     )
                     .on_click(move |_, window, cx| {
@@ -3504,12 +3533,12 @@ impl ChangesSidebar {
                                         .text_size(FONT_SIZE() * 1.17)
                                         .line_height(FONT_SIZE() * 1.17 * 1.5)
                                         .font_weight(FontWeight::BOLD)
-                                        .child("Filter Options"),
+                                        .child(crate::tr("Filter Options")),
                                 )
                                 .child(
                                     div()
                                         .id("filter-popover-close")
-                                        .icon_button_label("Close")
+                                        .icon_button_label(crate::tr("Close"))
                                         .size(zpx(16.))
                                         .cursor_pointer()
                                         .on_click(cx.listener(|this, _, _, cx| {
@@ -3526,28 +3555,37 @@ impl ChangesSidebar {
                                 .flex_col()
                                 .child(option_row(
                                     FilterOption::IncludedInCommit,
-                                    "Included in commit",
+                                    crate::tr("Included in commit"),
                                 ))
                                 .child(option_row(
                                     FilterOption::ExcludedFromCommit,
-                                    "Excluded from commit",
+                                    crate::tr("Excluded from commit"),
                                 ))
-                                .child(option_row(FilterOption::NewFiles, "New files"))
-                                .child(option_row(FilterOption::ModifiedFiles, "Modified files"))
-                                .child(option_row(FilterOption::DeletedFiles, "Deleted files"))
+                                .child(option_row(FilterOption::NewFiles, crate::tr("New files")))
+                                .child(option_row(
+                                    FilterOption::ModifiedFiles,
+                                    crate::tr("Modified files"),
+                                ))
+                                .child(option_row(
+                                    FilterOption::DeletedFiles,
+                                    crate::tr("Deleted files"),
+                                ))
                                 .when(renamed_option, |d| {
-                                    d.child(option_row(FilterOption::RenamedFiles, "Renamed files"))
+                                    d.child(option_row(
+                                        FilterOption::RenamedFiles,
+                                        crate::tr("Renamed files"),
+                                    ))
                                 }),
                         )
                         .when(active, |d| {
                             d.child(div().pt(SPACING_HALF()).pb(SPACING()).child(
-                                button("filter-clear", "Clear filters", cx).on_click(cx.listener(
-                                    move |this, _, window, cx| {
+                                button("filter-clear", crate::tr("Clear filters"), cx).on_click(
+                                    cx.listener(move |this, _, window, cx| {
                                         this.filter.update(cx, |s, cx| s.set_value("", window, cx));
                                         this.filter_popover_open = false;
                                         Dispatcher::clear_filter_options(id, cx);
-                                    },
-                                )),
+                                    }),
+                                ),
                             ))
                         }),
                     cx,
@@ -3692,7 +3730,7 @@ impl ChangesSidebar {
             move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(relative.clone())),
         ));
         items.push(
-            MenuItem::new(labels::REVEAL_IN_FILE_MANAGER, move |_, cx| {
+            MenuItem::new(crate::tr(labels::REVEAL_IN_FILE_MANAGER), move |_, cx| {
                 Dispatcher::show_in_finder(&full, cx)
             })
             .enabled(on_disk),
@@ -3977,8 +4015,10 @@ impl ChangesSidebar {
             // `getDiscardChangesMenuItemLabel`
             let label = match paths.len() {
                 1 => mac_or("Discard Changes", "Discard changes").to_string(),
-                n if IS_MAC => format!("Discard {n} Selected Changes"),
-                n => format!("Discard {n} selected changes"),
+                n if IS_MAC => {
+                    crate::tr_format!("Discard {n} Selected Changes", "丢弃 {n} 个选中更改")
+                }
+                n => crate::tr_format!("Discard {n} selected changes", "丢弃 {n} 个选中更改"),
             };
             let label = if confirm {
                 format!("{label}…")
@@ -4004,17 +4044,17 @@ impl ChangesSidebar {
             vec![
                 MenuItem::new(
                     if multi {
-                        labels::COPY_SELECTED_PATHS
+                        crate::tr(labels::COPY_SELECTED_PATHS)
                     } else {
-                        labels::COPY_FILE_PATH
+                        crate::tr(labels::COPY_FILE_PATH)
                     },
                     move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(absolute.clone())),
                 ),
                 MenuItem::new(
                     if multi {
-                        labels::COPY_SELECTED_RELATIVE_PATHS
+                        crate::tr(labels::COPY_SELECTED_RELATIVE_PATHS)
                     } else {
-                        labels::COPY_RELATIVE_FILE_PATH
+                        crate::tr(labels::COPY_RELATIVE_FILE_PATH)
                     },
                     move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(relative.clone())),
                 ),
@@ -4025,7 +4065,7 @@ impl ChangesSidebar {
             let editor = full.clone();
             let default = full;
             let mut items = vec![
-                MenuItem::new(labels::REVEAL_IN_FILE_MANAGER, move |_, cx| {
+                MenuItem::new(crate::tr(labels::REVEAL_IN_FILE_MANAGER), move |_, cx| {
                     Dispatcher::show_in_finder(&reveal, cx)
                 })
                 .enabled(!deleted),
@@ -4033,7 +4073,7 @@ impl ChangesSidebar {
                     Dispatcher::open_in_editor(editor.clone(), cx)
                 })
                 .enabled(!deleted),
-                MenuItem::new(labels::OPEN_WITH_DEFAULT_PROGRAM, {
+                MenuItem::new(crate::tr(labels::OPEN_WITH_DEFAULT_PROGRAM), {
                     let default = default.clone();
                     move |_, cx| cx.open_with_system(&default)
                 })
@@ -4053,7 +4093,7 @@ impl ChangesSidebar {
             }
             #[cfg(target_os = "android")]
             items.push(
-                MenuItem::new("Share…", move |_, cx| {
+                MenuItem::new(crate::tr("Share…"), move |_, cx| {
                     Dispatcher::share_file(share.clone(), cx)
                 })
                 .enabled(!deleted),
@@ -4103,8 +4143,10 @@ impl ChangesSidebar {
         if let Some((has_stash, can_stash)) = stash_files {
             let label = match (paths.len(), IS_MAC) {
                 (1, _) => mac_or("Stash File", "Stash file").to_string(),
-                (n, true) => format!("Stash {n} Selected Files"),
-                (n, false) => format!("Stash {n} selected files"),
+                (n, true) => crate::tr_format!("Stash {n} Selected Files", "贮藏选中的 {n} 个文件"),
+                (n, false) => {
+                    crate::tr_format!("Stash {n} selected files", "贮藏选中的 {n} 个文件")
+                }
             };
             let label = if has_stash {
                 let why = mac_or(
@@ -4265,9 +4307,17 @@ impl ChangesSidebar {
             items.push(
                 MenuItem::new(
                     if IS_MAC {
-                        format!("Ignore {} Selected Files (Add to .gitignore)", paths.len())
+                        crate::tr_format!(
+                            "Ignore {} Selected Files (Add to .gitignore)",
+                            "忽略 {0} 个选中文件（添加到 .gitignore）",
+                            paths.len()
+                        )
                     } else {
-                        format!("Ignore {} selected files (add to .gitignore)", paths.len())
+                        crate::tr_format!(
+                            "Ignore {} selected files (add to .gitignore)",
+                            "忽略 {0} 个选中文件（添加到 .gitignore）",
+                            paths.len()
+                        )
                     },
                     move |_, cx| Dispatcher::ignore_files(id, ignorable.clone(), cx),
                 )
@@ -4290,14 +4340,26 @@ impl ChangesSidebar {
             let label = match (ignore_counts, IS_MAC) {
                 (true, true) => {
                     let n = extension_count(&ext);
-                    format!("Ignore All {ext} Files ({n} Changed) (Add to .gitignore)")
+                    crate::tr_format!(
+                        "Ignore All {ext} Files ({n} Changed) (Add to .gitignore)",
+                        "忽略所有 {ext} 文件（{n} 个有更改，加入 .gitignore）"
+                    )
                 }
                 (true, false) => {
                     let n = extension_count(&ext);
-                    format!("Ignore all {ext} files ({n} changed) (add to .gitignore)")
+                    crate::tr_format!(
+                        "Ignore all {ext} files ({n} changed) (add to .gitignore)",
+                        "忽略所有 {ext} 文件（{n} 个有更改，加入 .gitignore）"
+                    )
                 }
-                (false, true) => format!("Ignore All {ext} Files (Add to .gitignore)"),
-                (false, false) => format!("Ignore all {ext} files (add to .gitignore)"),
+                (false, true) => crate::tr_format!(
+                    "Ignore All {ext} Files (Add to .gitignore)",
+                    "忽略所有 {ext} 文件（添加到 .gitignore）"
+                ),
+                (false, false) => crate::tr_format!(
+                    "Ignore all {ext} files (add to .gitignore)",
+                    "忽略所有 {ext} 文件（添加到 .gitignore）"
+                ),
             };
             items.push(MenuItem::new(label, move |_, cx| {
                 Dispatcher::ignore_patterns(id, vec![pattern.clone()], cx)
@@ -4316,8 +4378,14 @@ impl ChangesSidebar {
                 MenuItem::new(
                     match (paths.len(), IS_MAC) {
                         (1, _) => mac_or("Assume Unchanged", "Assume unchanged").to_string(),
-                        (n, true) => format!("Assume {n} Selected Files Unchanged"),
-                        (n, false) => format!("Assume {n} selected files unchanged"),
+                        (n, true) => crate::tr_format!(
+                            "Assume {n} Selected Files Unchanged",
+                            "假定所选的 {n} 个文件未更改"
+                        ),
+                        (n, false) => crate::tr_format!(
+                            "Assume {n} selected files unchanged",
+                            "假定所选的 {n} 个文件未更改"
+                        ),
                     },
                     move |_, cx| {
                         Dispatcher::set_assume_unchanged(id, Some(assume.clone()), true, cx)
@@ -4370,7 +4438,7 @@ impl ChangesSidebar {
             items.push(MenuItem::separator());
             let reveal = full.clone();
             items.push(
-                MenuItem::new(labels::REVEAL_IN_FILE_MANAGER, move |_, cx| {
+                MenuItem::new(crate::tr(labels::REVEAL_IN_FILE_MANAGER), move |_, cx| {
                     Dispatcher::show_in_finder(&reveal, cx)
                 })
                 .enabled(!deleted),
@@ -4391,9 +4459,9 @@ impl ChangesSidebar {
             {
                 let name = self.state.read(cx).product_name().to_string();
                 let label = if IS_MAC {
-                    format!("Open Submodule in {name}")
+                    crate::tr_format!("Open Submodule in {name}", "在 {name} 中打开子模块")
                 } else {
-                    format!("Open submodule in {name}")
+                    crate::tr_format!("Open submodule in {name}", "在 {name} 中打开子模块")
                 };
                 items.push(
                     MenuItem::new(label, move |_, cx| {
@@ -4431,7 +4499,7 @@ impl ChangesSidebar {
                 }
                 let path = path.clone();
                 items.push(
-                    MenuItem::new("Blame", move |_, cx| {
+                    MenuItem::new(crate::tr("Blame"), move |_, cx| {
                         Dispatcher::show_blame_for_change(id, path.clone(), cx)
                     })
                     .enabled(!file.status.kind.is_new_or_untracked()),
@@ -4653,9 +4721,9 @@ impl ChangesSidebar {
             items.push(MenuItem::separator());
             items.push(open_all_in_editor_item(
                 if IS_MAC {
-                    format!("Open All in {editor_label}")
+                    crate::tr_format!("Open All in {editor_label}", "在 {editor_label} 中全部打开")
                 } else {
-                    format!("Open all in {editor_label}")
+                    crate::tr_format!("Open all in {editor_label}", "在 {editor_label} 中全部打开")
                 },
                 files,
             ));
@@ -4770,9 +4838,12 @@ impl ChangesSidebar {
                             let active = active_count > 0;
                             // `buttonTextLabel`
                             let filter_label = if active {
-                                format!("Filter Options ({active_count} applied)")
+                                crate::tr_format!(
+                                    "Filter Options ({active_count} applied)",
+                                    "筛选选项（已应用 {active_count} 项）"
+                                )
                             } else {
-                                "Filter Options".to_string()
+                                crate::tr("Filter Options").to_string()
                             };
                             let bounds_cell = self.filter_button_bounds.clone();
                             let secondary = t.text_secondary;
@@ -5287,7 +5358,7 @@ impl ChangesSidebar {
                         .flex_1()
                         .mx(SPACING_HALF())
                         .truncate()
-                        .child("Stashed Changes"),
+                        .child(crate::tr("Stashed Changes")),
                 )
                 .child(octicon(Octicon::ChevronRight, text)),
         )
@@ -5451,18 +5522,22 @@ impl ChangesSidebar {
                 Octicon::Alert,
                 t.dialog_warning,
                 crate::widgets::paragraph(vec![
-                    "You don't have write access to ".into(),
+                    crate::tr("You don't have write access to ").into(),
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(t.text)
                         .child(name)
                         .into_any_element()
                         .into(),
-                    ". Want to ".into(),
-                    crate::widgets::link_button("commit-warning-create-fork", "create a fork", cx)
-                        .on_click(move |_, _, cx| Dispatcher::show_create_fork_dialog(id, cx))
-                        .into_any_element()
-                        .into(),
+                    crate::tr(". Want to ").into(),
+                    crate::widgets::link_button(
+                        "commit-warning-create-fork",
+                        crate::tr("create a fork"),
+                        cx,
+                    )
+                    .on_click(move |_, _, cx| Dispatcher::show_create_fork_dialog(id, cx))
+                    .into_any_element()
+                    .into(),
                     "?".into(),
                 ])
                 .justify_center()
@@ -5490,11 +5565,15 @@ impl ChangesSidebar {
                 Octicon::Info,
                 t.dialog_information,
                 crate::widgets::paragraph(vec![
-                    "You're bisecting, so committing is off until you ".into(),
-                    crate::widgets::link_button("commit-warning-stop-bisect", "stop bisecting", cx)
-                        .on_click(move |_, _, cx| Dispatcher::stop_bisect(id, cx))
-                        .into_any_element()
-                        .into(),
+                    crate::tr("You're bisecting, so committing is off until you ").into(),
+                    crate::widgets::link_button(
+                        "commit-warning-stop-bisect",
+                        crate::tr("stop bisecting"),
+                        cx,
+                    )
+                    .on_click(move |_, _, cx| Dispatcher::stop_bisect(id, cx))
+                    .into_any_element()
+                    .into(),
                     ".".into(),
                 ])
                 .justify_center()
@@ -5533,12 +5612,14 @@ impl ChangesSidebar {
                 Octicon::Alert,
                 t.dialog_warning,
                 crate::widgets::paragraph(vec![
-                    "You're not on a branch (detached HEAD). This commit won't belong to any \
-                     branch unless you "
-                        .into(),
+                    crate::tr(
+                        "You're not on a branch (detached HEAD). This commit won't belong to any \
+                     branch unless you ",
+                    )
+                    .into(),
                     crate::widgets::link_button(
                         "commit-warning-detached-create-branch",
-                        "create a branch",
+                        crate::tr("create a branch"),
                         cx,
                     )
                     .on_click(move |_, _, cx| {
@@ -5602,9 +5683,13 @@ impl ChangesSidebar {
         });
         let (count, path, why) = names?;
         let message = match count {
-            1 => format!("\"{path}\" {why}, so it can't be checked out on Windows."),
-            n => format!(
-                "{n} files can't be checked out on Windows: \"{path}\" {why}, among others."
+            1 => crate::tr_format!(
+                "\"{path}\" {why}, so it can't be checked out on Windows.",
+                "“{path}”{why}，无法在 Windows 上检出。"
+            ),
+            n => crate::tr_format!(
+                "{n} files can't be checked out on Windows: \"{path}\" {why}, among others.",
+                "有 {n} 个文件无法在 Windows 上检出，例如“{path}”{why}。"
             ),
         };
         Some(self.commit_warning(
@@ -5669,7 +5754,7 @@ impl ChangesSidebar {
                             div()
                                 .flex_none()
                                 .text_color(t.text_secondary)
-                                .child("Author"),
+                                .child(crate::tr("Author")),
                         )
                         .when_some(identity.filter(|_| !reset), |d, identity| {
                             d.child(
@@ -5706,7 +5791,7 @@ impl ChangesSidebar {
                             .pt(zpx(2.))
                             .text_size(FONT_SIZE_SM())
                             .text_color(t.dialog_error)
-                            .child("Enter the author as Name <email>"),
+                            .child(crate::tr("Enter the author as Name <email>")),
                     )
                 })
                 .into_any_element(),
@@ -5722,10 +5807,20 @@ impl ChangesSidebar {
         }
         let identity = &s.selected_state()?.info.as_ref()?.identity;
         let text = match (identity.name.as_deref(), identity.email.as_deref()) {
-            (Some(name), Some(email)) => format!("Committing as {name} <{email}>"),
-            (Some(name), None) => format!("Committing as {name} (no user.email)"),
-            (None, Some(email)) => format!("Committing as <{email}> (no user.name)"),
-            (None, None) => "No commit author configured (user.name / user.email)".to_string(),
+            (Some(name), Some(email)) => {
+                crate::tr_format!("Committing as {name} <{email}>", "以 {name} <{email}> 提交")
+            }
+            (Some(name), None) => crate::tr_format!(
+                "Committing as {name} (no user.email)",
+                "以 {name} 提交（未设置 user.email）"
+            ),
+            (None, Some(email)) => crate::tr_format!(
+                "Committing as <{email}> (no user.name)",
+                "以 <{email}> 提交（未设置 user.name）"
+            ),
+            (None, None) => {
+                crate::tr("No commit author configured (user.name / user.email)").to_string()
+            }
         };
         Some(
             div()
@@ -5753,7 +5848,7 @@ impl ChangesSidebar {
                 .into_any_element()
         };
         let switch_link = || {
-            crate::widgets::link_button("commit-warning-switch", "switch branches", cx)
+            crate::widgets::link_button("commit-warning-switch", crate::tr("switch branches"), cx)
                 .on_click(|_, _, cx| Dispatcher::toggle_foldout(Foldout::Branch, cx))
                 .into_any_element()
         };
@@ -5780,7 +5875,7 @@ impl ChangesSidebar {
                 t.dialog_warning,
                 message(vec![
                     bold(branch.clone()),
-                    div().child("is a protected branch. Want to").into_any_element(),
+                    div().child(crate::tr("is a protected branch. Want to")).into_any_element(),
                     switch_link(),
                     div().child("?").into_any_element(),
                 ]),
@@ -5830,7 +5925,7 @@ impl ChangesSidebar {
                 message(vec![
                     bold(branch.clone()),
                     div()
-                        .child("is a protected branch. Your push may bypass its rules.")
+                        .child(crate::tr("is a protected branch. Your push may bypass its rules."))
                         .into_any_element(),
                 ]),
                 cx,
@@ -5846,12 +5941,14 @@ impl ChangesSidebar {
             if can_bypass {
                 vec![
                     div()
-                        .child(", but you can bypass them. Proceed with caution!")
+                        .child(crate::tr(
+                            ", but you can bypass them. Proceed with caution!",
+                        ))
                         .into_any_element(),
                 ]
             } else {
                 vec![
-                    div().child(". Want to").into_any_element(),
+                    div().child(crate::tr(". Want to")).into_any_element(),
                     switch_link(),
                     div().child("?").into_any_element(),
                 ]
@@ -5860,14 +5957,13 @@ impl ChangesSidebar {
         let parts = match warning.0 {
             "publish" => {
                 let mut parts = vec![
-                    div().child("The branch name").into_any_element(),
+                    div().child(crate::tr("The branch name")).into_any_element(),
                     bold(branch.clone()),
                     div().child("fails").into_any_element(),
-                    rulesets_link("one or more rules"),
+                    rulesets_link(crate::tr("one or more rules")),
                     div()
-                        .child(format!(
-                            "that {} prevent it from being published",
-                            if can_bypass { "would" } else { "will" }
+                        .child(crate::tr_format!("that {} prevent it from being published", "{}阻止发布",
+                            if corvene_core::i18n::chinese() { if can_bypass { "可能会" } else { "会" } } else if can_bypass { "would" } else { "will" }
                         ))
                         .into_any_element(),
                 ];
@@ -5875,14 +5971,13 @@ impl ChangesSidebar {
                 parts
             }
             "signing" => vec![
-                rulesets_link("One or more rules"),
-                div().child("apply to the branch").into_any_element(),
+                rulesets_link(crate::tr("One or more rules")),
+                div().child(crate::tr("apply to the branch")).into_any_element(),
                 bold(branch.clone()),
                 div()
-                    .child(format!(
-                        "that require signed commits{}",
+                    .child(crate::tr_format!("that require signed commits{}", "要求签名提交{}",
                         if can_bypass {
-                            ", but you can bypass them. Proceed with caution!"
+                            crate::tr(", but you can bypass them. Proceed with caution!")
                         } else {
                             "."
                         }
@@ -5890,7 +5985,7 @@ impl ChangesSidebar {
                     .into_any_element(),
                 crate::widgets::link_button(
                     "commit-warning-signing-docs",
-                    "Learn more about commit signing.",
+                    crate::tr("Learn more about commit signing."),
                     cx,
                 )
                 .on_click(|_, _, cx| {
@@ -5900,13 +5995,12 @@ impl ChangesSidebar {
             ],
             _ => {
                 let mut parts = vec![
-                    rulesets_link("One or more rules"),
-                    div().child("apply to the branch").into_any_element(),
+                    rulesets_link(crate::tr("One or more rules")),
+                    div().child(crate::tr("apply to the branch")).into_any_element(),
                     bold(branch.clone()),
                     div()
-                        .child(format!(
-                            "that {} prevent pushing",
-                            if can_bypass { "would" } else { "will" }
+                        .child(crate::tr_format!("that {} prevent pushing", "{}阻止推送",
+                            if corvene_core::i18n::chinese() { if can_bypass { "可能会" } else { "会" } } else if can_bypass { "would" } else { "will" }
                         ))
                         .into_any_element(),
                 ];
@@ -5938,11 +6032,11 @@ impl ChangesSidebar {
                 .top(zpx(4.))
                 .cursor_pointer()
                 .ghd_tooltip(if can_bypass {
-                    "Warning: Commit message fails repository rules, but you can bypass them. View details."
+                    crate::tr("Warning: Commit message fails repository rules, but you can bypass them. View details.")
                 } else if hook_may_fix {
-                    "Warning: Commit message fails repository rules, but a commit message hook may fix this. View details."
+                    crate::tr("Warning: Commit message fails repository rules, but a commit message hook may fix this. View details.")
                 } else {
-                    "Error: Commit message fails repository rules. View details."
+                    crate::tr("Error: Commit message fails repository rules. View details.")
                 })
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.rule_failure_popover_open = !this.rule_failure_popover_open;
@@ -5979,13 +6073,14 @@ impl ChangesSidebar {
         let y = (anchor.origin.y - zpx(20.)).max(zpx(8.));
         let total = failures.total();
         let end_text = if failures.status() == RepoRulesMetadataStatus::Bypass {
-            format!(
+            crate::tr_format!(
                 ", but you can bypass {}. Proceed with caution!",
+                "，但你可以跳过{}，请谨慎操作！",
                 if total == 1 { "it" } else { "them" }
             )
         } else if rules.message_hook {
             // `340-message-rules-defer-to-hooks`
-            ". The repository's commit message hook runs on the commit and may fix this."
+            crate::tr(". The repository's commit message hook runs on the commit and may fix this.")
                 .to_string()
         } else {
             ".".to_string()
@@ -6083,14 +6178,15 @@ impl ChangesSidebar {
                                         .flex_row()
                                         .flex_wrap()
                                         .gap(zpx(3.))
-                                        .child(format!(
+                                        .child(crate::tr_format!(
                                             "This commit message fails {total} rule{}{end_text}",
-                                            if total > 1 { "s" } else { "" }
+                                            "此提交信息违反了 {total} 条规则{}{end_text}",
+                                            crate::plural_suffix(total > 1)
                                         ))
                                         .child(
                                             crate::widgets::link_button(
                                                 "rule-failure-all",
-                                                "View all rulesets for this branch.",
+                                                crate::tr("View all rulesets for this branch."),
                                                 cx,
                                             )
                                             .on_click(
@@ -6100,8 +6196,8 @@ impl ChangesSidebar {
                                             ),
                                         ),
                                 )
-                                .children(list("Failed", &failures.failed))
-                                .children(list("Bypassed", &failures.bypassed)),
+                                .children(list(crate::tr("Failed"), &failures.failed))
+                                .children(list(crate::tr("Bypassed"), &failures.bypassed)),
                         ),
                 ),
             )
@@ -6242,15 +6338,15 @@ impl ChangesSidebar {
             .and_then(|id| s.repository(id))
             .is_some_and(|r| r.commit_options.allow_empty_commit);
         if self.bisecting(cx) {
-            Some("Stop bisecting to commit")
+            Some(crate::tr("Stop bisecting to commit"))
         } else if self.summary_or_placeholder(cx).trim().is_empty() {
-            Some("A commit summary is required to commit")
+            Some(crate::tr("A commit summary is required to commit"))
         } else if !any_included && any_available && !allow_empty {
-            Some("Select one or more files to commit")
+            Some(crate::tr("Select one or more files to commit"))
         } else if rs.is_some_and(|r| r.committing) {
-            Some("Committing changes…")
+            Some(crate::tr("Committing changes…"))
         } else if self.amend_author_invalid(cx) {
-            Some("Enter the author as Name <email>")
+            Some(crate::tr("Enter the author as Name <email>"))
         } else {
             None
         }
@@ -6306,7 +6402,7 @@ impl ChangesSidebar {
                             div()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(t.text)
-                                .child("most recent commit"),
+                                .child(crate::tr("most recent commit")),
                         )
                         .child(".\u{a0}")
                         .child(
@@ -6315,7 +6411,7 @@ impl ChangesSidebar {
                                 .text_color(t.link)
                                 .cursor_pointer()
                                 .on_click(move |_, _, cx| Dispatcher::stop_amending(id, cx))
-                                .child("Stop amending"),
+                                .child(crate::tr("Stop amending")),
                         )
                         .child("\u{a0}to make these changes as a new commit."),
                 ),
@@ -6348,7 +6444,7 @@ impl ChangesSidebar {
                 Dispatcher::request_undo_commit(id, cx)
             }),
             MenuItem::separator(),
-            MenuItem::new("Create Tag…", {
+            MenuItem::new(crate::tr("Create Tag…"), {
                 let sha = sha.clone();
                 move |_, cx| {
                     Dispatcher::show_popup(
@@ -6361,12 +6457,12 @@ impl ChangesSidebar {
                 }
             }),
             MenuItem::separator(),
-            MenuItem::new("Copy SHA", move |_, cx| {
+            MenuItem::new(crate::tr("Copy SHA"), move |_, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(sha.clone()))
             }),
         ];
         if let Some(url) = html_url {
-            items.push(MenuItem::new("View on GitHub", move |_, cx| {
+            items.push(MenuItem::new(crate::tr("View on GitHub"), move |_, cx| {
                 Dispatcher::open_url(&url, cx)
             }));
         }
@@ -6415,12 +6511,9 @@ impl ChangesSidebar {
                         .pr(SPACING_HALF())
                         .text_size(FONT_SIZE_SM())
                         .line_height(zpx(16.5))
-                        .child(
-                            div()
-                                .text_color(t.text_secondary)
-                                .truncate()
-                                .child(format!("Committed {}", relative(last.at))),
-                        )
+                        .child(div().text_color(t.text_secondary).truncate().child(
+                            crate::tr_format!("Committed {}", "{}提交", relative(last.at)),
+                        ))
                         .child(
                             div()
                                 .truncate()
@@ -6429,7 +6522,7 @@ impl ChangesSidebar {
                 )
                 .child(
                     div().p(SPACING()).pl(zpx(0.)).child(
-                        crate::widgets::small_button("undo-commit", "Undo", cx)
+                        crate::widgets::small_button("undo-commit", crate::tr("Undo"), cx)
                             .on_click(move |_, _, cx| Dispatcher::request_undo_last_commit(id, cx)),
                     ),
                 ),
@@ -6471,9 +6564,9 @@ impl ChangesSidebar {
             .is_some_and(|m| m.step == corvene_core::McoStep::ShowProgress);
         let enabled = conflicted == 0 && !in_progress;
         let label = if in_progress {
-            "Rebasing"
+            crate::tr("Rebasing")
         } else {
-            "Continue rebase"
+            crate::tr("Continue rebase")
         };
         // under the commit form the Commit button stays the primary one
         let button = match (below_form, enabled) {
@@ -6500,7 +6593,7 @@ impl ChangesSidebar {
                             .pt(SPACING_HALF())
                             .text_align(TextAlign::Center)
                             .text_size(FONT_SIZE())
-                            .child("Untracked files will be excluded"),
+                            .child(crate::tr("Untracked files will be excluded")),
                     )
                 })
                 .into_any_element(),
@@ -6944,7 +7037,7 @@ impl ChangesSidebar {
                                         let ring = crate::keyboard_nav::focus_ring_shadows(cx);
                                         d.focus_visible(move |s| s.shadow(ring))
                                     })
-                                    .icon_button_label("Configure commit options")
+                                    .icon_button_label(crate::tr("Configure commit options"))
                                     .w(zpx(18.))
                                     .h(zpx(17.))
                                     .flex()
@@ -7061,11 +7154,11 @@ impl ChangesSidebar {
                 let files = match (&single_list, included) {
                     (Some(list), _) => format!("{list} "),
                     (None, 0) => String::new(),
-                    (None, 1) => "1 file ".to_string(),
-                    (None, n) => format!("{n} files "),
+                    (None, 1) => crate::tr("1 file ").to_string(),
+                    (None, n) => crate::tr_format!("{n} files ", "{n} 个文件"),
                 };
                 let files = if push_after {
-                    format!("{files}and push ")
+                    crate::tr_format!("{files}and push ", "{files}并推送")
                 } else {
                     files
                 };
@@ -7080,7 +7173,11 @@ impl ChangesSidebar {
                     // the count takes the place of "to <branch>" (as
                     // desktop/desktop#19679 suggests), which would not fit;
                     // a narrow sidebar cuts it short with an ellipsis
-                    let verb = if amending { "Amending" } else { "Committing" };
+                    let verb = if amending {
+                        crate::tr("Amending")
+                    } else {
+                        crate::tr("Committing")
+                    };
                     div().flex().flex_row().min_w_0().child(
                         div()
                             .min_w_0()
@@ -7090,9 +7187,9 @@ impl ChangesSidebar {
                     )
                 } else if amending {
                     div().flex().flex_row().child(if committing {
-                        "Amending last commit"
+                        crate::tr("Amending last commit")
                     } else {
-                        "Amend last commit"
+                        crate::tr("Amend last commit")
                     })
                 } else {
                     div()
@@ -7100,11 +7197,11 @@ impl ChangesSidebar {
                         .flex_row()
                         .gap(zpx(4.))
                         .child(if writing {
-                            "Writing commit to".to_string()
+                            crate::tr("Writing commit to").to_string()
                         } else if committing {
-                            format!("Committing {files}to")
+                            crate::tr_format!("Committing {files}to", "正在提交 {files}至")
                         } else {
-                            format!("Commit {files}to")
+                            crate::tr_format!("Commit {files}to", "提交 {files}至")
                         })
                         .child(
                             div()
@@ -7231,10 +7328,14 @@ impl ChangesSidebar {
         let progress = rs.hook_progress.as_ref().filter(|_| rs.committing)?;
         let hook = &progress.hook_name;
         let text = match progress.status {
-            HookStatus::Finished if hook == "pre-auto-gc" => "Optimizing repository…".to_string(),
-            HookStatus::Started => format!("{hook} hook running…"),
-            HookStatus::Finished => format!("{hook} hook finished"),
-            HookStatus::Failed => format!("{hook} hook failed"),
+            HookStatus::Finished if hook == "pre-auto-gc" => {
+                crate::tr("Optimizing repository…").to_string()
+            }
+            HookStatus::Started => {
+                crate::tr_format!("{hook} hook running…", "{hook} Hook 正在运行…")
+            }
+            HookStatus::Finished => crate::tr_format!("{hook} hook finished", "{hook} Hook 已完成"),
+            HookStatus::Failed => crate::tr_format!("{hook} hook failed", "{hook} Hook 失败"),
         };
         let output = rs.commit_output.clone();
         let with_button = output.is_some();
@@ -7290,7 +7391,7 @@ impl ChangesSidebar {
                 });
             crate::widgets::with_directed_tooltip(
                 button,
-                "Show commit progress",
+                crate::tr("Show commit progress"),
                 crate::widgets::TooltipDirection::North,
             )
         });
@@ -7326,7 +7427,7 @@ impl ChangesSidebar {
                 .text_size(FONT_SIZE_SM())
                 .text_color(t.text_secondary)
                 .child(octicon(Octicon::Lock, t.text_secondary).flex_none())
-                .child("Commits will be signed")
+                .child(crate::tr("Commits will be signed"))
                 .into_any_element()
         })
     }
@@ -7337,8 +7438,9 @@ impl ChangesSidebar {
         let t = cx.ghd();
         let s = self.state.read(cx);
         let remote = Dispatcher::current_upstream_gone(s, s.selected?)?;
-        let text = format!(
+        let text = crate::tr_format!(
             "{} was deleted on {remote}. Pushing publishes it again.",
+            "{} 已从 {remote} 删除。推送将重新发布该分支。",
             self.branch_name(cx)
         );
         Some(
@@ -7367,7 +7469,7 @@ impl Render for ChangesSidebar {
         let placeholder: SharedString = self
             .generated_summary(cx)
             .map(SharedString::from)
-            .unwrap_or_else(|| "Summary (required)".into());
+            .unwrap_or_else(|| crate::tr("Summary (required)").into());
         if self.summary_placeholder != placeholder {
             self.summary_placeholder = placeholder.clone();
             self.summary
@@ -7539,17 +7641,29 @@ pub(crate) fn open_many_items(files: &[PathBuf], editor_label: &str) -> Vec<Menu
     vec![
         open_all_in_editor_item(
             if IS_MAC {
-                format!("Open {n} Files in {editor_label}")
+                crate::tr_format!(
+                    "Open {n} Files in {editor_label}",
+                    "在 {editor_label} 中打开 {n} 个文件"
+                )
             } else {
-                format!("Open {n} files in {editor_label}")
+                crate::tr_format!(
+                    "Open {n} files in {editor_label}",
+                    "在 {editor_label} 中打开 {n} 个文件"
+                )
             },
             files.to_vec(),
         ),
         MenuItem::new(
             if IS_MAC {
-                format!("Open {n} Files with Default Program")
+                crate::tr_format!(
+                    "Open {n} Files with Default Program",
+                    "使用默认程序打开 {n} 个文件"
+                )
             } else {
-                format!("Open {n} files with default program")
+                crate::tr_format!(
+                    "Open {n} files with default program",
+                    "使用默认程序打开 {n} 个文件"
+                )
             },
             move |_, cx| {
                 for f in &default {
@@ -7984,7 +8098,7 @@ fn group_row(
     let count_label = if shown == count {
         count.to_string()
     } else {
-        format!("{shown} of {count}")
+        crate::tr_format!("{shown} of {count}", "{shown} / {count}")
     };
     div()
         .id(SharedString::from(format!("changelist-{id}")))
@@ -8174,7 +8288,7 @@ fn group_row(
                     .bg(t.box_selected_active_background)
                     .text_size(zpx(10.))
                     .text_color(t.box_selected_active_text)
-                    .child("Active"),
+                    .child(crate::tr("Active")),
             )
         })
         .when(!info.description.is_empty(), |d| {
@@ -8469,19 +8583,19 @@ pub(crate) fn lfs_lock_items(state: &AppState, id: u64, paths: &[String]) -> Vec
         .collect();
     let mut items = Vec::new();
     let count_label = |verb: &str, n: usize| match (n, IS_MAC) {
-        (1, true) => format!("{verb} File"),
-        (1, false) => format!("{verb} file"),
-        (n, true) => format!("{verb} {n} Files"),
-        (n, false) => format!("{verb} {n} files"),
+        (1, true) => crate::tr_format!("{verb} File", "{verb}文件"),
+        (1, false) => crate::tr_format!("{verb} file", "{verb}文件"),
+        (n, true) => crate::tr_format!("{verb} {n} Files", "{verb} {n} 个文件"),
+        (n, false) => crate::tr_format!("{verb} {n} files", "{verb} {n} 个文件"),
     };
     if !unlocked.is_empty() {
-        let label = count_label("Lock", unlocked.len());
+        let label = count_label(crate::tr("Lock"), unlocked.len());
         items.push(MenuItem::new(label, move |_, cx| {
             Dispatcher::lock_lfs_files(id, unlocked.clone(), cx)
         }));
     }
     if !mine.is_empty() {
-        let label = count_label("Unlock", mine.len());
+        let label = count_label(crate::tr("Unlock"), mine.len());
         items.push(MenuItem::new(label, move |_, cx| {
             Dispatcher::unlock_lfs_files(id, mine.clone(), false, cx)
         }));
@@ -8489,7 +8603,13 @@ pub(crate) fn lfs_lock_items(state: &AppState, id: u64, paths: &[String]) -> Vec
     if let [path] = paths.as_slice()
         && let Some(lock) = rs.lfs_lock(path).filter(|l| l.ours == Some(false))
     {
-        items.push(MenuItem::new(format!("Locked by {}", lock.owner), |_, _| {}).enabled(false));
+        items.push(
+            MenuItem::new(
+                crate::tr_format!("Locked by {}", "由 {} 锁定", lock.owner),
+                |_, _| {},
+            )
+            .enabled(false),
+        );
         if state.is_repository_admin(id) {
             let path = path.clone();
             items.push(MenuItem::new(
@@ -8514,7 +8634,7 @@ pub(crate) fn file_lfs_lock(id: Option<u64>, path: &str, cx: &App) -> Option<cor
 /// user's own) at the end of a file row.
 pub(crate) fn lfs_lock_badge(lock: &corvene_git::LfsLock, colour: Hsla) -> Div {
     let holder = match lock.ours {
-        Some(true) => "You".to_string(),
+        Some(true) => crate::tr("You").to_string(),
         _ => lock.owner.clone(),
     };
     div()
@@ -8565,10 +8685,11 @@ fn line_stats_label(
 pub(crate) fn whitespace_hidden_note(count: usize, cx: &App) -> Div {
     let t = cx.ghd();
     let text = if count == 1 {
-        "1 file hidden (whitespace only)".to_string()
+        crate::tr("1 file hidden (whitespace only)").to_string()
     } else {
-        format!(
+        crate::tr_format!(
             "{} files hidden (whitespace only)",
+            "已隐藏 {} 个仅有空白字符差异的文件",
             crate::format::format_count(count as u64)
         )
     };
@@ -8585,8 +8706,9 @@ pub(crate) fn whitespace_hidden_note(count: usize, cx: &App) -> Div {
 
 /// `1307-commit-progress`: "1,234 of 5,000 files" staged so far.
 fn committed_files_count(progress: &CommitProgress) -> String {
-    format!(
+    crate::tr_format!(
         "{} of {} {}",
+        "{} / {} {}",
         crate::format::format_count(progress.staged as u64),
         crate::format::format_count(progress.total as u64),
         if progress.total == 1 { "file" } else { "files" }
@@ -8618,15 +8740,20 @@ fn commit_progress_bar(fraction: f32, color: Hsla) -> Div {
 /// some.
 fn changed_files_label(visible: usize, total: usize) -> String {
     let prefix = if visible != total {
-        format!("{} of ", crate::format::format_count(visible as u64))
+        crate::tr_format!(
+            "{} of ",
+            "{} / ",
+            crate::format::format_count(visible as u64)
+        )
     } else {
         String::new()
     };
     if total == 1 {
-        format!("{prefix}1 changed file")
+        crate::tr_format!("{prefix}1 changed file", "{prefix}1 个已更改文件")
     } else {
-        format!(
+        crate::tr_format!(
             "{prefix}{} changed files",
+            "{prefix}{} 个已更改文件",
             crate::format::format_count(total as u64)
         )
     }

@@ -83,7 +83,7 @@ impl Render for AcknowledgementsDialog {
         let body: AnyElement = match notices {
             None => div()
                 .w(CONTENT_WIDTH())
-                .child("The license notices could not be loaded.")
+                .child(crate::tr("The license notices could not be loaded."))
                 .into_any_element(),
             Some(notices) => {
                 let notices = std::rc::Rc::new(notices);
@@ -108,10 +108,12 @@ impl Render for AcknowledgementsDialog {
                                                 })
                                                 .into_any_element(),
                                         ),
-                                        " is an open source project published under the MIT \
+                                        crate::tr(
+                                            " is an open source project published under the MIT \
                                          License. You can view the source code and contribute \
-                                         to this project on "
-                                            .into(),
+                                         to this project on ",
+                                        )
+                                        .into(),
                                         Inline::Element(
                                             link_button("ack-repository", "GitHub", cx)
                                                 .on_click(|_, _, cx| {
@@ -130,7 +132,7 @@ impl Render for AcknowledgementsDialog {
                                 }
                                 2 => div()
                                     .pb(SPACING())
-                                    .child("Corvene also distributes these libraries:")
+                                    .child(crate::tr("Corvene also distributes these libraries:"))
                                     .into_any_element(),
                                 _ => {
                                     let Some(lib) = notices.libraries.get(ix - HEAD_ROWS) else {
@@ -158,9 +160,13 @@ impl Render for AcknowledgementsDialog {
                                             .join("\n\n")
                                             .into()
                                     } else if let Some(license) = &lib.license {
-                                        format!("License: {license}").into()
+                                        crate::tr_format!(
+                                            "License: {license}",
+                                            "许可证为 {license}"
+                                        )
+                                        .into()
                                     } else {
-                                        "Unknown license".into()
+                                        crate::tr("Unknown license").into()
                                     };
                                     div()
                                         .flex()
@@ -187,11 +193,11 @@ impl Render for AcknowledgementsDialog {
         };
         dialog(
             "acknowledgements",
-            "License and Open Source Notices",
+            crate::tr("License and Open Source Notices"),
             body,
             vec![DialogButton {
                 id: "acknowledgements-close",
-                label: "Close".into(),
+                label: crate::tr("Close").into(),
                 primary: true,
                 disabled: false,
                 on_click: Box::new(close),

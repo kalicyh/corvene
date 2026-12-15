@@ -235,9 +235,11 @@ impl Dispatcher {
                 }
                 None if user_started => Self::show_error(
                     "Proxy authentication required",
-                    "A proxy asked for a username and password, but Corvene could not tell \
+                    crate::i18n::tr(
+                        "A proxy asked for a username and password, but Corvene could not tell \
                      which proxy Git used. Check Git's http.proxy setting and the proxy \
                      environment variables.",
+                    ),
                     cx,
                 ),
                 None => warn!("407 from an unknown proxy"),
@@ -278,7 +280,11 @@ impl Dispatcher {
             },
             move |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not save the proxy password", err.to_string(), cx);
+                    Self::show_error(
+                        crate::i18n::tr("Could not save the proxy password"),
+                        err.to_string(),
+                        cx,
+                    );
                     return;
                 }
                 Self::state(cx).update(cx, |s, cx| {

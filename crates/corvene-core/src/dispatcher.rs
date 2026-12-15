@@ -537,11 +537,10 @@ impl Dispatcher {
                                     s,
                                     Popup::Error {
                                         title,
-                                        message: format!(
-                                            "Apple's Command Line Tools were removed while \
+                                        message: crate::tr_format!("Apple's Command Line Tools were removed while \
                                              Corvene was running, which broke the Git at \
                                              /usr/bin/git. Corvene now uses the Git at {}; \
-                                             try again.",
+                                             try again.", "Corvene 运行时 Apple 命令行工具被移除，/usr/bin/git 已不可用。现在改用 {} 中的 Git，请重试。",
                                             bin.path.display()
                                         ),
                                         git: failed.git,
@@ -666,7 +665,7 @@ impl Dispatcher {
             let result = task.await;
             cx.update(|cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not remove the lock file", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not remove the lock file"), &err, cx);
                 }
                 if let Some(id) = selected {
                     Self::refresh_repository(id, cx);
@@ -689,7 +688,11 @@ impl Dispatcher {
         cx.spawn(async move |cx: &mut AsyncCtx| {
             if let Err(err) = task.await {
                 cx.update(|cx| {
-                    Self::show_error("Could not delete the lock file", err.to_string(), cx)
+                    Self::show_error(
+                        crate::i18n::tr("Could not delete the lock file"),
+                        err.to_string(),
+                        cx,
+                    )
                 });
             }
         })
@@ -969,9 +972,13 @@ impl Dispatcher {
                     cx.notify();
                 });
                 match result {
-                    Err(err) => Self::show_error("Could not trust the repository", &err, cx),
+                    Err(err) => Self::show_error(
+                        crate::i18n::tr("Could not trust the repository"),
+                        &err,
+                        cx,
+                    ),
                     Ok(Some((path, suggested))) => Self::show_error(
-                        "Could not trust the repository",
+                        crate::i18n::tr("Could not trust the repository"),
                         trust_failure_message(&path, suggested.as_deref()),
                         cx,
                     ),
@@ -990,7 +997,7 @@ impl Dispatcher {
     /// location (the recorded one belongs to the old one), by gitoxide, so
     /// also for an unsafe repository, where GHD clears it.
     pub fn relocate_repository(id: u64, cx: &mut dyn Host) {
-        Self::pick_directory("Locate", cx, move |picked, cx| {
+        Self::pick_directory(crate::i18n::tr("Locate"), cx, move |picked, cx| {
             let Some(picked) = picked else {
                 return;
             };
@@ -1009,7 +1016,11 @@ impl Dispatcher {
                         // GHD `getInvalidRepoPathsMessage` for one path
                         Self::show_error(
                             "Error",
-                            format!("{} isn't a Git repository.", picked.display()),
+                            crate::tr_format!(
+                                "{} isn't a Git repository.",
+                                "{0} 不是 Git 仓库。",
+                                picked.display()
+                            ),
                             cx,
                         );
                         return;
@@ -1180,14 +1191,15 @@ impl Dispatcher {
                     then(id, cx);
                 }
                 Err(GitError::NotARepository(path)) => Self::show_error(
-                    "Not a git repository",
-                    format!(
+                    crate::i18n::tr("Not a git repository"),
+                    crate::tr_format!(
                         "The directory {} does not appear to be a Git repository.",
+                        "目录 {} 似乎并非 Git 仓库。",
                         path.display()
                     ),
                     cx,
                 ),
-                Err(err) => Self::show_error("Could not add repository", &err, cx),
+                Err(err) => Self::show_error(crate::i18n::tr("Could not add repository"), &err, cx),
             });
         })
         .detach();
@@ -2135,7 +2147,8 @@ impl Dispatcher {
                         }
                         Err(GitError::NotARepository(_)) => {
                             changed = true;
-                            repo_state.error = Some("repository is missing".into());
+                            repo_state.error =
+                                Some(crate::i18n::tr("repository is missing").into());
                             if let Some(repo) = s.repositories.iter_mut().find(|r| r.id == id) {
                                 repo.missing = true;
                             }
@@ -2766,7 +2779,11 @@ impl Dispatcher {
             move || corvene_git::open_difftool(git, &workdir, &file),
             |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not open the diff tool", err.to_string(), cx);
+                    Self::show_error(
+                        crate::i18n::tr("Could not open the diff tool"),
+                        err.to_string(),
+                        cx,
+                    );
                 }
             },
         );
@@ -3868,7 +3885,7 @@ impl Dispatcher {
     ) {
         Self::run_history_op(
             id,
-            "Could not revert the file",
+            crate::i18n::tr("Could not revert the file"),
             move |git, workdir| {
                 corvene_git::revert_file_in_commit(git, &workdir, &sha, &path, old_path.as_deref())
             },
@@ -3922,7 +3939,7 @@ impl Dispatcher {
                     cx.notify();
                 });
                 if let Err(err) = result {
-                    Self::show_error("Could not revert commit", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not revert commit"), &err, cx);
                 }
                 Self::refresh_repository(id, cx);
             });
@@ -3938,7 +3955,9 @@ impl Dispatcher {
         if Self::working_directory_dirty(id, cx) {
             Self::show_error(
                 TITLE,
-                "Commit or stash your changes before reverting without committing.",
+                crate::i18n::tr(
+                    "Commit or stash your changes before reverting without committing.",
+                ),
                 cx,
             );
             return;
@@ -3983,7 +4002,9 @@ impl Dispatcher {
         if Self::working_directory_dirty(id, cx) {
             Self::show_error(
                 TITLE,
-                "Commit or stash your changes before cherry-picking without committing.",
+                crate::i18n::tr(
+                    "Commit or stash your changes before cherry-picking without committing.",
+                ),
                 cx,
             );
             return;
@@ -4019,7 +4040,9 @@ impl Dispatcher {
                         cx.reveal_path(first);
                     }
                 }
-                Err(err) => Self::show_error("Could not create patch files", &err, cx),
+                Err(err) => {
+                    Self::show_error(crate::i18n::tr("Could not create patch files"), &err, cx)
+                }
             });
         })
         .detach();
@@ -4049,7 +4072,7 @@ impl Dispatcher {
         Self::show_section(id, Section::Changes, cx);
         Self::run_history_op(
             id,
-            "Could not reset to commit",
+            crate::i18n::tr("Could not reset to commit"),
             move |git, workdir| corvene_git::reset_to(git, &workdir, mode, &sha),
             cx,
         );
@@ -4153,7 +4176,7 @@ impl Dispatcher {
         Self::show_section(id, Section::Changes, cx);
         Self::run_history_op(
             id,
-            "Could not reset to the remote",
+            crate::i18n::tr("Could not reset to the remote"),
             move |git, workdir| {
                 corvene_git::reset_to(
                     git,
@@ -4178,7 +4201,7 @@ impl Dispatcher {
     pub fn checkout_commit(id: u64, sha: String, cx: &mut dyn Host) {
         Self::run_history_op(
             id,
-            "Could not checkout commit",
+            crate::i18n::tr("Could not checkout commit"),
             move |git, workdir| corvene_git::checkout_commit(git, &workdir, &sha),
             cx,
         );
@@ -4203,7 +4226,7 @@ impl Dispatcher {
                             tags.push(tag);
                         }
                     }),
-                    Err(err) => Self::show_error("Could not create tag", &err, cx),
+                    Err(err) => Self::show_error(crate::i18n::tr("Could not create tag"), &err, cx),
                 }
                 Self::refresh_repository(id, cx);
             });
@@ -4217,7 +4240,7 @@ impl Dispatcher {
         Self::update_tags_to_push(id, cx, |tags| tags.retain(|t| *t != tag));
         Self::run_history_op(
             id,
-            "Could not delete tag",
+            crate::i18n::tr("Could not delete tag"),
             move |git, workdir| corvene_git::delete_tag(git, &workdir, &name),
             cx,
         );
@@ -4677,7 +4700,12 @@ impl Dispatcher {
         // name, which Push would then push to
         let no_track = Self::create_branch_no_track(id, &name, start_point.as_deref(), cx);
         // `1114-hook-results`: post-checkout's outcome goes to the hook list
-        let hooks = crate::hooks::hook_ui(id, false, Some(format!("Switch to {name}")), cx);
+        let hooks = crate::hooks::hook_ui(
+            id,
+            false,
+            Some(crate::tr_format!("Switch to {name}", "切换到 {name}")),
+            cx,
+        );
         let sink = Self::progress_sink(id, |rs| &mut rs.checkout_progress, cx);
         // GHD `_createBranch` → `_checkoutBranch`: with uncommitted changes
         // the switch goes through the changes strategy (Switch Branch asks
@@ -4765,7 +4793,7 @@ impl Dispatcher {
                     Ok(()) => Self::record_issue_branch(id, &branch_done, cx),
                     Err(err) => {
                         Self::clear_pending_issue_link(id, cx);
-                        Self::show_error("Could not create branch", &err, cx);
+                        Self::show_error(crate::i18n::tr("Could not create branch"), &err, cx);
                     }
                 }
                 Self::show_section(id, Section::Changes, cx);
@@ -4920,7 +4948,11 @@ impl Dispatcher {
         let hooks = crate::hooks::hook_ui(
             id,
             false,
-            Some(format!("Switch to {}", branch.name_without_remote())),
+            Some(crate::tr_format!(
+                "Switch to {}",
+                "切换到 {}",
+                branch.name_without_remote()
+            )),
             cx,
         );
         let sink = Self::progress_sink(id, |rs| &mut rs.checkout_progress, cx);
@@ -5067,7 +5099,7 @@ impl Dispatcher {
                     rs.checkout_progress = None;
                 });
                 if let Err(err) = result {
-                    Self::show_error("Could not switch branch", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not switch branch"), &err, cx);
                 }
                 if let Some(sha) = popped {
                     Self::note_changelist_stash_fate(
@@ -5078,10 +5110,10 @@ impl Dispatcher {
                     );
                 }
                 if let Some(err) = submodule_error {
-                    Self::show_error("Could not update submodules", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not update submodules"), &err, cx);
                 }
                 if let Some(err) = pop_error {
-                    Self::show_error("Could not restore stash", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not restore stash"), &err, cx);
                 }
                 Self::note_stash_pop(id, kept_workdir, kept, cx);
                 Self::show_section(id, Section::Changes, cx);
@@ -5139,7 +5171,7 @@ impl Dispatcher {
         let (from, to) = (old.clone(), new.clone());
         Self::run_history_op_then(
             id,
-            "Could not rename branch",
+            crate::i18n::tr("Could not rename branch"),
             move |git, workdir| corvene_git::rename_branch(git, &workdir, &old, &new),
             // `897-pinned-branches`: a pinned branch stays pinned
             move |cx| {
@@ -5252,7 +5284,7 @@ impl Dispatcher {
         });
         Self::run_history_op_then(
             id,
-            "Could not delete branch",
+            crate::i18n::tr("Could not delete branch"),
             move |git, workdir| {
                 // Corvene (`863-explain-branch-in-other-worktree`): git's
                 // refusal to use a branch another worktree has checked out
@@ -5262,18 +5294,20 @@ impl Dispatcher {
                 {
                     Some((other, path)) if explain_worktrees => {
                         corvene_git::GitError::Gix(if switching {
-                            format!(
+                            crate::tr_format!(
                                 "\"{deleted}\" is checked out here, and the default branch \
                                      \"{other}\" cannot be switched to because it is checked out \
                                      in the worktree at {}. Switch to another branch, then \
                                      delete \"{deleted}\".",
+                                "当前已检出“{deleted}”，默认分支“{other}”已在 {} 的工作树中检出。请先切换到其他分支，再删除“{deleted}”。",
                                 path.display()
                             )
                         } else {
-                            format!(
+                            crate::tr_format!(
                                 "\"{other}\" is checked out in the worktree at {}. Switch \
                                      that worktree to another branch (or remove it), then delete \
                                      \"{other}\".",
+                                "“{other}”已在 {} 的工作树中检出。请在该工作树切换分支或移除工作树，再删除“{other}”。",
                                 path.display()
                             )
                         })
@@ -5341,7 +5375,7 @@ impl Dispatcher {
             move |cx| {
                 let submodule_error = submodule_error.lock().ok().and_then(|mut slot| slot.take());
                 if let Some(err) = submodule_error {
-                    Self::show_error("Could not update submodules", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not update submodules"), &err, cx);
                 }
                 if let Some(banner) = undo {
                     Self::set_banner(banner, cx);
@@ -5360,7 +5394,7 @@ impl Dispatcher {
         let restored = branch.clone();
         Self::run_history_op_then(
             id,
-            "Could not restore branch",
+            crate::i18n::tr("Could not restore branch"),
             move |git, workdir| {
                 corvene_git::create_branch(git, &workdir, &branch, Some(&sha), true)
             },
@@ -5602,7 +5636,7 @@ impl Dispatcher {
             .bool(crate::flags::ids::STASH_PROTECTS_ASSUME_UNCHANGED);
         Self::run_history_op(
             id,
-            "Could not stash changes",
+            crate::i18n::tr("Could not stash changes"),
             move |git, workdir| {
                 if guard {
                     corvene_git::ensure_no_modified_assume_unchanged(git.clone(), &workdir)?;
@@ -5864,7 +5898,7 @@ impl Dispatcher {
         let dropped = sha.clone();
         Self::run_history_op_then(
             id,
-            "Could not discard stash",
+            crate::i18n::tr("Could not discard stash"),
             move |git, workdir| corvene_git::drop_desktop_stash_entry(git, &workdir, &sha),
             move |cx| {
                 Self::note_changelist_stash_fate(
@@ -6087,7 +6121,9 @@ impl Dispatcher {
             let result = task.await;
             cx.update(|cx| match result {
                 Ok(_) => Self::refresh_repository(repo, cx),
-                Err(message) => Self::show_error("Couldn't add the license", &message, cx),
+                Err(message) => {
+                    Self::show_error(crate::i18n::tr("Couldn't add the license"), &message, cx)
+                }
             })
         })
         .detach();
@@ -6109,7 +6145,11 @@ impl Dispatcher {
     ) {
         let state = Self::state(cx);
         let Some(git) = state.read(cx).git.clone() else {
-            Self::show_error("Git is not available", "Install git and retry.", cx);
+            Self::show_error(
+                crate::i18n::tr("Git is not available"),
+                crate::i18n::tr("Install git and retry."),
+                cx,
+            );
             return;
         };
         Self::close_popup(cx);
@@ -6170,7 +6210,7 @@ impl Dispatcher {
                     Self::add_repository(path, cx);
                     if !left_out.is_empty() {
                         Self::show_error(
-                            "Large files left out of the initial commit",
+                            crate::i18n::tr("Large files left out of the initial commit"),
                             large_files_left_out_message(&left_out),
                             cx,
                         );
@@ -6178,7 +6218,7 @@ impl Dispatcher {
                 }
                 Err(err) => {
                     Self::take_pending_alias(&failed_path, cx);
-                    Self::show_error("Could not create repository", &err, cx)
+                    Self::show_error(crate::i18n::tr("Could not create repository"), &err, cx)
                 }
             });
         })
@@ -6248,7 +6288,11 @@ impl Dispatcher {
         cx: &mut dyn Host,
     ) {
         if Self::state(cx).read(cx).git.is_none() {
-            Self::show_error("Git is not available", "Install git and retry.", cx);
+            Self::show_error(
+                crate::i18n::tr("Git is not available"),
+                crate::i18n::tr("Install git and retry."),
+                cx,
+            );
             return;
         }
         Self::close_popup(cx);
@@ -6269,7 +6313,7 @@ impl Dispatcher {
             move |outcome, cx| match outcome {
                 CloneOutcome::Added | CloneOutcome::Cancelled => {}
                 CloneOutcome::SubmodulesFailed(err) => Self::show_error(
-                    "Some submodules could not be cloned",
+                    crate::i18n::tr("Some submodules could not be cloned"),
                     submodules_failed_message(&err),
                     cx,
                 ),
@@ -6324,7 +6368,7 @@ impl Dispatcher {
             Self::show_popup(Popup::CloneRepositoryRetry { url, path, error }, cx)
         } else {
             Self::show_error(
-                "Clone failed",
+                crate::i18n::tr("Clone failed"),
                 ErrorMessage::explained(&err, explanation),
                 cx,
             )
@@ -6344,7 +6388,11 @@ impl Dispatcher {
         cx: &mut dyn Host,
     ) {
         if Self::state(cx).read(cx).git.is_none() {
-            Self::show_error("Git is not available", "Install git and retry.", cx);
+            Self::show_error(
+                crate::i18n::tr("Git is not available"),
+                crate::i18n::tr("Install git and retry."),
+                cx,
+            );
             return;
         }
         Self::close_popup(cx);
@@ -6369,7 +6417,7 @@ impl Dispatcher {
         let Some((input, path)) = items.get(ix).cloned() else {
             if !failures.is_empty() {
                 Self::show_error(
-                    "Some repositories could not be cloned",
+                    crate::i18n::tr("Some repositories could not be cloned"),
                     failures.join("\n\n"),
                     cx,
                 );
@@ -6419,15 +6467,16 @@ impl Dispatcher {
                             CloneOutcome::Cancelled => {
                                 if !failures.is_empty() {
                                     Self::show_error(
-                                        "Some repositories could not be cloned",
+                                        crate::i18n::tr("Some repositories could not be cloned"),
                                         failures.join("\n\n"),
                                         cx,
                                     );
                                 }
                                 return;
                             }
-                            CloneOutcome::SubmodulesFailed(_) => failures.push(format!(
-                                "{name}: cloned, but some of its submodules could not be cloned"
+                            CloneOutcome::SubmodulesFailed(_) => failures.push(crate::tr_format!(
+                                "{name}: cloned, but some of its submodules could not be cloned",
+                                "{name} 已克隆，但部分子模块克隆失败"
                             )),
                             CloneOutcome::Failed(err) => {
                                 // `528-proxy-credentials`: ask, the queue goes on
@@ -6465,12 +6514,16 @@ impl Dispatcher {
     ) {
         let state = Self::state(cx);
         let Some(git) = state.read(cx).git.clone() else {
-            Self::show_error("Git is not available", "Install git and retry.", cx);
+            Self::show_error(
+                crate::i18n::tr("Git is not available"),
+                crate::i18n::tr("Install git and retry."),
+                cx,
+            );
             return;
         };
         // GHD `new CloningRepository(path, url)`
         let mut clone = CloneState::new(path.clone(), url.clone());
-        clone.description = "Cloning…".into();
+        clone.description = crate::i18n::tr("Cloning…").into();
         clone.queue = queue;
         let clone_id = clone.id;
         let cancel = clone.cancel.clone();
@@ -6788,8 +6841,10 @@ impl Dispatcher {
         let operation = if amend {
             "Amend last commit".to_string()
         } else {
-            crate::hooks::current_branch_name(id, cx)
-                .map_or_else(|| "Commit".to_string(), |b| format!("Commit to {b}"))
+            crate::hooks::current_branch_name(id, cx).map_or_else(
+                || "Commit".to_string(),
+                |b| crate::tr_format!("Commit to {b}", "提交到 {b}"),
+            )
         };
         let hooks = crate::hooks::hook_ui(id, true, Some(operation), cx);
         // Corvene (`1307-commit-progress`): the staged files counted on the
@@ -7041,15 +7096,17 @@ impl Dispatcher {
                         ErrorMessage::explained(
                             &err,
                             Some(
-                                "Git could not sign the commit. Check your signing key or turn \
-                                 off commit signing."
-                                    .to_string(),
+                                crate::i18n::tr(
+                                    "Git could not sign the commit. Check your signing key or turn \
+                                 off commit signing.",
+                                )
+                                .to_string(),
                             ),
                         )
                     } else {
                         ErrorMessage::from(&err)
                     };
-                    Self::show_error("Could not commit", message, cx);
+                    Self::show_error(crate::i18n::tr("Could not commit"), message, cx);
                 }
                 Self::refresh_repository(id, cx);
                 let branch = Self::state(cx)
@@ -7164,7 +7221,7 @@ impl Dispatcher {
                     cx.notify();
                 });
                 if let Err(err) = result {
-                    Self::show_error("Could not undo commit", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not undo commit"), &err, cx);
                 }
                 Self::refresh_repository(id, cx);
             });
@@ -7241,10 +7298,18 @@ impl Dispatcher {
                     cx.notify();
                 });
                 match result {
-                    Err(err) => Self::show_error("Could not discard changes", err.to_string(), cx),
+                    Err(err) => Self::show_error(
+                        crate::i18n::tr("Could not discard changes"),
+                        err.to_string(),
+                        cx,
+                    ),
                     Ok((untrashable, leftovers)) => {
                         if let Some(message) = Self::discard_leftovers_message(&leftovers) {
-                            Self::show_error("Some changes are still there", message, cx);
+                            Self::show_error(
+                                crate::i18n::tr("Some changes are still there"),
+                                message,
+                                cx,
+                            );
                         }
                         // `1313-changelists`: discarded files leave their
                         // lists (not the ones the Trash refused, still changed)
@@ -7268,21 +7333,19 @@ impl Dispatcher {
     fn discard_leftovers_message(leftovers: &corvene_git::DiscardLeftovers) -> Option<String> {
         let name = |paths: &[String]| match paths {
             [one] => one.clone(),
-            many => format!("{} files", many.len()),
+            many => crate::tr_format!("{} files", "{0} 个文件", many.len()),
         };
         let mut parts = Vec::new();
         if !leftovers.mode_only.is_empty() {
-            parts.push(format!(
-                "Only the file mode of {} differs and this drive does not keep the mode Git \
+            parts.push(crate::tr_format!("Only the file mode of {} differs and this drive does not keep the mode Git \
                  restored. Network shares often do this. Running git config core.fileMode false \
-                 in this repository tells Git to ignore file modes.",
+                 in this repository tells Git to ignore file modes.", "只有 {} 的文件模式不同，当前驱动器无法保留 Git 恢复的文件模式。网络共享上常会出现这种情况。可在此仓库中运行 git config core.fileMode false，让 Git 忽略文件模式。",
                 name(&leftovers.mode_only)
             ));
         }
         if !leftovers.changed.is_empty() {
-            parts.push(format!(
-                "{} still differs from the last commit after being restored. This usually comes \
-                 from line ending or filter settings in .gitattributes or core.autocrlf.",
+            parts.push(crate::tr_format!("{} still differs from the last commit after being restored. This usually comes \
+                 from line ending or filter settings in .gitattributes or core.autocrlf.", "恢复后 {} 仍与上次提交不同。通常是 .gitattributes 或 core.autocrlf 中的行尾或筛选器设置造成的。",
                 name(&leftovers.changed)
             ));
         }
@@ -7335,7 +7398,7 @@ impl Dispatcher {
             let result = task.await;
             cx.update(|cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not discard changes", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not discard changes"), &err, cx);
                 }
                 Self::refresh_repository(id, cx);
             });
@@ -7383,7 +7446,7 @@ impl Dispatcher {
             let result = task.await;
             cx.update(|cx| match result {
                 Err(err) => {
-                    Self::show_error("Could not discard changes", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not discard changes"), &err, cx);
                     Self::refresh_repository(id, cx);
                 }
                 // `DiscardChangesRetry`: files are left, so no checkout yet
@@ -7554,7 +7617,7 @@ impl Dispatcher {
             },
             move |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not discard changes", err, cx);
+                    Self::show_error(crate::i18n::tr("Could not discard changes"), err, cx);
                 }
                 Self::refresh_repository(id, cx);
             },
@@ -7902,7 +7965,7 @@ impl Dispatcher {
             let result = task.await;
             cx.update(|cx| match result {
                 Ok(patch) => cx.write_to_clipboard(patch),
-                Err(err) => Self::show_error("Could not copy the diff", &err, cx),
+                Err(err) => Self::show_error(crate::i18n::tr("Could not copy the diff"), &err, cx),
             });
         })
         .detach();
@@ -7930,7 +7993,7 @@ impl Dispatcher {
             let result = task.await;
             cx.update(|cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not update the index", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not update the index"), &err, cx);
                 }
                 Self::refresh_repository(id, cx);
             });
@@ -7954,7 +8017,7 @@ impl Dispatcher {
             let result = task.await;
             cx.update(|cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not update .gitignore", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not update .gitignore"), &err, cx);
                 }
                 Self::refresh_repository(id, cx);
             });
@@ -7985,7 +8048,11 @@ impl Dispatcher {
             let result = task.await;
             cx.update(|cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not update the ignore file", &err, cx);
+                    Self::show_error(
+                        crate::i18n::tr("Could not update the ignore file"),
+                        &err,
+                        cx,
+                    );
                 }
                 Self::refresh_repository(id, cx);
             });
@@ -8001,8 +8068,9 @@ impl Dispatcher {
             return;
         };
         let task = cx.background_executor().spawn(async move {
-            let path = corvene_git::excludes_file(git, &workdir)
-                .ok_or_else(|| "core.excludesFile is unset and HOME is unknown".to_string())?;
+            let path = corvene_git::excludes_file(git, &workdir).ok_or_else(|| {
+                crate::i18n::tr("core.excludesFile is unset and HOME is unknown").to_string()
+            })?;
             if !path.exists() {
                 if let Some(parent) = path.parent() {
                     std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -8015,7 +8083,11 @@ impl Dispatcher {
             let result = task.await;
             cx.update(|cx| match result {
                 Ok(path) => Self::open_in_editor(path, cx),
-                Err(err) => Self::show_error("Could not open the global ignore file", err, cx),
+                Err(err) => Self::show_error(
+                    crate::i18n::tr("Could not open the global ignore file"),
+                    err,
+                    cx,
+                ),
             });
         })
         .detach();
@@ -8060,7 +8132,7 @@ impl Dispatcher {
             .err()
         });
         if let Some(err) = failed {
-            Self::show_error("Could not sign out", err.to_string(), cx);
+            Self::show_error(crate::i18n::tr("Could not sign out"), err.to_string(), cx);
         }
     }
 
@@ -8124,8 +8196,9 @@ impl Dispatcher {
                         return;
                     }
                     if std::time::Instant::now() > deadline {
-                        let _ =
-                            tx.send(Msg::Failed("the sign-in request expired; try again".into()));
+                        let _ = tx.send(Msg::Failed(
+                            crate::i18n::tr("the sign-in request expired; try again").into(),
+                        ));
                         return;
                     }
                     std::thread::sleep(interval);
@@ -8185,8 +8258,9 @@ impl Dispatcher {
                                 #[cfg(target_os = "android")]
                                 {
                                     cx.write_to_clipboard(code.user_code.clone());
-                                    corvene_platform::android::toast(&format!(
+                                    corvene_platform::android::toast(&crate::tr_format!(
                                         "Code {} copied. Paste it on the page.",
+                                        "已复制代码 {}。请将其粘贴到网页上。",
                                         code.user_code
                                     ));
                                 }
@@ -8508,7 +8582,7 @@ impl Dispatcher {
             removed.err()
         });
         if let Some(err) = failed {
-            Self::show_error("Could not sign out", err.to_string(), cx);
+            Self::show_error(crate::i18n::tr("Could not sign out"), err.to_string(), cx);
         }
     }
 
@@ -8524,7 +8598,9 @@ impl Dispatcher {
             .spawn(async move { corvene_git::set_global_identity(git, &name, &email) });
         cx.spawn(async move |cx: &mut AsyncCtx| {
             if let Err(err) = task.await {
-                cx.update(|cx| Self::show_error("Could not save Git identity", &err, cx));
+                cx.update(|cx| {
+                    Self::show_error(crate::i18n::tr("Could not save Git identity"), &err, cx)
+                });
             }
         })
         .detach();
@@ -8627,7 +8703,11 @@ impl Dispatcher {
             },
             |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not export settings", err.to_string(), cx);
+                    Self::show_error(
+                        crate::i18n::tr("Could not export settings"),
+                        err.to_string(),
+                        cx,
+                    );
                 }
             },
         );
@@ -8787,10 +8867,11 @@ fn close_sign_in_popups(s: &mut AppState) {
 /// `527-multiple-accounts`: what Add account says when the browser signed
 /// in an account that is signed in already.
 fn already_signed_in_hint(account: &corvene_models::Account) -> String {
-    format!(
+    crate::tr_format!(
         "You are already signed in as @{} on {}. To add another account, sign in to it \
          on {} in your browser first (or pick it in the account picker there), then try \
          again.",
+        "你已在 {1} 以 @{0} 登录。请先在浏览器中登录 {2} 的其他账号，或在账号选择器中切换账号，然后重试。",
         account.login,
         account.friendly_endpoint(),
         account.friendly_endpoint(),
@@ -8814,13 +8895,14 @@ pub(crate) fn persist_repositories(s: &mut AppState) {
 fn trust_failure_message(path: &Path, suggested: Option<&str>) -> String {
     let path = path.display().to_string();
     let value = suggested.unwrap_or(&path);
-    format!(
+    crate::tr_format!(
         "{path} was added to the safe.directory list in your global Git config, but Git still \
          does not trust it. This happens when the folder is on a network share, a WSL or UNC \
          path or a file system that does not record its owner, because Git compares the path \
          in the form it sees, not the one it printed.\n\nAdd the value Git suggests instead:\n\n\
          git config --global --add safe.directory '{value}'\n\nor, if you trust every \
-         repository on this computer, use '*' as the value."
+         repository on this computer, use '*' as the value.",
+        "已将 {path} 添加到全局 Git 配置的 safe.directory 列表中，Git 仍未信任它。网络共享、WSL、UNC 路径或不记录所有者的文件系统可能导致 Git 实际比较的路径与打印的路径不一致。\n\n请在确认仓库可信后，使用 Git 建议的值。\n\ngit config --global --add safe.directory '{value}'"
     )
 }
 
@@ -8842,10 +8924,12 @@ fn submodules_failed_message(err: &GitError) -> ErrorMessage {
     ErrorMessage::explained(
         err,
         Some(
-            "The repository was cloned and added, but some of its submodules could not be \
+            crate::i18n::tr(
+                "The repository was cloned and added, but some of its submodules could not be \
              cloned. Fix their URLs or access and run git submodule update --init --recursive \
-             in the repository."
-                .to_string(),
+             in the repository.",
+            )
+            .to_string(),
         ),
     )
 }
@@ -8855,18 +8939,19 @@ fn submodules_failed_message(err: &GitError) -> ErrorMessage {
 fn large_files_left_out_message(paths: &[String]) -> String {
     const SHOWN: usize = 10;
     let (them, are) = if paths.len() == 1 {
-        ("This file is", "it stays")
+        (crate::i18n::tr("This file is"), "it stays")
     } else {
-        ("These files are", "they stay")
+        (crate::i18n::tr("These files are"), "they stay")
     };
     let mut list: Vec<String> = paths.iter().take(SHOWN).map(|p| format!("• {p}")).collect();
     if paths.len() > SHOWN {
         list.push(format!("and {} more", paths.len() - SHOWN));
     }
-    format!(
+    crate::tr_format!(
         "{them} larger than GitHub's 100 MB limit, so {are} in the folder, \
          uncommitted, instead of going into the initial commit:\n\n{}\n\n\
          Track them with Git LFS or add them to .gitignore.",
+        "{them}超过 GitHub 的 100 MB 限制，因此未包含在首次提交中，{are}在文件夹中。\n\n{}\n\n请使用 Git LFS 跟踪，或将其添加到 .gitignore。",
         list.join("\n")
     )
 }

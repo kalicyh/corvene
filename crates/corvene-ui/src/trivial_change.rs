@@ -38,9 +38,9 @@ pub fn lookup(repo: u64, list: FileList, path: &str, cx: &App) -> Option<Trivial
 
 pub fn tooltip(change: TrivialChange) -> &'static str {
     match change {
-        TrivialChange::ModeOnly => "Only the file mode changed",
+        TrivialChange::ModeOnly => crate::tr("Only the file mode changed"),
         TrivialChange::PatchMetadata => {
-            "Only patch metadata changed (index lines, line numbers, commit ids)"
+            crate::tr("Only patch metadata changed (index lines, line numbers, commit ids)")
         }
     }
 }

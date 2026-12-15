@@ -44,27 +44,26 @@ impl Render for PushBranchCommitsDialog {
             None => (
                 mac_or("Publish Branch?", "Publish branch?"),
                 paragraph(vec![
-                    "Your branch must be published before opening a pull request.".into(),
+                    crate::tr("Your branch must be published before opening a pull request.").into(),
                 ]),
                 paragraph(vec![
-                    "Would you like to publish ".into(),
+                    crate::tr("Would you like to publish ").into(),
                     branch_ref(),
-                    " now and open a pull request?".into(),
+                    crate::tr(" now and open a pull request?").into(),
                 ]),
             ),
             Some(count) => (
                 mac_or("Push Local Changes?", "Push local changes?"),
                 paragraph(vec![
-                    format!(
-                        "You have {count} local commit{} that haven't been pushed to the remote yet.",
-                        if count == 1 { "" } else { "s" }
+                    crate::tr_format!("You have {count} local commit{} that haven't been pushed to the remote yet.", "你有 {count} 个本地提交{}尚未推送到远程仓库。",
+                        crate::plural_suffix(count != 1)
                     )
                     .into(),
                 ]),
                 paragraph(vec![
-                    "Would you like to push your changes to ".into(),
+                    crate::tr("Would you like to push your changes to ").into(),
                     branch_ref(),
-                    " before creating your pull request?".into(),
+                    crate::tr(" before creating your pull request?").into(),
                 ]),
             ),
         };
@@ -78,7 +77,7 @@ impl Render for PushBranchCommitsDialog {
         let cancel = match self.unpushed {
             None => DialogButton {
                 id: "push-branch-commits-cancel",
-                label: "Cancel".into(),
+                label: crate::tr("Cancel").into(),
                 primary: false,
                 disabled: pushing,
                 on_click: Box::new(close),

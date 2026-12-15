@@ -70,8 +70,8 @@ pub struct NoRemoteContent {
 
 /// GHD `NoRemote`.
 pub fn no_remote() -> NoRemoteContent {
-    let lead = "Publish your repository to GitHub. Need help? ";
-    let label = "Learn more about remote repositories.";
+    let lead = crate::tr("Publish your repository to GitHub. Need help? ");
+    let label = crate::tr("Learn more about remote repositories.");
     NoRemoteContent {
         message: format!("{lead}{label}"),
         lead: lead.into(),
@@ -156,7 +156,7 @@ impl RemoteRow {
             .unwrap_or_default();
         let name = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Name")
+                .placeholder(crate::tr("Name"))
                 .default_value(name)
         });
         let url = cx.new(|cx| {
@@ -206,7 +206,7 @@ fn global_custom_editors(s: &AppState) -> Vec<corvene_core::RepoCustomEditor> {
 /// A repository custom editor's name in the menu.
 fn display_name(custom: &corvene_core::RepoCustomEditor) -> String {
     if custom.name.trim().is_empty() {
-        "Custom Editor".to_string()
+        crate::tr("Custom Editor").to_string()
     } else {
         custom.name.clone()
     }
@@ -236,7 +236,8 @@ impl RepositorySettingsDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let remote_url = cx.new(|cx| InputState::new(window, cx).placeholder("Remote URL"));
+        let remote_url =
+            cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Remote URL")));
         let autolink_prefix = cx.new(|cx| InputState::new(window, cx).placeholder("TICKET-"));
         let autolink_url = cx.new(|cx| {
             InputState::new(window, cx).placeholder("https://example.com/TICKET?query=<num>")
@@ -244,7 +245,8 @@ impl RepositorySettingsDialog {
         for input in [&autolink_prefix, &autolink_url] {
             cx.observe(input, |_, _, cx| cx.notify()).detach();
         }
-        let signing_key = cx.new(|cx| InputState::new(window, cx).placeholder("Key ID or file"));
+        let signing_key =
+            cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Key ID or file")));
         // `518-per-repo-editor`: a stored custom editor that is not one of
         // Settings' shows as "Custom…" with its path and arguments
         let stored_custom = state
@@ -261,12 +263,12 @@ impl RepositorySettingsDialog {
             .unwrap_or_default();
         let custom_path = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Path to executable")
+                .placeholder(crate::tr("Path to executable"))
                 .default_value(path)
         });
         let custom_args = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Command line arguments")
+                .placeholder(crate::tr("Command line arguments"))
                 .default_value(args)
         });
         let taller = AppState::global(cx)
@@ -276,7 +278,7 @@ impl RepositorySettingsDialog {
         let gitignore = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(if taller { 16 } else { 8 })
-                .placeholder("Ignored files")
+                .placeholder(crate::tr("Ignored files"))
         });
         let name = cx.new(|cx| InputState::new(window, cx));
         let email = cx.new(|cx| InputState::new(window, cx));
@@ -476,7 +478,7 @@ impl RepositorySettingsDialog {
                 .flex_col()
                 .gap(SPACING_HALF())
                 .child(labeled(
-                    "Account",
+                    crate::tr("Account"),
                     select_button(
                         "repo-settings-account",
                         value,
@@ -492,9 +494,10 @@ impl RepositorySettingsDialog {
                     div()
                         .text_size(FONT_SIZE_SM())
                         .text_color(t.text_secondary)
-                        .child(format!(
+                        .child(crate::tr_format!(
                             "The {host} account this repository fetches, pushes and talks to \
-                             GitHub with."
+                             GitHub with.",
+                            "此仓库在获取、推送和访问 GitHub 时使用的 {host} 账号。"
                         )),
                 )
                 .into_any_element(),
@@ -525,18 +528,18 @@ impl RepositorySettingsDialog {
         div()
             .flex()
             .flex_col()
-            .child(section_heading("I'll be using this fork…", cx))
+            .child(section_heading(crate::tr("I'll be using this fork…"), cx))
             .child(radio_row(
                 "repo-settings-fork-parent",
                 target == corvene_core::ForkContributionTarget::Parent,
-                "To contribute to the parent repository",
+                crate::tr("To contribute to the parent repository"),
                 select(corvene_core::ForkContributionTarget::Parent, cx),
                 cx,
             ))
             .child(radio_row(
                 "repo-settings-fork-self",
                 target == corvene_core::ForkContributionTarget::Own,
-                "For my own purposes",
+                crate::tr("For my own purposes"),
                 select(corvene_core::ForkContributionTarget::Own, cx),
                 cx,
             ))
@@ -751,7 +754,7 @@ impl RepositorySettingsDialog {
                     .child(
                         crate::widgets::small_button(
                             ("repo-settings-remote-remove", ix),
-                            "Remove",
+                            crate::tr("Remove"),
                             cx,
                         )
                         .flex_none()
@@ -771,7 +774,7 @@ impl RepositorySettingsDialog {
             list = list.child(
                 div()
                     .text_color(t.text_secondary)
-                    .child("This repository has no remotes."),
+                    .child(crate::tr("This repository has no remotes.")),
             );
         }
         let add = cx.weak_entity();
@@ -834,16 +837,16 @@ impl RepositorySettingsDialog {
         };
         let repository_select = select(
             "repo-settings-push-default",
-            "The upstream's remote",
+            crate::tr("The upstream's remote"),
             self.push_default,
             Rc::new(|this: &mut Self, row| this.push_default = row),
             cx,
         );
         let branch_select = self.branch_push.as_ref().map(|(branch, picked)| {
-            let label = format!("Push {branch} to");
+            let label = crate::tr_format!("Push {branch} to", "将 {branch} 推送到");
             let el = select(
                 "repo-settings-branch-push",
-                "The repository's push remote",
+                crate::tr("The repository's push remote"),
                 *picked,
                 Rc::new(|this: &mut Self, row| {
                     if let Some((_, picked)) = this.branch_push.as_mut() {
@@ -859,14 +862,18 @@ impl RepositorySettingsDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(section_heading("Remotes", cx))
+            .child(section_heading(crate::tr("Remotes"), cx))
             .child(list)
             .child(div().flex().flex_row().child(add_button))
             .when_some(self.remotes_message(cx), |d, message| {
                 d.child(crate::widgets::input_error(message, cx))
             })
             .child(section_heading(mac_or("Push Remote", "Push remote"), cx))
-            .child(labeled("Push branches to", repository_select, cx))
+            .child(labeled(
+                crate::tr("Push branches to"),
+                repository_select,
+                cx,
+            ))
             .when_some(branch_select, |d, (label, el)| {
                 d.child(labeled(label, el, cx))
             })
@@ -874,10 +881,10 @@ impl RepositorySettingsDialog {
                 div()
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
-                    .child(
+                    .child(crate::tr(
                         "Push sends a branch to the same-named branch of its push remote; \
                          Pull keeps following the branch's upstream.",
-                    ),
+                    )),
             )
             .when(
                 s.flags
@@ -924,9 +931,17 @@ impl RepositorySettingsDialog {
                     .gap(SPACING())
                     .child(labeled(
                         if IS_MAC {
-                            format!("Primary Remote Repository ({}) URL", remote.name)
+                            crate::tr_format!(
+                                "Primary Remote Repository ({}) URL",
+                                "主要远程仓库（{0}）URL",
+                                remote.name
+                            )
                         } else {
-                            format!("Primary remote repository ({}) URL", remote.name)
+                            crate::tr_format!(
+                                "Primary remote repository ({}) URL",
+                                "主要远程仓库（{0}）URL",
+                                remote.name
+                            )
                         },
                         text_box(
                             "repo-settings-remote-url",
@@ -939,7 +954,7 @@ impl RepositorySettingsDialog {
                     ))
                     .when_some(upstream, |d, url| {
                         d.child(labeled(
-                            "Upstream Remote Repository (upstream) URL",
+                            crate::tr("Upstream Remote Repository (upstream) URL"),
                             readonly_field(url, cx),
                             cx,
                         ))
@@ -1035,11 +1050,11 @@ impl RepositorySettingsDialog {
                 div()
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
-                    .child(
+                    .child(crate::tr(
                         "Fetch, pull and push sign in with git's credential helpers (Git \
                          Credential Manager, the keychain) instead of your account, e.g. to use \
                          another account for this repository.",
-                    ),
+                    )),
             )
             .into_any_element()
     }
@@ -1070,10 +1085,10 @@ impl RepositorySettingsDialog {
             });
         });
         labeled(
-            "Add a template",
+            crate::tr("Add a template"),
             select_button(
                 "repo-settings-gitignore-template",
-                "Choose a template…",
+                crate::tr("Choose a template…"),
                 options,
                 None,
                 false,
@@ -1109,12 +1124,12 @@ impl RepositorySettingsDialog {
             .flex_col()
             .gap(SPACING())
             .child(paragraph(vec![
-                "Editing ".into(),
+                crate::tr("Editing ").into(),
                 code_ref(".gitignore", cx).into_any_element().into(),
-                ". This file specifies intentionally untracked files that Git should ignore. Files already tracked by Git are not affected. ".into(),
+                crate::tr(". This file specifies intentionally untracked files that Git should ignore. Files already tracked by Git are not affected. ").into(),
                 link_button(
                     "repo-settings-gitignore-help",
-                    "Learn more about gitignore files",
+                    crate::tr("Learn more about gitignore files"),
                     cx,
                 )
                 .on_click(|_, _, cx| Dispatcher::open_url("https://git-scm.com/docs/gitignore", cx))
@@ -1154,11 +1169,11 @@ impl RepositorySettingsDialog {
                 |d| {
                     let repo = self.repo;
                     d.child(paragraph(vec![
-                        "Patterns for every repository on this computer go in the global ignore file. "
+                        crate::tr("Patterns for every repository on this computer go in the global ignore file. ")
                             .into(),
                         link_button(
                             "repo-settings-global-ignore",
-                            "Edit global ignore file",
+                            crate::tr("Edit global ignore file"),
                             cx,
                         )
                         .on_click(move |_, _, cx| Dispatcher::edit_global_ignore_file(repo, cx))
@@ -1179,12 +1194,12 @@ impl RepositorySettingsDialog {
             (
                 GitConfigLocation::Global,
                 "repo-settings-config-global",
-                "Use my global Git config",
+                crate::tr("Use my global Git config"),
             ),
             (
                 GitConfigLocation::Local,
                 "repo-settings-config-local",
-                "Use a local Git config",
+                crate::tr("Use a local Git config"),
             ),
         ];
         let name_field = if disabled {
@@ -1209,7 +1224,7 @@ impl RepositorySettingsDialog {
                 .iter()
                 .map(|e| SharedString::from(e.clone()))
                 .collect();
-            items.push("Other".into());
+            items.push(crate::tr("Other").into());
             let selected_ix = match &self.email_choice {
                 Some(choice) => emails.iter().position(|e| e == choice),
                 None => Some(emails.len()),
@@ -1236,7 +1251,7 @@ impl RepositorySettingsDialog {
                     "repo-settings-email-select",
                     self.email_choice
                         .clone()
-                        .unwrap_or_else(|| "Other".to_string()),
+                        .unwrap_or_else(|| crate::tr("Other").to_string()),
                     items,
                     selected_ix,
                     false,
@@ -1257,7 +1272,10 @@ impl RepositorySettingsDialog {
         div()
             .flex()
             .flex_col()
-            .child(section_heading("For this repository I wish to", cx))
+            .child(section_heading(
+                crate::tr("For this repository I wish to"),
+                cx,
+            ))
             .child(
                 div()
                     .flex()
@@ -1287,9 +1305,9 @@ impl RepositorySettingsDialog {
                     .flex()
                     .flex_col()
                     .gap(SPACING())
-                    .child(labeled("Name", name_field, cx))
+                    .child(labeled(crate::tr("Name"), name_field, cx))
                     .child(if email_labeled {
-                        labeled("Email", email_field, cx).into_any_element()
+                        labeled(crate::tr("Email"), email_field, cx).into_any_element()
                     } else {
                         email_field
                     }),
@@ -1362,8 +1380,12 @@ impl RepositorySettingsDialog {
                 .or_else(|| s.editors.first().map(|e| e.name.clone()))
         };
         let mut options: Vec<SharedString> = vec![match &default {
-            Some(name) => format!("Use my default editor ({name})").into(),
-            None => "Use my default editor".into(),
+            Some(name) => crate::tr_format!(
+                "Use my default editor ({name})",
+                "使用我的默认编辑器（{name}）"
+            )
+            .into(),
+            None => crate::tr("Use my default editor").into(),
         }];
         options.extend(names.iter().cloned().map(SharedString::from));
         options.extend(customs.iter().map(|c| SharedString::from(display_name(c))));
@@ -1381,7 +1403,12 @@ impl RepositorySettingsDialog {
         let value = match selected {
             Some(ix) => options[ix].clone(),
             // chosen before, not installed now
-            None => format!("{} (not found)", self.editor.clone().unwrap_or_default()).into(),
+            None => crate::tr_format!(
+                "{} (not found)",
+                "{}（未找到）",
+                self.editor.clone().unwrap_or_default()
+            )
+            .into(),
         };
         let weak = cx.weak_entity();
         let installed = names.len();
@@ -1404,19 +1431,19 @@ impl RepositorySettingsDialog {
                 .flex_col()
                 .gap(SPACING_HALF())
                 .child(labeled(
-                    "Path",
+                    crate::tr("Path"),
                     text_box("repo-editor-path", &self.custom_path, None, window, cx),
                     cx,
                 ))
                 .child(labeled(
-                    "Arguments",
+                    crate::tr("Arguments"),
                     text_box("repo-editor-args", &self.custom_args, None, window, cx),
                     cx,
                 ))
         });
         div()
             .child(labeled(
-                "External editor",
+                crate::tr("External editor"),
                 div()
                     .flex()
                     .flex_col()
@@ -1434,10 +1461,10 @@ impl RepositorySettingsDialog {
                         div()
                             .text_size(FONT_SIZE_SM())
                             .text_color(cx.ghd().text_secondary)
-                            .child(
+                            .child(crate::tr(
                                 "Open in External Editor and opening this repository's files \
                                  use this editor.",
-                            ),
+                            )),
                     ),
                 cx,
             ))
@@ -1510,16 +1537,16 @@ impl RepositorySettingsDialog {
                 div()
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
-                    .child(
+                    .child(crate::tr(
                         "References such as TICKET-123 in commit messages link to the URL, \
                          with <num> replaced by what follows the prefix.",
-                    ),
+                    )),
             )
             .when(!api.is_empty(), |d| {
-                d.child(section_heading("From GitHub", cx))
+                d.child(section_heading(crate::tr("From GitHub"), cx))
                     .children(api.iter().map(|a| row(describe(a))))
             })
-            .child(section_heading("This repository", cx))
+            .child(section_heading(crate::tr("This repository"), cx))
             .children(self.autolinks.iter().enumerate().map(|(ix, a)| {
                 let weak = weak.clone();
                 div()
@@ -1529,8 +1556,8 @@ impl RepositorySettingsDialog {
                     .gap(SPACING())
                     .child(row(describe(a)))
                     .child(
-                        link_button(("repo-autolink-remove", ix), "Remove", cx).on_click(
-                            move |_, _, cx| {
+                        link_button(("repo-autolink-remove", ix), crate::tr("Remove"), cx)
+                            .on_click(move |_, _, cx| {
                                 weak.update(cx, |this, cx| {
                                     if ix < this.autolinks.len() {
                                         this.autolinks.remove(ix);
@@ -1538,8 +1565,7 @@ impl RepositorySettingsDialog {
                                     cx.notify();
                                 })
                                 .ok();
-                            },
-                        ),
+                            }),
                     )
             }))
             .child(
@@ -1549,7 +1575,7 @@ impl RepositorySettingsDialog {
                     .items_end()
                     .gap(SPACING())
                     .child(div().w(zpx(110.)).child(labeled(
-                        "Prefix",
+                        crate::tr("Prefix"),
                         text_box(
                             "repo-autolink-prefix",
                             &self.autolink_prefix,
@@ -1574,7 +1600,7 @@ impl RepositorySettingsDialog {
                     .child(checkbox_row(
                         "repo-autolink-alphanumeric",
                         self.autolink_alphanumeric,
-                        "Letters may follow the prefix too",
+                        crate::tr("Letters may follow the prefix too"),
                         move |on, _, cx| {
                             weak.update(cx, |this, cx| {
                                 this.autolink_alphanumeric = on;
@@ -1585,11 +1611,11 @@ impl RepositorySettingsDialog {
                         cx,
                     ))
                     .child(if can_add {
-                        crate::widgets::button("repo-autolink-add", "Add", cx)
+                        crate::widgets::button("repo-autolink-add", crate::tr("Add"), cx)
                             .on_click(add)
                             .into_any_element()
                     } else {
-                        crate::widgets::button_disabled("repo-autolink-add", "Add", cx)
+                        crate::widgets::button_disabled("repo-autolink-add", crate::tr("Add"), cx)
                             .into_any_element()
                     }),
             )
@@ -1612,17 +1638,17 @@ impl RepositorySettingsDialog {
             }
         });
         div().mt(SPACING()).child(labeled(
-            "Line endings (core.autocrlf)",
+            crate::tr("Line endings (core.autocrlf)"),
             div()
                 .flex()
                 .flex_col()
                 .gap(SPACING_HALF())
                 .child(select_button(
                     "repo-settings-autocrlf",
-                    AUTOCRLF_CHOICES[selected.unwrap_or(0)].1,
+                    crate::tr(AUTOCRLF_CHOICES[selected.unwrap_or(0)].1),
                     AUTOCRLF_CHOICES
                         .iter()
-                        .map(|(_, label)| SharedString::from(*label))
+                        .map(|(_, label)| SharedString::from(crate::tr(label)))
                         .collect(),
                     selected,
                     false,
@@ -1633,10 +1659,10 @@ impl RepositorySettingsDialog {
                     div()
                         .text_size(FONT_SIZE_SM())
                         .text_color(cx.ghd().text_secondary)
-                        .child(
+                        .child(crate::tr(
                             "Applies to files as they are checked out or committed from now \
                              on; files already checked out keep their line endings.",
-                        ),
+                        )),
                 ),
             cx,
         ))
@@ -1704,7 +1730,7 @@ impl Render for RepositorySettingsDialog {
             vec![
                 VerticalTab {
                     id: "repo-settings-tab-remote",
-                    label: "Remote".into(),
+                    label: crate::tr("Remote").into(),
                     icon: Octicon::Server,
                 },
                 VerticalTab {
@@ -1726,12 +1752,12 @@ impl Render for RepositorySettingsDialog {
             }))
             .chain(editor_tab.then_some(VerticalTab {
                 id: "repo-settings-tab-editor",
-                label: "Editor".into(),
+                label: crate::tr("Editor").into(),
                 icon: Octicon::FileCode,
             }))
             .chain(autolinks_tab.then_some(VerticalTab {
                 id: "repo-settings-tab-autolinks",
-                label: "Autolinks".into(),
+                label: crate::tr("Autolinks").into(),
                 icon: Octicon::LinkExternal,
             }))
             .collect(),
@@ -1816,13 +1842,13 @@ impl Render for RepositorySettingsDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "repo-settings-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "repo-settings-save",
-                    label: "Save".into(),
+                    label: crate::tr("Save").into(),
                     disabled: !loaded,
                     on_click: Box::new(move |_, cx| {
                         if !loaded {

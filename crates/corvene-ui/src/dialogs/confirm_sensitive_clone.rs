@@ -49,15 +49,16 @@ impl Render for ConfirmSensitiveCloneDialog {
             .gap(SPACING())
             .child(
                 div()
-                    .child(format!(
-                        "{path} is your home folder or holds keys or settings."
+                    .child(crate::tr_format!(
+                        "{path} is your home folder or holds keys or settings.",
+                        "{path} 是你的主文件夹，或其中存有密钥或设置。"
                     ))
                     .font_weight(FontWeight::SEMIBOLD),
             )
-            .child(
+            .child(crate::tr(
                 "Files from the repository will be written there and can replace what is \
                  there now. Only clone here if you chose this folder yourself.",
-            );
+            ));
         let (url, target, branch, depth) = (
             self.url.clone(),
             self.path.clone(),
@@ -73,7 +74,7 @@ impl Render for ConfirmSensitiveCloneDialog {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "sensitive-clone-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

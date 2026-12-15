@@ -105,7 +105,7 @@ pub enum HiddenChange {
 impl HiddenChange {
     pub fn label(self) -> &'static str {
         match self {
-            HiddenChange::ExecutionCount => "execution count",
+            HiddenChange::ExecutionCount => crate::i18n::tr("execution count"),
             HiddenChange::Outputs => "outputs",
             HiddenChange::Metadata => "metadata",
         }

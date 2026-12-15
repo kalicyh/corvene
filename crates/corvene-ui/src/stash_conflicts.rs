@@ -48,28 +48,32 @@ pub fn stash_conflicts_block(state: &Entity<AppState>, cx: &App) -> Option<AnyEl
         mac_or("Unresolved Conflicts", "Unresolved conflicts")
     };
     let hint = if from_stash {
-        "Git kept the stash. Resolve each file, then mark it as resolved."
+        crate::tr("Git kept the stash. Resolve each file, then mark it as resolved.")
     } else {
-        "Resolve each file, then mark it as resolved."
+        crate::tr("Resolve each file, then mark it as resolved.")
     };
     let rows = files.iter().map(|file| {
         let path = file.path.clone();
         let full = workdir.join(&file.path);
         let (text, color, resolvable) = match file.status.conflict_markers {
-            Some(0) => ("No conflicts".to_string(), t.color_new, true),
+            Some(0) => (crate::tr("No conflicts").to_string(), t.color_new, true),
             Some(markers) => {
                 let conflicts = markers.div_ceil(3);
                 (
                     if conflicts == 1 {
-                        "1 conflict".to_string()
+                        crate::tr("1 conflict").to_string()
                     } else {
-                        format!("{conflicts} conflicts")
+                        crate::tr_format!("{conflicts} conflicts", "{conflicts} 个冲突")
                     },
                     t.color_conflicted,
                     false,
                 )
             }
-            None => ("Manual conflict".to_string(), t.color_conflicted, true),
+            None => (
+                crate::tr("Manual conflict").to_string(),
+                t.color_conflicted,
+                true,
+            ),
         };
         let menu = {
             let (open, tool, default, reveal) =
@@ -88,10 +92,11 @@ pub fn stash_conflicts_block(state: &Entity<AppState>, cx: &App) -> Option<AnyEl
                             Dispatcher::open_stash_conflict_in_merge_tool(id, tool.clone(), cx)
                         },
                     ),
-                    MenuItem::new(labels::OPEN_WITH_DEFAULT_PROGRAM, move |_, cx| {
-                        cx.open_with_system(&default)
-                    }),
-                    MenuItem::new(labels::REVEAL_IN_FILE_MANAGER, move |_, cx| {
+                    MenuItem::new(
+                        crate::tr(labels::OPEN_WITH_DEFAULT_PROGRAM),
+                        move |_, cx| cx.open_with_system(&default),
+                    ),
+                    MenuItem::new(crate::tr(labels::REVEAL_IN_FILE_MANAGER), move |_, cx| {
                         Dispatcher::show_in_finder(&reveal, cx)
                     }),
                 ];
@@ -104,7 +109,7 @@ pub fn stash_conflicts_block(state: &Entity<AppState>, cx: &App) -> Option<AnyEl
             let path = path.clone();
             small_button(
                 SharedString::from(format!("stash-conflict-merge-{path}")),
-                "Resolve",
+                crate::tr("Resolve"),
                 cx,
             )
             .on_click(move |_, _, cx| Dispatcher::resolve_in_app(id, path.clone(), cx))

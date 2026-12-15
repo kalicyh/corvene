@@ -2265,13 +2265,13 @@ pub fn busy_for_quit(
 ) -> Option<&'static str> {
     use crate::updater::UpdateStatus;
     if matches!(update, UpdateStatus::Installing) {
-        Some("An update is being installed.")
+        Some(crate::i18n::tr("An update is being installed."))
     } else if cloning {
-        Some("A repository is being cloned.")
+        Some(crate::i18n::tr("A repository is being cloned."))
     } else if network {
-        Some("A push, pull or fetch is in progress.")
+        Some(crate::i18n::tr("A push, pull or fetch is in progress."))
     } else if matches!(update, UpdateStatus::Downloading { .. }) {
-        Some("An update is being downloaded.")
+        Some(crate::i18n::tr("An update is being downloaded."))
     } else {
         None
     }
@@ -2356,7 +2356,7 @@ impl AppState {
     /// The shell "Open in …" menu items name (`Terminal` by default).
     pub fn shell_label(&self) -> String {
         if self.settings.use_custom_shell && self.settings.custom_shell.is_some() {
-            return "Custom Shell".to_string();
+            return crate::i18n::tr("Custom Shell").to_string();
         }
         self.settings
             .shell

@@ -483,12 +483,12 @@ impl Dispatcher {
         Self::close_popup(cx);
         Self::run_history_op(
             id,
-            "Could not reset",
+            crate::i18n::tr("Could not reset"),
             move |git, workdir| {
                 if stash {
                     let Some(branch) = branch else {
                         return Err(corvene_git::GitError::Gix(
-                            "changes can only be stashed on a branch".to_string(),
+                            crate::i18n::tr("changes can only be stashed on a branch").to_string(),
                         ));
                     };
                     corvene_git::create_desktop_stash(git.clone(), &workdir, &branch, guard)?;

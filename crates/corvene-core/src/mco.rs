@@ -315,16 +315,18 @@ pub fn merge_abort_blocked_message(paths: &[String]) -> String {
         [rest @ .., last] if paths.len() == shown.len() => {
             format!("{} and {last}", rest.join(", "))
         }
-        _ => format!(
+        _ => crate::tr_format!(
             "{} and {} more",
+            "{} 及另外 {} 项",
             shown.join(", "),
             paths.len() - shown.len()
         ),
     };
     let them = if paths.len() == 1 { "it" } else { "them" };
-    format!(
+    crate::tr_format!(
         "Could not abort the merge because {names} changed after the merge started. Discard or \
-         stash the changes to {them}, then abort again."
+         stash the changes to {them}, then abort again.",
+        "合并开始后 {names} 有更改，无法中止合并。请丢弃或贮藏对{them}的更改，然后重试。"
     )
 }
 
@@ -722,10 +724,10 @@ fn spawn_bg<T: Send + 'static>(
 fn operation_description(kind: MultiCommitOperationKind) -> &'static str {
     match kind {
         MultiCommitOperationKind::Rebase => "rebasing",
-        MultiCommitOperationKind::CherryPick => "cherry-picking onto",
-        MultiCommitOperationKind::Squash => "squashing commits on",
-        MultiCommitOperationKind::Reorder => "reordering commits on",
-        MultiCommitOperationKind::Merge => "merge into",
+        MultiCommitOperationKind::CherryPick => crate::i18n::tr("cherry-picking onto"),
+        MultiCommitOperationKind::Squash => crate::i18n::tr("squashing commits on"),
+        MultiCommitOperationKind::Reorder => crate::i18n::tr("reordering commits on"),
+        MultiCommitOperationKind::Merge => crate::i18n::tr("merge into"),
     }
 }
 
@@ -748,9 +750,11 @@ impl Dispatcher {
             return false;
         }
         Self::show_error(
-            "Conflicts to resolve",
-            "This repository is still in the middle of a merge, rebase or cherry-pick. Resolve \
+            crate::i18n::tr("Conflicts to resolve"),
+            crate::i18n::tr(
+                "This repository is still in the middle of a merge, rebase or cherry-pick. Resolve \
              its conflicts and continue, or abort it, before starting another one.",
+            ),
             cx,
         );
         true
@@ -933,9 +937,11 @@ impl Dispatcher {
                     .is_some_and(|st| st.rebase_in_progress);
                 (loaded && s.flags.bool(crate::flags::ids::NO_BRANCH_EXPLAINED)).then_some(
                     if rebasing {
-                        "A rebase is in progress. Finish or abort it first."
+                        crate::i18n::tr("A rebase is in progress. Finish or abort it first.")
                     } else {
-                        "You are not on a branch (detached HEAD). Check out a branch first."
+                        crate::i18n::tr(
+                            "You are not on a branch (detached HEAD). Check out a branch first.",
+                        )
                     },
                 )
             };
@@ -1050,7 +1056,7 @@ impl Dispatcher {
                 }
                 Err(err) => {
                     Self::end_mco(id, cx);
-                    Self::show_error("Could not stash changes", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not stash changes"), &err, cx);
                 }
             },
         );
@@ -1288,7 +1294,11 @@ impl Dispatcher {
                 }
                 Self::end_mco(id, cx);
                 Self::show_error(
-                    format!("{} failed", kind.map(|k| k.label()).unwrap_or("Operation")),
+                    crate::tr_format!(
+                        "{} failed",
+                        "{0} 失败",
+                        kind.map(|k| k.label()).unwrap_or("Operation")
+                    ),
                     message,
                     cx,
                 );
@@ -1360,8 +1370,11 @@ impl Dispatcher {
             move |preview, cx| {
                 if !preview.valid {
                     Self::show_error(
-                        "Could not rebase",
-                        format!("Unable to rebase {current} onto {base_branch}."),
+                        crate::i18n::tr("Could not rebase"),
+                        crate::tr_format!(
+                            "Unable to rebase {current} onto {base_branch}.",
+                            "无法将 {current} 变基到 {base_branch}。"
+                        ),
                         cx,
                     );
                 } else if preview.behind == 0 {
@@ -1449,8 +1462,11 @@ impl Dispatcher {
             move |preview, cx| {
                 if !preview.valid {
                     Self::show_error(
-                        "Could not rebase",
-                        format!("Unable to rebase {branch} onto {current}."),
+                        crate::i18n::tr("Could not rebase"),
+                        crate::tr_format!(
+                            "Unable to rebase {branch} onto {current}.",
+                            "无法将 {branch} 变基到 {current}。"
+                        ),
                         cx,
                     );
                 } else if preview.behind == 0 {
@@ -1488,8 +1504,11 @@ impl Dispatcher {
                     .map(|b| (name.clone(), b.tip));
                 if found.is_none() {
                     Self::show_error(
-                        "Could not rebase",
-                        format!("The branch {name} no longer exists."),
+                        crate::i18n::tr("Could not rebase"),
+                        crate::tr_format!(
+                            "The branch {name} no longer exists.",
+                            "分支 {name} 已不存在。"
+                        ),
                         cx,
                     );
                 }
@@ -1808,7 +1827,7 @@ impl Dispatcher {
             move || corvene_git::open_merge_tool(git, &workdir, &path),
             move |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not open the merge tool", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not open the merge tool"), &err, cx);
                 }
                 Self::refresh_repository(id, cx);
             },
@@ -1946,10 +1965,10 @@ impl Dispatcher {
                         _ => Vec::new(),
                     };
                     if blocked.is_empty() {
-                        Self::show_error("Could not abort", &err, cx);
+                        Self::show_error(crate::i18n::tr("Could not abort"), &err, cx);
                     } else {
                         Self::show_error(
-                            "Could not abort the merge",
+                            crate::i18n::tr("Could not abort the merge"),
                             merge_abort_blocked_message(&blocked),
                             cx,
                         );
@@ -2006,7 +2025,9 @@ impl Dispatcher {
                                 );
                                 let _ = squash;
                             }
-                            Err(err) => Self::show_error("Could not merge", &err, cx),
+                            Err(err) => {
+                                Self::show_error(crate::i18n::tr("Could not merge"), &err, cx)
+                            }
                         }
                         Self::end_mco(id, cx);
                         Self::show_section(id, Section::Changes, cx);
@@ -2215,7 +2236,7 @@ impl Dispatcher {
             },
             move |(result, status, submodule_error), cx| {
                 if let Some(err) = submodule_error {
-                    Self::show_error("Could not update submodules", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not update submodules"), &err, cx);
                 }
                 if let Some(status) = status {
                     Self::state(cx).update(cx, |s, cx| {
@@ -2255,11 +2276,11 @@ impl Dispatcher {
                     }
                     Ok(corvene_git::MergeOutcome::Failed(msg)) => {
                         Self::end_mco(id, cx);
-                        Self::show_error("Could not merge", msg, cx);
+                        Self::show_error(crate::i18n::tr("Could not merge"), msg, cx);
                     }
                     Err(err) => {
                         Self::end_mco(id, cx);
-                        Self::show_error("Could not merge", &err, cx);
+                        Self::show_error(crate::i18n::tr("Could not merge"), &err, cx);
                     }
                 }
                 Self::show_section(id, Section::Changes, cx);
@@ -2272,7 +2293,8 @@ impl Dispatcher {
 
     /// History › Cherry-pick Commit(s)…: open the choose-target-branch step.
     pub fn start_cherry_pick_flow(id: u64, shas: Vec<String>, cx: &mut dyn Host) {
-        let Some((current, tip)) = Self::current_branch_or_explain(id, "Could not cherry-pick", cx)
+        let Some((current, tip)) =
+            Self::current_branch_or_explain(id, crate::i18n::tr("Could not cherry-pick"), cx)
         else {
             return;
         };
@@ -2384,7 +2406,7 @@ impl Dispatcher {
                 }
                 Err(err) => {
                     Self::end_mco(id, cx);
-                    Self::show_error("Could not create branch", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not create branch"), &err, cx);
                 }
             },
         );
@@ -2466,9 +2488,9 @@ impl Dispatcher {
                         let _ = corvene_git::abort_cherry_pick(git, &worktree);
                         Outcome::Conflicts
                     }
-                    CherryPickResult::UnableToStart => {
-                        Outcome::Failed("The cherry-pick could not be started.".into())
-                    }
+                    CherryPickResult::UnableToStart => Outcome::Failed(
+                        crate::i18n::tr("The cherry-pick could not be started.").into(),
+                    ),
                     CherryPickResult::Error(message) => {
                         if corvene_git::cherry_pick_head_found(&worktree) {
                             let _ = corvene_git::abort_cherry_pick(git, &worktree);
@@ -2503,26 +2525,31 @@ impl Dispatcher {
                         }
                     }
                     Outcome::Dirty => Self::show_error(
-                        "Could not cherry-pick",
-                        format!(
+                        crate::i18n::tr("Could not cherry-pick"),
+                        crate::tr_format!(
                             "\"{target}\" is checked out in the worktree at {place}, which has \
                              uncommitted changes. Commit or stash them there, then cherry-pick \
-                             again."
+                             again.",
+                            "“{target}”已在 {place} 的工作树中检出，其中有未提交的更改。请在那里提交或贮藏更改，然后重新拣选。"
                         ),
                         cx,
                     ),
                     Outcome::Conflicts => Self::show_error(
-                        "Could not cherry-pick",
-                        format!(
+                        crate::i18n::tr("Could not cherry-pick"),
+                        crate::tr_format!(
                             "Copying the commits onto \"{target}\" in the worktree at {place} \
                              ran into conflicts, so it was undone there. Open that worktree and \
-                             cherry-pick the commits there to resolve them."
+                             cherry-pick the commits there to resolve them.",
+                            "将提交复制到 {place} 工作树的“{target}”分支时发生冲突，已撤销该操作。请打开该工作树，在那里拣选并解决冲突。"
                         ),
                         cx,
                     ),
                     Outcome::Failed(message) => Self::show_error(
-                        "Could not cherry-pick",
-                        format!("In the worktree at {place}: {message}"),
+                        crate::i18n::tr("Could not cherry-pick"),
+                        crate::tr_format!(
+                            "In the worktree at {place}: {message}",
+                            "工作树 {place} 中出现问题。{message}"
+                        ),
                         cx,
                     ),
                 }
@@ -2608,7 +2635,11 @@ impl Dispatcher {
                 if !checked_out {
                     Self::end_mco(id, cx);
                     if let CherryPickResult::Error(msg) = result {
-                        Self::show_error("Could not check out the target branch", msg, cx);
+                        Self::show_error(
+                            crate::i18n::tr("Could not check out the target branch"),
+                            msg,
+                            cx,
+                        );
                     }
                     Self::refresh_repository(id, cx);
                     return;
@@ -2678,7 +2709,7 @@ impl Dispatcher {
                 };
                 let source = source_branch.and_then(|n| Self::branch_by_name(id, &n, cx));
                 Self::end_mco(id, cx);
-                Self::show_error("Could not cherry-pick", message, cx);
+                Self::show_error(crate::i18n::tr("Could not cherry-pick"), message, cx);
                 spawn_bg(
                     cx,
                     move || {
@@ -2773,8 +2804,10 @@ impl Dispatcher {
             move |has_merges, cx| {
                 if has_merges.unwrap_or(false) {
                     Self::show_error(
-                        "Unable to squash",
-                        "Squashing replays all commits up to the last one required for the squash. A merge commit cannot exist among those commits.",
+                        crate::i18n::tr("Unable to squash"),
+                        crate::i18n::tr(
+                            "Squashing replays all commits up to the last one required for the squash. A merge commit cannot exist among those commits.",
+                        ),
                         cx,
                     );
                     return;
@@ -2847,7 +2880,8 @@ impl Dispatcher {
         {
             return;
         }
-        let Some((branch, tip)) = Self::current_branch_or_explain(id, "Could not squash", cx)
+        let Some((branch, tip)) =
+            Self::current_branch_or_explain(id, crate::i18n::tr("Could not squash"), cx)
         else {
             return;
         };
@@ -2962,13 +2996,15 @@ impl Dispatcher {
                         status,
                         count,
                         Some(branch),
-                        Some("squash commit".into()),
+                        Some(crate::i18n::tr("squash commit").into()),
                         cx,
                     );
                     if stash_kept {
                         Self::show_error(
-                            "Local changes kept in the stash",
-                            "The commits were squashed, but your local changes conflicted with the result. They are kept in git's stash as \"autostash\" (git stash list).",
+                            crate::i18n::tr("Local changes kept in the stash"),
+                            crate::i18n::tr(
+                                "The commits were squashed, but your local changes conflicted with the result. They are kept in git's stash as \"autostash\" (git stash list).",
+                            ),
                             cx,
                         );
                     }
@@ -3067,7 +3103,8 @@ impl Dispatcher {
         ) {
             return;
         }
-        let Some((branch, tip)) = Self::current_branch_or_explain(id, "Could not reorder", cx)
+        let Some((branch, tip)) =
+            Self::current_branch_or_explain(id, crate::i18n::tr("Could not reorder"), cx)
         else {
             return;
         };
@@ -3222,7 +3259,8 @@ impl Dispatcher {
         if !autostash && Self::blocked_by_local_changes(id, RetryAction::Autosquash, cx) {
             return;
         }
-        let Some((branch, tip)) = Self::current_branch_or_explain(id, "Could not squash", cx)
+        let Some((branch, tip)) =
+            Self::current_branch_or_explain(id, crate::i18n::tr("Could not squash"), cx)
         else {
             return;
         };
@@ -3322,7 +3360,7 @@ impl Dispatcher {
                         status,
                         count,
                         Some(branch),
-                        Some("fixup commit".into()),
+                        Some(crate::i18n::tr("fixup commit").into()),
                         cx,
                     )
                 },
@@ -3350,17 +3388,18 @@ impl Dispatcher {
         };
         if dirty {
             Self::show_error(
-                format!("Could not undo {}", undo.kind.lower()),
-                "This would delete the local changes that exist on the branch.",
+                crate::tr_format!("Could not undo {}", "无法撤销{}", undo.kind.lower()),
+                crate::i18n::tr("This would delete the local changes that exist on the branch."),
                 cx,
             );
             return;
         }
         if branch != undo.branch {
             Self::show_error(
-                format!("Could not undo {}", undo.kind.lower()),
-                format!(
+                crate::tr_format!("Could not undo {}", "无法撤销{}", undo.kind.lower()),
+                crate::tr_format!(
                     "You are no longer on the branch the {} occurred on.",
+                    "你已离开执行{}的分支。",
                     undo.kind.lower()
                 ),
                 cx,
@@ -3412,7 +3451,7 @@ impl Dispatcher {
                         Self::set_banner(banner, cx);
                         Self::state(cx).update(cx, |s, _| s.repo_state_mut(id).mco_undo = None);
                     }
-                    Err(err) => Self::show_error("Could not undo", &err, cx),
+                    Err(err) => Self::show_error(crate::i18n::tr("Could not undo"), &err, cx),
                 }
                 Self::refresh_repository(id, cx);
             },
@@ -3616,8 +3655,10 @@ impl Dispatcher {
             move |has_merges, cx| {
                 if has_merges.unwrap_or(false) {
                     Self::show_error(
-                        "Unable to edit the commit message",
-                        "Editing a message replays every commit after it. A merge commit cannot exist among those commits.",
+                        crate::i18n::tr("Unable to edit the commit message"),
+                        crate::i18n::tr(
+                            "Editing a message replays every commit after it. A merge commit cannot exist among those commits.",
+                        ),
                         cx,
                     );
                     return;
@@ -3690,7 +3731,7 @@ impl Dispatcher {
         });
         Self::run_history_op(
             id,
-            "Could not edit the commit message",
+            crate::i18n::tr("Could not edit the commit message"),
             move |git, workdir| {
                 if is_head {
                     corvene_git::reword_head(git, &workdir, &message)

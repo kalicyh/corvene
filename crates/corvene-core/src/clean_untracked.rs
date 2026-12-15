@@ -97,7 +97,7 @@ impl Dispatcher {
         }
         Self::run_history_op(
             id,
-            "Could not remove the files",
+            crate::i18n::tr("Could not remove the files"),
             move |git, workdir| corvene_git::clean_paths(git, &workdir, &paths, include_ignored),
             cx,
         );

@@ -109,16 +109,16 @@ impl Render for ReleaseNotesDialog {
         let columns: Vec<Div> = if !r.enhancements.is_empty() && !r.bugfixes.is_empty() {
             vec![
                 column(vec![
-                    section("Enhancements", &r.enhancements, cx),
-                    section("Other", &r.other, cx),
+                    section(crate::tr("Enhancements"), &r.enhancements, cx),
+                    section(crate::tr("Other"), &r.other, cx),
                 ]),
-                column(vec![section("Bugfixes", &r.bugfixes, cx)]),
+                column(vec![section(crate::tr("Bugfixes"), &r.bugfixes, cx)]),
             ]
         } else {
             vec![column(vec![
-                section("Bugfixes", &r.bugfixes, cx),
-                section("Enhancements", &r.enhancements, cx),
-                section("Other", &r.other, cx),
+                section(crate::tr("Bugfixes"), &r.bugfixes, cx),
+                section(crate::tr("Enhancements"), &r.enhancements, cx),
+                section(crate::tr("Other"), &r.other, cx),
             ])]
         };
         let pretext = r.pretext.first().map(|p| {
@@ -150,8 +150,12 @@ impl Render for ReleaseNotesDialog {
                         div()
                             .id("release-notes")
                             .role(Role::Dialog)
-                            .aria_label(format!("Release notes for version {}", r.latest_version))
-                            .child(crate::dialog::window_title("Release Notes"))
+                            .aria_label(crate::tr_format!(
+                                "Release notes for version {}",
+                                "版本 {} 的发行说明",
+                                r.latest_version
+                            ))
+                            .child(crate::dialog::window_title(crate::tr("Release Notes")))
                             .min_w(zpx(550.))
                             .map(|d| match large {
                                 Some((width, height)) => d.w(width).max_h(height),
@@ -210,7 +214,11 @@ impl Render for ReleaseNotesDialog {
                                                 div()
                                                     .text_size(zpx(14.))
                                                     .font_weight(FontWeight::SEMIBOLD)
-                                                    .child(format!("Version {}", r.latest_version)),
+                                                    .child(crate::tr_format!(
+                                                        "Version {}",
+                                                        "版本 {0}",
+                                                        r.latest_version
+                                                    )),
                                             )
                                             .children(date.map(|d| {
                                                 div()
@@ -228,7 +236,7 @@ impl Render for ReleaseNotesDialog {
                                             .right(SPACING())
                                             .size(zpx(16.))
                                             .cursor_pointer()
-                                            .icon_button_label("Close")
+                                            .icon_button_label(crate::tr("Close"))
                                             .on_click(move |_, window, cx| close(window, cx))
                                             .child(octicon(Octicon::X, t.text_secondary)),
                                     ),
@@ -264,7 +272,7 @@ impl Render for ReleaseNotesDialog {
                                     .child(
                                         link_button(
                                             "release-notes-all",
-                                            "View all release notes",
+                                            crate::tr("View all release notes"),
                                             cx,
                                         )
                                         .on_click(
@@ -288,7 +296,7 @@ impl Render for ReleaseNotesDialog {
                                                 std::iter::once(
                                                     primary_button(
                                                         "release-notes-ok",
-                                                        "Close",
+                                                        crate::tr("Close"),
                                                         false,
                                                         cx,
                                                     )

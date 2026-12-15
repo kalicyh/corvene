@@ -314,7 +314,8 @@ impl Dispatcher {
                 s.job_logs.entries.insert(
                     key,
                     JobLogState::Failed(
-                        "Sign in to the repository's account to fetch logs.".into(),
+                        crate::i18n::tr("Sign in to the repository's account to fetch logs.")
+                            .into(),
                     ),
                 );
                 cx.notify();
@@ -331,7 +332,10 @@ impl Dispatcher {
                     Ok(Some(raw)) => (JobLogState::Loaded(Arc::new(parse_job_log(&raw))), false),
                     Ok(None) => (JobLogState::Failed(LOG_UNAVAILABLE.into()), false),
                     Err(err) => (
-                        JobLogState::Failed(format!("The log could not be fetched. {err}")),
+                        JobLogState::Failed(crate::tr_format!(
+                            "The log could not be fetched. {err}",
+                            "无法获取日志。{err}"
+                        )),
                         err.is_token_invalidated(),
                     ),
                 }

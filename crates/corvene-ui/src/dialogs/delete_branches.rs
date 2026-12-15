@@ -107,13 +107,14 @@ fn rows(
         .map(|b| {
             let mut marks = Vec::new();
             if Some(b.name.as_str()) == default_branch {
-                marks.push(("default branch".to_string(), true));
+                marks.push((crate::tr("default branch").to_string(), true));
             }
             if let Some(p) = preview {
                 if let Some(n) = p.unmerged.get(&b.name).copied().filter(|n| *n > 0) {
                     marks.push((
-                        format!(
+                        crate::tr_format!(
                             "{} not on {}",
+                            "{} 不在 {} 上",
                             plural(n, "commit", "commits"),
                             p.default_branch.as_deref().unwrap_or("the default branch")
                         ),
@@ -121,20 +122,28 @@ fn rows(
                     ));
                 }
                 if let Some(n) = p.unpushed.get(&b.name).copied().filter(|n| *n > 0) {
-                    marks.push((plural(n, "unpushed commit", "unpushed commits"), true));
+                    marks.push((
+                        plural(
+                            n,
+                            crate::tr("unpushed commit"),
+                            crate::tr("unpushed commits"),
+                        ),
+                        true,
+                    ));
                 }
             }
             if b.upstream.is_none() {
-                marks.push(("not published".to_string(), false));
+                marks.push((crate::tr("not published").to_string(), false));
             } else if upstream_gone(b, branches) {
-                marks.push(("deleted on the remote".to_string(), false));
+                marks.push((crate::tr("deleted on the remote").to_string(), false));
             }
             if is_old(b, now)
                 && let Some(t) = b.tip_time
             {
                 marks.push((
-                    format!(
+                    crate::tr_format!(
                         "last commit {}",
+                        "上次提交于{}",
                         relative(UNIX_EPOCH + Duration::from_secs(t.max(0) as u64))
                     ),
                     false,
@@ -244,8 +253,9 @@ impl Render for DeleteBranchesDialog {
         let content = div()
             .flex()
             .flex_col()
-            .child(div().mb(SPACING()).child(format!(
+            .child(div().mb(SPACING()).child(crate::tr_format!(
                 "Delete {count} {}?",
+                "删除 {count} 个{}？",
                 if count == 1 { "branch" } else { "branches" }
             )))
             .child(list)
@@ -253,9 +263,11 @@ impl Render for DeleteBranchesDialog {
                 div()
                     .when(remote_count > 0, |d| d.mb(SPACING()))
                     .child(if undo {
-                        "Deleted local branches can be restored with Undo right afterwards."
+                        crate::tr(
+                            "Deleted local branches can be restored with Undo right afterwards.",
+                        )
                     } else {
-                        "This action cannot be undone."
+                        crate::tr("This action cannot be undone.")
                     }),
             )
             .when(remote_count > 0, |d| {
@@ -277,8 +289,9 @@ impl Render for DeleteBranchesDialog {
                             false,
                             cx,
                         ))
-                        .child(format!(
+                        .child(crate::tr_format!(
                             "Also delete the {} on the remote",
+                            "同时从远程仓库删除{}",
                             if remote_count == 1 {
                                 "branch that exists".to_string()
                             } else {
@@ -292,7 +305,9 @@ impl Render for DeleteBranchesDialog {
                             .mt(SPACING_HALF())
                             .text_size(FONT_SIZE_SM())
                             .text_color(t.text_secondary)
-                            .child("Branches deleted on the remote cannot be restored."),
+                            .child(crate::tr(
+                                "Branches deleted on the remote cannot be restored.",
+                            )),
                     )
                 })
             });
@@ -304,7 +319,7 @@ impl Render for DeleteBranchesDialog {
             vec![
                 DialogButton {
                     id: "delete-branches-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     primary: true,
                     disabled: false,
                     on_click: Box::new(close),
@@ -314,9 +329,9 @@ impl Render for DeleteBranchesDialog {
                     label: if count == 1 {
                         mac_or("Delete Branch", "Delete branch").into()
                     } else if cfg!(target_os = "macos") {
-                        format!("Delete {count} Branches").into()
+                        crate::tr_format!("Delete {count} Branches", "删除 {count} 个分支").into()
                     } else {
-                        format!("Delete {count} branches").into()
+                        crate::tr_format!("Delete {count} branches", "删除 {count} 个分支").into()
                     },
                     primary: false,
                     disabled: count == 0,

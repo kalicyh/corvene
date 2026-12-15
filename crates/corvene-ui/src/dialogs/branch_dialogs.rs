@@ -138,7 +138,7 @@ pub(crate) fn ref_name_notice_with(
             t.input_error_text,
             vec![
                 ref_chip(proposed.to_string(), cx).into_any_element().into(),
-                " is not a valid name.".into(),
+                crate::tr(" is not a valid name.").into(),
             ],
         )
     } else {
@@ -147,7 +147,7 @@ pub(crate) fn ref_name_notice_with(
             t.dialog_warning,
             t.text_secondary,
             vec![
-                format!("Will be {verb} as ").into(),
+                crate::tr_format!("Will be {verb} as ", "将{verb}为").into(),
                 ref_chip(sanitized, cx).into_any_element().into(),
                 ".".into(),
             ],
@@ -231,7 +231,10 @@ fn reserved_head_name(name: &str, cx: &App) -> bool {
 
 /// The message shown for a name `reserved_head_name` rejects.
 fn reserved_head_message(name: &str) -> String {
-    format!("{name} is reserved by Git (HEAD); choose another name.")
+    crate::tr_format!(
+        "{name} is reserved by Git (HEAD); choose another name.",
+        "{name} 是 Git 保留名称（HEAD），请选择其他名称。"
+    )
 }
 
 pub(crate) fn ref_chip(name: impl Into<SharedString>, cx: &App) -> Div {
@@ -258,9 +261,11 @@ impl BranchNameWarning {
 /// branch that tracks an upstream leaves the remote branch's name alone.
 pub fn render_branch_has_remote_warning(branch: &Branch) -> Option<BranchNameWarning> {
     branch.upstream_short().map(|upstream| BranchNameWarning {
-        before: "This branch is tracking ",
+        before: crate::tr("This branch is tracking "),
         reference: upstream.to_string(),
-        after: " and renaming this branch will not change the branch name on the remote.",
+        after: crate::tr(
+            " and renaming this branch will not change the branch name on the remote.",
+        ),
     })
 }
 
@@ -274,9 +279,9 @@ pub fn render_branch_name_exists_on_remote_warning(
         .iter()
         .any(|b| b.kind == BranchKind::Remote && b.name_without_remote() == sanitized_name)
         .then(|| BranchNameWarning {
-            before: "A branch named ",
+            before: crate::tr("A branch named "),
             reference: sanitized_name.to_string(),
-            after: " already exists on the remote.",
+            after: crate::tr(" already exists on the remote."),
         })
 }
 
@@ -414,19 +419,25 @@ fn branch_name_rule_notice(
         })
         .flatten();
     let rules: Inline = match link {
-        Some(url) => crate::widgets::link_button("branch-name-rules-link", "repo rules", cx)
-            .on_click(move |_, _, cx| Dispatcher::open_url(&url, cx))
-            .into_any_element()
-            .into(),
-        None => "repo rules".into(),
+        Some(url) => {
+            crate::widgets::link_button("branch-name-rules-link", crate::tr("repo rules"), cx)
+                .on_click(move |_, _, cx| Dispatcher::open_url(&url, cx))
+                .into_any_element()
+                .into()
+        }
+        None => crate::tr("repo rules").into(),
     };
     let tail = if error.is_warning {
-        ", but you can bypass them. Proceed with caution!"
+        crate::tr(", but you can bypass them. Proceed with caution!")
     } else {
         "."
     };
     let parts = vec![
-        format!("Branch name '{name}' is restricted by ").into(),
+        crate::tr_format!(
+            "Branch name '{name}' is restricted by ",
+            "分支名称“{name}”受到以下规则限制"
+        )
+        .into(),
         rules,
         tail.into(),
     ];
@@ -517,7 +528,8 @@ impl CreateBranchDialog {
         // `RefNameTextBox` autoFocus
         let handle = name.read(cx).focus_handle(cx);
         window.focus(&handle, cx);
-        let other_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+        let other_filter =
+            cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Filter")));
         cx.observe(&other_filter, |_, _, cx| cx.notify()).detach();
         // `844-create-branch-with-changes-from-current`: uncommitted changes
         // come along, so start where they were written
@@ -601,17 +613,18 @@ impl CreateBranchDialog {
             .repository(self.repo)
             .is_some_and(|r| r.github.is_some());
         let then = if github {
-            " Then the branch is published and its pull request page opens."
+            crate::tr(" Then the branch is published and its pull request page opens.")
         } else {
-            " Then the branch is published."
+            crate::tr(" Then the branch is published.")
         };
         match &self.purpose {
             Purpose::Branch => None,
             Purpose::Commit { .. } => Some(vec![
                 div()
-                    .child(format!(
+                    .child(crate::tr_format!(
                         "Your changes are committed on the new branch, which starts at your \
-                         current commit.{then}"
+                         current commit.{then}",
+                        "新分支将从当前提交开始，你的更改将提交到新分支。{then}"
                     ))
                     .into_any_element(),
             ]),
@@ -619,9 +632,10 @@ impl CreateBranchDialog {
                 let n = plan.commits.len();
                 let mut parts = vec![
                     div()
-                        .child(format!(
+                        .child(crate::tr_format!(
                             "The new branch starts at the newest of the {n} selected commits, so \
-                             it has them all.{then}"
+                             it has them all.{then}",
+                            "新分支从所选 {n} 个提交中最新的一个开始，包含这些提交。{then}"
                         ))
                         .into_any_element(),
                 ];
@@ -632,7 +646,11 @@ impl CreateBranchDialog {
                         crate::widgets::checkbox_row(
                             "create-branch-remove-commits",
                             ticked,
-                            format!("Remove the {n} commits from {}", back.branch),
+                            crate::tr_format!(
+                                "Remove the {n} commits from {}",
+                                "从 {} 移除这 {n} 个提交",
+                                back.branch
+                            ),
                             move |value, _, cx| {
                                 weak.update(cx, |this, cx| {
                                     this.remove_from_current = value;
@@ -649,9 +667,10 @@ impl CreateBranchDialog {
                         parts.push(
                             div()
                                 .text_color(cx.ghd().text_secondary)
-                                .child(format!(
+                                .child(crate::tr_format!(
                                     "{} goes back to commit {short}. The commits stay on the new \
                                      branch; none of them has been pushed.",
+                                    "{} 将回到提交 {short}。这些提交都尚未推送，将保留在新分支上。",
                                     back.branch
                                 ))
                                 .into_any_element(),
@@ -749,8 +768,7 @@ impl Render for CreateBranchDialog {
         } else if let Some((summary, short)) = &target_commit {
             description.push(
                 div()
-                    .child(format!(
-                        "Your new branch will be based on the commit '{summary}' ({short}) from your repository."
+                    .child(crate::tr_format!("Your new branch will be based on the commit '{summary}' ({short}) from your repository.", "新分支将基于仓库中的提交“{summary}”（{short}）。"
                     ))
                     .into_any_element(),
             );
@@ -759,15 +777,14 @@ impl Render for CreateBranchDialog {
             match &tip {
                 Tip::Detached { sha } => description.push(
                     div()
-                        .child(format!(
-                            "You do not currently have any branch checked out (your HEAD reference is detached). As such your new branch will be based on your currently checked out commit ({}).",
+                        .child(crate::tr_format!("You do not currently have any branch checked out (your HEAD reference is detached). As such your new branch will be based on your currently checked out commit ({}).", "当前未检出任何分支（HEAD 分离）。新分支将基于当前检出的提交（{}）。",
                             &sha[..sha.len().min(7)]
                         ))
                         .into_any_element(),
                 ),
                 Tip::Unborn { .. } => description.push(
                     div()
-                        .child("Your current branch is unborn (does not contain any commits). Creating a new branch will rename the current branch.")
+                        .child(crate::tr("Your current branch is unborn (does not contain any commits). Creating a new branch will rename the current branch."))
                         .into_any_element(),
                 ),
                 Tip::Valid { branch } => {
@@ -796,8 +813,7 @@ impl Render for CreateBranchDialog {
                         start_point = Some(upstream.name.clone());
                         description.push(
                             div()
-                                .child(format!(
-                                    "Your new branch will be based on {}'s default branch ({}).",
+                                .child(crate::tr_format!("Your new branch will be based on {}'s default branch ({}).", "新分支将基于 {} 的默认分支（{}）。",
                                     parent_name.clone().unwrap_or_default(),
                                     upstream.name_without_remote()
                                 ))
@@ -841,21 +857,21 @@ impl Render for CreateBranchDialog {
                             options.push((
                                 "start-upstream",
                                 upstream.name.clone(),
-                                "The default branch of the upstream repository. Pick this to start on something new that's not dependent on your current branch.",
+                                crate::tr("The default branch of the upstream repository. Pick this to start on something new that's not dependent on your current branch."),
                                 Base::Start(StartPoint::UpstreamDefaultBranch),
                             ));
                         } else if let Some(default) = &other_default {
                             options.push((
                                 "start-default",
                                 default.clone(),
-                                "The default branch in your repository. Pick this to start on something new that's not dependent on your current branch.",
+                                crate::tr("The default branch in your repository. Pick this to start on something new that's not dependent on your current branch."),
                                 Base::Start(StartPoint::DefaultBranch),
                             ));
                         }
                         options.push((
                             "start-current",
                             current_name.clone(),
-                            "The currently checked out branch. Pick this if you need to build on work done on this branch.",
+                            crate::tr("The currently checked out branch. Pick this if you need to build on work done on this branch."),
                             Base::Start(StartPoint::CurrentBranch),
                         ));
                         if from_any {
@@ -863,11 +879,11 @@ impl Render for CreateBranchDialog {
                                 "start-other",
                                 match (&self.other_branch, selected) {
                                     (Some(other), Base::Other) => {
-                                        format!("Other branch: {other}")
+                                        crate::tr_format!("Other branch: {other}", "其他分支 {other}")
                                     }
-                                    _ => "Other branch…".to_string(),
+                                    _ => crate::tr("Other branch…").to_string(),
                                 },
-                                "Any local or remote branch, picked from the list below.",
+                                crate::tr("Any local or remote branch, picked from the list below."),
                                 Base::Other,
                             ));
                         }
@@ -918,7 +934,7 @@ crate::branch_list::sort_by_date(cx),
                             div()
                                 .flex()
                                 .flex_col()
-                                .child(div().mb(zpx(5.)).child("Create branch based on…"))
+                                .child(div().mb(zpx(5.)).child(crate::tr("Create branch based on…")))
                                 .child(div().flex().flex_col().children(
                                     options.into_iter().enumerate().map(
                                         |(ix, (id, title, detail, point))| {
@@ -944,18 +960,18 @@ crate::branch_list::sort_by_date(cx),
                     } else {
                         let is_default = default_branch.as_deref() == Some(current_name.as_str());
                         let mut parts: Vec<Inline> = vec![
-                            "Your new branch will be based on your currently checked out branch (".into(),
+                            crate::tr("Your new branch will be based on your currently checked out branch (").into(),
                             ref_chip(current_name.clone(), cx).into_any_element().into(),
                             "). ".into(),
                         ];
                         if is_default {
                             parts.push(ref_chip(current_name.clone(), cx).into_any_element().into());
                             // `defaultBranchLink`
-                            parts.push(" is the ".into());
+                            parts.push(crate::tr(" is the ").into());
                             parts.push(
                                 crate::widgets::link_button(
                                     "create-branch-default-link",
-                                    "default branch",
+                                    crate::tr("default branch"),
                                     cx,
                                 )
                                 .on_click(|_, _, cx| {
@@ -967,7 +983,7 @@ crate::branch_list::sort_by_date(cx),
                                 .into_any_element()
                                 .into(),
                             );
-                            parts.push(" for your repository.".into());
+                            parts.push(crate::tr(" for your repository.").into());
                         }
                         description.push(paragraph(parts).into_any_element());
                     }
@@ -986,10 +1002,10 @@ crate::branch_list::sort_by_date(cx),
             let repo = self.repo;
             description.push(
                 paragraph(vec![
-                    "Your default branch source is determined by your ".into(),
+                    crate::tr("Your default branch source is determined by your ").into(),
                     crate::widgets::link_button(
                         "create-branch-fork-settings",
-                        "fork behavior settings",
+                        crate::tr("fork behavior settings"),
                         cx,
                     )
                     .on_click(move |_, _, cx| {
@@ -1019,7 +1035,7 @@ crate::branch_list::sort_by_date(cx),
                     .flex()
                     .flex_col()
                     .gap(SPACING_THIRD())
-                    .child("Name")
+                    .child(crate::tr("Name"))
                     .child(text_box("branch-name", &self.name, None, window, cx))
                     .children(ref_name_notice_with(
                         &raw,
@@ -1030,7 +1046,10 @@ crate::branch_list::sort_by_date(cx),
             )
             .when(exists, |d| {
                 d.child(crate::widgets::input_error(
-                    format!("A branch named {name} already exists."),
+                    crate::tr_format!(
+                        "A branch named {name} already exists.",
+                        "名为 {name} 的分支已存在。"
+                    ),
                     cx,
                 ))
             })
@@ -1115,7 +1134,7 @@ crate::branch_list::sort_by_date(cx),
             vec![
                 DialogButton {
                     id: "create-branch-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(close),
@@ -1272,7 +1291,7 @@ impl Render for RenameBranchDialog {
                     .flex()
                     .flex_col()
                     .gap(SPACING_THIRD())
-                    .child("Name")
+                    .child(crate::tr("Name"))
                     .child(text_box("rename-branch-name", &self.name, None, window, cx))
                     .children(ref_name_notice_with(
                         &raw,
@@ -1290,9 +1309,9 @@ impl Render for RenameBranchDialog {
                         .items_center()
                         .gap(zpx(4.))
                         .text_color(t.form_error_text)
-                        .child("A branch named")
+                        .child(crate::tr("A branch named"))
                         .child(ref_chip(new_name.clone(), cx))
-                        .child("already exists"),
+                        .child(crate::tr("already exists")),
                 )
             })
             .when(reserved, |d| {
@@ -1311,14 +1330,14 @@ impl Render for RenameBranchDialog {
             vec![
                 DialogButton {
                     id: "rename-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 DialogButton {
                     id: "rename-ok",
-                    label: format!("Rename {}", self.branch).into(),
+                    label: crate::tr_format!("Rename {}", "重命名 {0}", self.branch).into(),
                     primary: true,
                     disabled,
                     on_click: Box::new(move |_, cx| {
@@ -1403,7 +1422,7 @@ impl Render for DeleteBranchDialog {
                     }
                     if p.has_stash {
                         out.push(
-                            "This branch has stashed changes, which will no longer be shown once the branch is deleted."
+                            crate::tr("This branch has stashed changes, which will no longer be shown once the branch is deleted.")
                                 .to_string(),
                         );
                     }
@@ -1451,8 +1470,11 @@ impl Render for DeleteBranchDialog {
         };
         let exists_on_remote = remote_upstream.is_some();
         let remote_label = match remote_upstream.as_deref().filter(|_| names_upstream) {
-            Some(upstream) => format!("Yes, delete {upstream} on the remote"),
-            None => "Yes, delete this branch on the remote".to_string(),
+            Some(upstream) => crate::tr_format!(
+                "Yes, delete {upstream} on the remote",
+                "是，在远程仓库删除 {upstream}"
+            ),
+            None => crate::tr("Yes, delete this branch on the remote").to_string(),
         };
         let (repo, name, include_remote) = (self.repo, self.branch.clone(), self.include_remote);
         let content = div()
@@ -1465,7 +1487,7 @@ impl Render for DeleteBranchDialog {
                     .flex_row()
                     .items_center()
                     .gap(zpx(4.))
-                    .child("Delete branch")
+                    .child(crate::tr("Delete branch"))
                     .child(ref_chip(self.branch.clone(), cx))
                     .child("?"),
             )
@@ -1483,11 +1505,11 @@ impl Render for DeleteBranchDialog {
             .child(
                 div()
                     .when(exists_on_remote, |d| d.mb(SPACING()))
-                    .child("This action cannot be undone."),
+                    .child(crate::tr("This action cannot be undone.")),
             )
             .when(exists_on_remote, |d| {
                 d.child(div().mb(SPACING()).font_weight(FontWeight::SEMIBOLD).child(
-                    "The branch also exists on the remote, do you wish to delete it there as well?",
+                    crate::tr("The branch also exists on the remote, do you wish to delete it there as well?"),
                 ))
                 .child(
                     div()
@@ -1520,7 +1542,7 @@ impl Render for DeleteBranchDialog {
             vec![
                 DialogButton {
                     id: "delete-branch-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     primary: true,
                     disabled: false,
                     on_click: Box::new(close),
@@ -1528,9 +1550,9 @@ impl Render for DeleteBranchDialog {
                 DialogButton {
                     id: "delete-branch-ok",
                     label: crate::dialog::confirm_label(
-                        "Delete",
-                        "Delete Branch",
-                        "Delete branch",
+                        crate::tr("Delete"),
+                        crate::tr("Delete Branch"),
+                        crate::tr("Delete branch"),
                         cx,
                     ),
                     primary: false,
@@ -1655,7 +1677,7 @@ impl Render for StashAndSwitchBranchDialog {
                         .items_center()
                         .gap(SPACING_HALF())
                         .child(octicon(Octicon::Alert, t.dialog_warning))
-                        .child("Your current stash will be overwritten by creating a new stash"),
+                        .child(crate::tr("Your current stash will be overwritten by creating a new stash")),
                 )
             })
             .when(discard, |d| {
@@ -1666,7 +1688,7 @@ impl Render for StashAndSwitchBranchDialog {
                         .items_center()
                         .gap(SPACING_HALF())
                         .child(octicon(Octicon::Alert, t.dialog_warning))
-                        .child("Changes to tracked files can't be recovered once discarded"),
+                        .child(crate::tr("Changes to tracked files can't be recovered once discarded")),
                 )
             })
             .when_some(
@@ -1679,9 +1701,8 @@ impl Render for StashAndSwitchBranchDialog {
                             .items_start()
                             .gap(SPACING_HALF())
                             .child(octicon(Octicon::Alert, t.dialog_warning))
-                            .child(div().flex_1().min_w_0().child(format!(
-                                "{branch} is {count} {} behind {upstream}. Pull it before \
-                                 bringing your changes to avoid conflicts.",
+                            .child(div().flex_1().min_w_0().child(crate::tr_format!("{branch} is {count} {} behind {upstream}. Pull it before \
+                                 bringing your changes to avoid conflicts.", "{branch} 比 {upstream} 落后 {count} 个{}。请先拉取再带入更改，以避免冲突。",
                                 if count == 1 { "commit" } else { "commits" }
                             ))),
                     )
@@ -1695,7 +1716,7 @@ impl Render for StashAndSwitchBranchDialog {
                         // `legend`: 5 px padding, 3.33 px margin below
                         div()
                             .mb(zpx(5. + 10. / 3.))
-                            .child("You have changes on this branch. What would you like to do with them?"),
+                            .child(crate::tr("You have changes on this branch. What would you like to do with them?")),
                     )
                     .child(
                         div()
@@ -1704,8 +1725,8 @@ impl Render for StashAndSwitchBranchDialog {
                             .child(
                                 segmented_option(
                                     "stash-leave",
-                                    format!("Leave my changes on {current}"),
-                                    "Your in-progress work will be stashed on this branch for you to return to later",
+                                    crate::tr_format!("Leave my changes on {current}", "将我的更改留在 {current}"),
+                                    crate::tr("Your in-progress work will be stashed on this branch for you to return to later"),
                                     !discard && action == UncommittedChangesStrategy::StashOnCurrentBranch,
                                     true,
                                     false,
@@ -1721,8 +1742,8 @@ impl Render for StashAndSwitchBranchDialog {
                             .child(
                                 segmented_option(
                                     "stash-bring",
-                                    format!("Bring my changes to {}", self.branch),
-                                    "Your in-progress work will follow you to the new branch",
+                                    crate::tr_format!("Bring my changes to {}", "将我的更改带到 {0}", self.branch),
+                                    crate::tr("Your in-progress work will follow you to the new branch"),
                                     !discard && action == UncommittedChangesStrategy::MoveToNewBranch,
                                     false,
                                     !offer_discard,
@@ -1739,8 +1760,8 @@ impl Render for StashAndSwitchBranchDialog {
                                 d.child(
                                     segmented_option(
                                         "stash-discard",
-                                        "Discard my changes",
-                                        "Your in-progress work will be thrown away (new files go to the Trash)",
+                                        crate::tr("Discard my changes"),
+                                        crate::tr("Your in-progress work will be thrown away (new files go to the Trash)"),
                                         discard,
                                         false,
                                         true,
@@ -1767,7 +1788,7 @@ impl Render for StashAndSwitchBranchDialog {
                             div()
                                 .text_color(t.text_secondary)
                                 .text_size(FONT_SIZE_SM())
-                                .child("Changelists can stay or travel on their own:"),
+                                .child(crate::tr("Changelists can stay or travel on their own:")),
                         )
                         .children(list_rows.iter().map(|(id, name, n, leaves)| {
                             let (id, leaves) = (*id, *leaves);
@@ -1819,12 +1840,12 @@ impl Render for StashAndSwitchBranchDialog {
                                         .flex()
                                         .flex_row()
                                         .child(
-                                            choice("Leave", leaves, true)
+                                            choice(crate::tr("Leave"), leaves, true)
                                                 .rounded_l(BORDER_RADIUS())
                                                 .border_r_0(),
                                         )
                                         .child(
-                                            choice("Bring", !leaves, false)
+                                            choice(crate::tr("Bring"), !leaves, false)
                                                 .rounded_r(BORDER_RADIUS()),
                                         ),
                                 )
@@ -1834,9 +1855,9 @@ impl Render for StashAndSwitchBranchDialog {
                                         .text_size(FONT_SIZE_SM())
                                         .text_color(t.text_secondary)
                                         .child(if leaves {
-                                            format!("stays on {current}")
+                                            crate::tr_format!("stays on {current}", "保留在 {current}")
                                         } else {
-                                            format!("goes to {target}")
+                                            crate::tr_format!("goes to {target}", "移至 {target}")
                                         }),
                                 )
                         })),
@@ -1849,7 +1870,7 @@ impl Render for StashAndSwitchBranchDialog {
             vec![
                 DialogButton {
                     id: "switch-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(close),
@@ -1911,7 +1932,7 @@ impl Render for ConfirmOverwriteStashDialog {
         let add = Dispatcher::add_to_stash_available(AppState::global(cx).read(cx));
         let mut buttons = vec![DialogButton {
             id: "overwrite-cancel",
-            label: "Cancel".into(),
+            label: crate::tr("Cancel").into(),
             primary: true,
             disabled: false,
             on_click: Box::new(close),
@@ -1936,7 +1957,7 @@ impl Render for ConfirmOverwriteStashDialog {
         }
         buttons.push(DialogButton {
             id: "overwrite-ok",
-            label: "Overwrite".into(),
+            label: crate::tr("Overwrite").into(),
             primary: false,
             disabled: false,
             on_click: Box::new(move |_, cx| {
@@ -1957,11 +1978,11 @@ impl Render for ConfirmOverwriteStashDialog {
             .flex_col()
             .gap(SPACING())
             .child(
-                "Are you sure you want to proceed? This will overwrite your existing stash with your current changes.",
+                crate::tr("Are you sure you want to proceed? This will overwrite your existing stash with your current changes."),
             )
             .when(add, |d| {
                 d.child(
-                    "Add to Stash keeps both: your changes join the existing stash, unless the two change the same lines.",
+                    crate::tr("Add to Stash keeps both: your changes join the existing stash, unless the two change the same lines."),
                 )
             });
         dialog_with_kind(
@@ -1997,16 +2018,15 @@ impl Render for DropKeptStashDialog {
         let close = |_: &mut Window, cx: &mut App| Dispatcher::close_popup(cx);
         let (repo, sha) = (self.repo, self.stash.sha.clone());
         let which = match &self.stash.branch {
-            Some(branch) => format!("the stash of {branch}"),
-            None => format!("the stash \"{}\"", self.stash.message),
+            Some(branch) => crate::tr_format!("the stash of {branch}", "{branch} 的贮藏"),
+            None => crate::tr_format!("the stash \"{}\"", "贮藏“{}”", self.stash.message),
         };
         dialog_with_kind(
             "dialog-drop-kept-stash",
             DialogKind::Warning,
             mac_or("Drop the Stash?", "Drop the stash?"),
-            div().w(crate::theme::fit_width(408.)).child(format!(
-                "Every conflict from restoring {which} is resolved. Git kept the stash in case \
-                 the restore went wrong; drop it now, or keep it to restore again later."
+            div().w(crate::theme::fit_width(408.)).child(crate::tr_format!("Every conflict from restoring {which} is resolved. Git kept the stash in case \
+                 the restore went wrong; drop it now, or keep it to restore again later.", "恢复{which}时的冲突已全部解决。Git 仍保留了这份贮藏，你可以立即删除，也可以保留以便稍后再次恢复。"
             )),
             vec![
                 DialogButton {
@@ -2057,14 +2077,14 @@ impl Render for ConfirmSwitchBranchDialog {
             "dialog-confirm-switch-branch",
             mac_or("Switch Branch?", "Switch branch?"),
             paragraph(vec![
-                "Switch to ".into(),
+                crate::tr("Switch to ").into(),
                 ref_chip(self.branch.clone(), cx).into_any_element().into(),
                 "?".into(),
             ]),
             vec![
                 DialogButton {
                     id: "confirm-switch-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(close),
@@ -2111,18 +2131,19 @@ impl MergeBranchDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+        let filter = cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Filter")));
         cx.observe(&filter, |_, _, cx| cx.notify()).detach();
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
         // `FilterList` autofocuses its filter box
         let handle = filter.read(cx).focus_handle(cx);
         window.focus(&handle, cx);
-        let summary =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Commit summary (optional)"));
+        let summary = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(crate::tr("Commit summary (optional)"))
+        });
         let description = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(3)
-                .placeholder("Description")
+                .placeholder(crate::tr("Description"))
         });
         cx.observe(&summary, |_, _, cx| cx.notify()).detach();
         cx.observe(&description, |_, _, cx| cx.notify()).detach();
@@ -2170,9 +2191,9 @@ impl Render for MergeBranchDialog {
         // `getDialogTitle`: light "Merge into" with the branch in <strong>
         // (a step bolder: regular), no header border
         let plain_title = if self.squash {
-            format!("Squash and Merge into {current}")
+            crate::tr_format!("Squash and Merge into {current}", "压缩并合并到 {current}")
         } else {
-            format!("Merge into {current}")
+            crate::tr_format!("Merge into {current}", "合并到 {current}")
         };
         let title = div()
             .flex()
@@ -2218,14 +2239,16 @@ impl Render for MergeBranchDialog {
                         Octicon::DotFill,
                         t.color_modified,
                         div()
-                            .child("Checking for ability to merge automatically...")
+                            .child(crate::tr("Checking for ability to merge automatically..."))
                             .into_any_element(),
                     ),
                     Some(p) if p.mergeability == Some(Mergeability::Invalid) => (
                         Octicon::X,
                         t.color_deleted,
                         div()
-                            .child("Unable to merge unrelated histories in this repository")
+                            .child(crate::tr(
+                                "Unable to merge unrelated histories in this repository",
+                            ))
                             .into_any_element(),
                     ),
                     Some(p) if p.commits == 0 => (
@@ -2249,8 +2272,9 @@ impl Render for MergeBranchDialog {
                                 t.color_modified,
                                 row()
                                     .child("There will be\u{a0}")
-                                    .child(bold(format!(
+                                    .child(bold(crate::tr_format!(
                                         "{n} conflicted {}",
+                                        "{n} 个冲突{}",
                                         if n == 1 { "file" } else { "files" }
                                     )))
                                     .child("\u{a0}when merging\u{a0}")
@@ -2350,9 +2374,9 @@ impl Render for MergeBranchDialog {
         });
         let content = div().flex().flex_col().child(list);
         let label = if squash {
-            "Squash and merge"
+            crate::tr("Squash and merge")
         } else {
-            "Create a merge commit"
+            crate::tr("Create a merge commit")
         };
         let footer = div()
             .flex()

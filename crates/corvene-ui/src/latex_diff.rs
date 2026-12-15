@@ -396,19 +396,20 @@ impl LatexDiff {
             None => "",
         };
         let text = if self.content.is_none() {
-            "Reading the document…".to_string()
+            crate::tr("Reading the document…").to_string()
         } else if added + deleted + edited == 0 {
-            "The rendered text did not change (only markup, comments or spacing did)".to_string()
+            crate::tr("The rendered text did not change (only markup, comments or spacing did)")
+                .to_string()
         } else {
             let mut parts = Vec::new();
             if edited > 0 {
-                parts.push(format!("{edited} edited"));
+                parts.push(crate::tr_format!("{edited} edited", "修改 {edited} 项"));
             }
             if added > 0 {
-                parts.push(format!("{added} added"));
+                parts.push(crate::tr_format!("{added} added", "新增 {added} 项"));
             }
             if deleted > 0 {
-                parts.push(format!("{deleted} removed"));
+                parts.push(crate::tr_format!("{deleted} removed", "移除 {deleted} 项"));
             }
             format!("{} {unit}", parts.join(" · "))
         };
@@ -457,14 +458,19 @@ impl LatexDiff {
                 button(
                     "latex-previous-change",
                     Octicon::ChevronUp,
-                    "Previous Change",
+                    crate::tr("Previous Change"),
                 )
                 .when(any, |d| {
                     d.on_click(cx.listener(|this, _, _, cx| this.step_change(false, cx)))
                 }),
             )
             .child(
-                button("latex-next-change", Octicon::ChevronDown, "Next Change").when(any, |d| {
+                button(
+                    "latex-next-change",
+                    Octicon::ChevronDown,
+                    crate::tr("Next Change"),
+                )
+                .when(any, |d| {
                     d.on_click(cx.listener(|this, _, _, cx| this.step_change(true, cx)))
                 }),
             )

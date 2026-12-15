@@ -28,10 +28,13 @@ impl Render for ImportGitConfigDialog {
         let settings = self.settings.clone();
         let left_out = match self.skipped {
             0 => String::new(),
-            1 => " One more was left out: it names a program or a file Corvene does not have."
-                .to_string(),
-            n => format!(
-                " {n} more were left out: they name programs or files Corvene does not have."
+            1 => crate::tr(
+                " One more was left out: it names a program or a file Corvene does not have.",
+            )
+            .to_string(),
+            n => crate::tr_format!(
+                " {n} more were left out: they name programs or files Corvene does not have.",
+                " 另有 {n} 项指向 Corvene 无法访问的程序或文件，已跳过。"
             ),
         };
         let content = div()
@@ -40,11 +43,10 @@ impl Render for ImportGitConfigDialog {
             .flex_col()
             .gap(SPACING())
             .child(if self.settings.is_empty() {
-                format!("There is no Git setting Corvene can use.{left_out}")
+                crate::tr_format!("There is no Git setting Corvene can use.{left_out}", "没有 Corvene 可用的 Git 设置。{left_out}")
             } else {
-                format!(
-                    "Another application offers these Git settings. Corvene's Git will use \
-                     them where its own settings say nothing else.{left_out}"
+                crate::tr_format!("Another application offers these Git settings. Corvene's Git will use \
+                     them where its own settings say nothing else.{left_out}", "另一个应用提供了这些 Git 设置。Corvene 自身未配置相关选项时将使用这些设置。{left_out}"
                 )
             })
             .when(!self.settings.is_empty(), |d| {
@@ -70,19 +72,19 @@ impl Render for ImportGitConfigDialog {
             });
         dialog(
             "import-git-config",
-            "Import Git settings",
+            crate::tr("Import Git settings"),
             content,
             OkCancelButtonGroup {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "import-git-config-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(|_, cx| Dispatcher::close_popup(cx)),
                 },
                 ok: GroupButtonSpec {
                     id: "import-git-config-ok",
-                    label: "Import".into(),
+                    label: crate::tr("Import").into(),
                     disabled: self.settings.is_empty(),
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::close_popup(cx);

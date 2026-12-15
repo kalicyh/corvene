@@ -22,10 +22,10 @@ fn rate(bits: u64) -> String {
 
 fn decoder(d: MediaDecoder) -> &'static str {
     match d {
-        MediaDecoder::None => "None",
+        MediaDecoder::None => crate::tr("None"),
         MediaDecoder::System if cfg!(target_os = "macos") => "AVFoundation",
         MediaDecoder::System if cfg!(windows) => "Media Foundation",
-        MediaDecoder::System => "System",
+        MediaDecoder::System => crate::tr("System"),
         MediaDecoder::Symphonia => "Symphonia",
         MediaDecoder::Ffmpeg => "ffmpeg",
     }
@@ -35,23 +35,29 @@ fn decoder(d: MediaDecoder) -> &'static str {
 fn rows(side: &MediaSide) -> Vec<(String, String)> {
     let i: &MediaInfo = &side.info;
     let mut rows: Vec<(String, String)> = vec![
-        ("Container".into(), i.container.clone()),
+        (crate::tr("Container").into(), i.container.clone()),
         (
-            "Duration".into(),
+            crate::tr("Duration").into(),
             i.duration_us
                 .map(|us| format_time(us as f64 / 1e6))
                 .unwrap_or_default(),
         ),
-        ("File size".into(), format_bytes(side.bytes as i64, 2)),
-        ("Bit rate".into(), i.bit_rate.map(rate).unwrap_or_default()),
+        (
+            crate::tr("File size").into(),
+            format_bytes(side.bytes as i64, 2),
+        ),
+        (
+            crate::tr("Bit rate").into(),
+            i.bit_rate.map(rate).unwrap_or_default(),
+        ),
     ];
     if let Some(v) = &i.video {
         let (w, h) = v.display_size();
         rows.extend([
-            ("Video codec".into(), v.codec.clone()),
-            ("Resolution".into(), format!("{w} \u{00d7} {h}")),
+            (crate::tr("Video codec").into(), v.codec.clone()),
+            (crate::tr("Resolution").into(), format!("{w} \u{00d7} {h}")),
             (
-                "Frame rate".into(),
+                crate::tr("Frame rate").into(),
                 v.fps()
                     .map(|f| {
                         let text = format!("{f:.3}");
@@ -60,11 +66,11 @@ fn rows(side: &MediaSide) -> Vec<(String, String)> {
                     .unwrap_or_default(),
             ),
             (
-                "Frames".into(),
+                crate::tr("Frames").into(),
                 v.frames.map(|f| f.to_string()).unwrap_or_default(),
             ),
             (
-                "Rotation".into(),
+                crate::tr("Rotation").into(),
                 if v.rotation == 0 {
                     String::new()
                 } else {
@@ -72,39 +78,48 @@ fn rows(side: &MediaSide) -> Vec<(String, String)> {
                 },
             ),
             (
-                "Pixel format".into(),
+                crate::tr("Pixel format").into(),
                 v.pixel_format.clone().unwrap_or_default(),
             ),
             (
-                "Video bit rate".into(),
+                crate::tr("Video bit rate").into(),
                 v.bit_rate.map(rate).unwrap_or_default(),
             ),
-            ("Video decoder".into(), decoder(i.video_decoder).into()),
+            (
+                crate::tr("Video decoder").into(),
+                decoder(i.video_decoder).into(),
+            ),
         ]);
     }
     if let Some(a) = &i.audio {
         rows.extend([
-            ("Audio codec".into(), a.codec.clone()),
-            ("Sample rate".into(), format!("{} Hz", a.sample_rate)),
+            (crate::tr("Audio codec").into(), a.codec.clone()),
             (
-                "Channels".into(),
+                crate::tr("Sample rate").into(),
+                format!("{} Hz", a.sample_rate),
+            ),
+            (
+                crate::tr("Channels").into(),
                 match a.channels {
-                    1 => "Mono".to_string(),
-                    2 => "Stereo".to_string(),
+                    1 => crate::tr("Mono").to_string(),
+                    2 => crate::tr("Stereo").to_string(),
                     n => n.to_string(),
                 },
             ),
             (
-                "Bit depth".into(),
+                crate::tr("Bit depth").into(),
                 a.bits_per_sample
-                    .map(|b| format!("{b} bit"))
+                    .map(|b| crate::tr_format!("{b} bit", "{b} 位"))
                     .unwrap_or_default(),
             ),
             (
-                "Audio bit rate".into(),
+                crate::tr("Audio bit rate").into(),
                 a.bit_rate.map(rate).unwrap_or_default(),
             ),
-            ("Audio decoder".into(), decoder(i.audio_decoder).into()),
+            (
+                crate::tr("Audio decoder").into(),
+                decoder(i.audio_decoder).into(),
+            ),
         ]);
     }
     // encoder bookkeeping (iTunes gapless and loudness data) is noise
@@ -215,8 +230,16 @@ pub(super) fn info(view: &mut MediaDiffView, cx: &mut Context<MediaDiffView>) ->
                 })
         }));
     let covers: Vec<(Option<Arc<Image>>, &str, Hsla)> = [
-        (view.diff.previous.as_ref(), "Old cover", t.color_deleted),
-        (view.diff.current.as_ref(), "New cover", t.color_new),
+        (
+            view.diff.previous.as_ref(),
+            crate::tr("Old cover"),
+            t.color_deleted,
+        ),
+        (
+            view.diff.current.as_ref(),
+            crate::tr("New cover"),
+            t.color_new,
+        ),
     ]
     .into_iter()
     .filter_map(|(side, label, color)| {
@@ -275,7 +298,7 @@ pub(super) fn info(view: &mut MediaDiffView, cx: &mut Context<MediaDiffView>) ->
                                             .size_full()
                                             .object_fit(ObjectFit::Contain)
                                             .into_any_element(),
-                                        None => "No cover".into_any_element(),
+                                        None => crate::tr("No cover").into_any_element(),
                                     }),
                             )
                             .child(div().text_color(color).child(label))

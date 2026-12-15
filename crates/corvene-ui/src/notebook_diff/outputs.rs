@@ -87,8 +87,8 @@ fn label(output: &NbOutput) -> String {
         NbOutputKind::Error => format!("{}: {}", output.name, output.evalue),
         NbOutputKind::ExecuteResult => output
             .execution_count
-            .map_or_else(|| "Out".into(), |n| format!("Out[{n}]")),
-        NbOutputKind::DisplayData => "Display".into(),
+            .map_or_else(|| crate::tr("Out").into(), |n| format!("Out[{n}]")),
+        NbOutputKind::DisplayData => crate::tr("Display").into(),
     }
 }
 
@@ -448,12 +448,16 @@ fn text_lines(
             d.child(
                 div()
                     .id(SharedString::from(format!("nb-more-{ix}-{k}")))
-                    .a11y_button("Show the whole output")
+                    .a11y_button(crate::tr("Show the whole output"))
                     .mt(zpx(2.))
                     .text_color(t.link)
                     .cursor_pointer()
                     .hover(move |s| s.bg(hover))
-                    .child(format!("Show {} more lines", total - shown))
+                    .child(crate::tr_format!(
+                        "Show {} more lines",
+                        "再显示 {} 行",
+                        total - shown
+                    ))
                     .on_click(move |_, _, cx| {
                         weak.update(cx, |this, cx| this.show_full_output((ix, k), cx))
                             .ok();
@@ -489,7 +493,7 @@ fn render_one(
                         .object_fit(ObjectFit::ScaleDown),
                 )
                 .into_any_element(),
-            None => placeholder("Image that could not be read", mime, &t),
+            None => placeholder(crate::tr("Image that could not be read"), mime, &t),
         },
         Render::Svg(svg) => match decode_image(&shared.ui, "image/svg+xml", svg) {
             Some(image) => div()
@@ -502,7 +506,11 @@ fn render_one(
                         .object_fit(ObjectFit::ScaleDown),
                 )
                 .into_any_element(),
-            None => placeholder("Drawing that could not be read", "image/svg+xml", &t),
+            None => placeholder(
+                crate::tr("Drawing that could not be read"),
+                "image/svg+xml",
+                &t,
+            ),
         },
         Render::Table(rows) => simple_table(rows, &t),
         Render::Html(text) => html(shared, ix, k, 2, text, cx),
@@ -531,7 +539,11 @@ fn render_one(
             ))
             .into_any_element(),
         Render::Pdf(data) => placeholder(
-            &format!("PDF output, {} KB", data.len() * 3 / 4 / 1024),
+            &crate::tr_format!(
+                "PDF output, {} KB",
+                "PDF 输出，{} KB",
+                data.len() * 3 / 4 / 1024
+            ),
             "application/pdf",
             &t,
         ),
@@ -555,7 +567,10 @@ fn placeholder(what: &str, mime: &str, t: &GhdTheme) -> AnyElement {
         .text_size(FONT_SIZE_SM())
         .text_color(t.text_secondary)
         .child(octicon(Octicon::Info, t.text_secondary))
-        .child(format!("{what} ({mime}), not shown"))
+        .child(crate::tr_format!(
+            "{what} ({mime}), not shown",
+            "{what}（{mime}），已隐藏"
+        ))
         .into_any_element()
 }
 
@@ -603,7 +618,11 @@ fn simple_table(rows: &[Vec<String>], t: &GhdTheme) -> AnyElement {
                 div()
                     .px(SPACING_HALF())
                     .text_color(t.text_secondary)
-                    .child(format!("{} more rows", rows.len() - MAX_TABLE_ROWS - 1)),
+                    .child(crate::tr_format!(
+                        "{} more rows",
+                        "还有 {} 行",
+                        rows.len() - MAX_TABLE_ROWS - 1
+                    )),
             )
         })
         .into_any_element()
@@ -689,8 +708,9 @@ fn table_view(diff: &TableDiff, t: &GhdTheme) -> AnyElement {
                 .border_color(t.diff_border)
                 .text_size(FONT_SIZE_XS())
                 .text_color(t.text_secondary)
-                .child(format!(
+                .child(crate::tr_format!(
                     "{changed} of {} rows changed{}",
+                    "共 {} 行，{changed} 行已更改{}",
                     diff.rows.len(),
                     if diff.rows.len() > MAX_TABLE_ROWS {
                         format!(", first {MAX_TABLE_ROWS} shown")
@@ -699,6 +719,6 @@ fn table_view(diff: &TableDiff, t: &GhdTheme) -> AnyElement {
                     }
                 )),
         )
-        .ghd_tooltip("Table output compared cell by cell")
+        .ghd_tooltip(crate::tr("Table output compared cell by cell"))
         .into_any_element()
 }

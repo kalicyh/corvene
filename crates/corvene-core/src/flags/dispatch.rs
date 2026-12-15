@@ -20,44 +20,57 @@ pub struct ImportReport {
 }
 
 impl Dispatcher {
-    /// The single write path (mirrors `update_settings`): edit the stored
-    /// layer, re-resolve, persist, notify, then apply live side effects.
-    pub fn update_flags(cx: &mut dyn Host, edit: impl FnOnce(&mut FlagOverrides)) {
+    /// Commit the whole edit before publishing
+    /// a new snapshot. A failed save leaves the previous selection intact.
+    fn try_update_flags(
+        cx: &mut dyn Host,
+        edit: impl FnOnce(&mut FlagOverrides) -> Result<(), String>,
+    ) -> Result<(), String> {
         let previous = Self::state(cx).update(cx, |s, cx| {
-            let previous = s.flags.clone();
-            edit(&mut s.flag_overrides);
-            s.flags = Flags::resolve(&s.flag_overrides, &s.flags_env);
-            if let Err(err) = s.store.save_flags(&s.flag_overrides) {
-                error!(?err, "could not save flags");
-            }
+            let mut next = s.flag_overrides.clone();
+            edit(&mut next)?;
+            s.store.save_flags(&next).map_err(|e| e.to_string())?;
+            let previous = std::mem::replace(&mut s.flags, Flags::resolve(&next, &s.flags_env));
+            s.flag_overrides = next;
             cx.notify();
-            previous
-        });
+            Ok::<_, String>(previous)
+        })?;
         Self::after_flags_changed(&previous, cx);
+        Ok(())
     }
 
-    /// Set one flag. A value equal to the preset's own drops the override,
-    /// so the accent bar means "differs from the preset".
+    pub fn update_flags(cx: &mut dyn Host, edit: impl FnOnce(&mut FlagOverrides)) {
+        if let Err(err) = Self::try_update_flags(cx, |o| {
+            edit(o);
+            Ok(())
+        }) {
+            error!(?err, "could not save flags");
+            Self::show_error(crate::i18n::tr("Could not save settings"), err, cx);
+        }
+    }
+
     pub fn set_flag(id: FlagId, value: Value, cx: &mut dyn Host) -> Result<(), String> {
-        let def = def(id);
-        def.kind.validate(&value)?;
-        if let Availability::BuiltIn(reason) = def.availability() {
-            return Err(reason.to_string());
+        Self::set_flags([(id, value)], cx)
+    }
+
+    /// Validate the whole Settings draft before applying it. This also runs
+    /// side effects once when a feature and its dependent options change.
+    pub fn set_flags(
+        edits: impl IntoIterator<Item = (FlagId, Value)>,
+        cx: &mut dyn Host,
+    ) -> Result<(), String> {
+        let (preset, edits) = {
+            let state = Self::state(cx);
+            let flags = &state.read(cx).flags;
+            let edits = checked_edits(flags, edits)?;
+            (flags.preset(), edits)
+        };
+        if !edits.is_empty() {
+            Self::try_update_flags(cx, |o| {
+                apply_edits(o, preset, edits);
+                Ok(())
+            })?;
         }
-        if Self::state(cx).read(cx).flags.is_env_locked(id) {
-            return Err(format!(
-                "{} is set by CORVENE_FLAGS for this session",
-                def.ident()
-            ));
-        }
-        info!(flag = %def.ident(), value = %value.render(), "flag set");
-        Self::update_flags(cx, |o| {
-            if def.value_for(o.preset) == &value {
-                o.overrides.remove(def.slug);
-            } else {
-                o.overrides.insert(def.slug.to_string(), value);
-            }
-        });
         Ok(())
     }
 
@@ -332,6 +345,44 @@ impl Dispatcher {
         });
         for id in visible {
             Self::start_watching(id, cx);
+        }
+    }
+}
+
+fn checked_edits(
+    flags: &Flags,
+    edits: impl IntoIterator<Item = (FlagId, Value)>,
+) -> Result<Vec<(FlagId, Value)>, String> {
+    let mut changes = Vec::new();
+    for (id, value) in edits {
+        let def = def(id);
+        def.kind.validate(&value)?;
+        if let Availability::BuiltIn(reason) = def.availability() {
+            return Err(reason.to_string());
+        }
+        if flags.is_env_locked(id) {
+            return Err(crate::tr_format!(
+                "{} is set by CORVENE_FLAGS for this session",
+                "本次会话中的 {} 由 CORVENE_FLAGS 指定",
+                def.ident()
+            ));
+        }
+        if flags.value(id) != &value {
+            changes.push((id, value));
+        }
+    }
+    Ok(changes)
+}
+
+fn apply_edits(o: &mut FlagOverrides, preset: Preset, edits: Vec<(FlagId, Value)>) {
+    // An environment preset may differ from the one saved on disk.
+    for (id, value) in edits {
+        let def = def(id);
+        info!(flag = %def.ident(), value = %value.render(), "flag set");
+        if def.value_for(preset) == &value {
+            o.overrides.remove(def.slug);
+        } else {
+            o.overrides.insert(def.slug.to_string(), value);
         }
     }
 }

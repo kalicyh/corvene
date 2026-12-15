@@ -29,7 +29,7 @@ impl Render for ConfirmForceUnlockDialog {
         let close = |_: &mut Window, cx: &mut App| Dispatcher::close_popup(cx);
         let (repo, path) = (self.repo, self.path.clone());
         let owner = if self.owner.is_empty() {
-            "someone else".to_string()
+            crate::tr("someone else").to_string()
         } else {
             self.owner.clone()
         };
@@ -40,13 +40,17 @@ impl Render for ConfirmForceUnlockDialog {
             .gap(SPACING())
             .child(
                 div()
-                    .child(format!("{} is locked by {owner}.", self.path))
+                    .child(crate::tr_format!(
+                        "{} is locked by {owner}.",
+                        "{} 已被 {owner} 锁定。",
+                        self.path
+                    ))
                     .font_weight(FontWeight::SEMIBOLD),
             )
-            .child(
+            .child(crate::tr(
                 "Unlocking it lets others change it while they may still be working on it. \
                  Their changes are not lost, but merging them may be hard.",
-            );
+            ));
         dialog_with_kind(
             "dialog-force-unlock",
             DialogKind::Warning,
@@ -56,7 +60,7 @@ impl Render for ConfirmForceUnlockDialog {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "force-unlock-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

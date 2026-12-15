@@ -37,7 +37,7 @@ impl RequestReviewersDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+        let filter = cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Filter")));
         cx.observe(&filter, |_, _, cx| cx.notify()).detach();
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
         let handle = filter.read(cx).focus_handle(cx);
@@ -125,7 +125,7 @@ impl Render for RequestReviewersDialog {
                             octicon(Octicon::SyncClockwise, t.text_secondary),
                             "request-reviewers-spin",
                         ))
-                        .child("Loading collaborators…"),
+                        .child(crate::tr("Loading collaborators…")),
                 )
             })
             .when(!loading && shown.is_empty(), |d| {
@@ -133,7 +133,7 @@ impl Render for RequestReviewersDialog {
                     div()
                         .p(SPACING())
                         .text_color(t.text_secondary)
-                        .child("Sorry, I can't find anyone to ask"),
+                        .child(crate::tr("Sorry, I can't find anyone to ask")),
                 )
             })
             .children(shown.into_iter().enumerate().map(|(ix, login)| {
@@ -198,7 +198,7 @@ impl Render for RequestReviewersDialog {
             vec![
                 DialogButton {
                     id: "request-reviewers-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(close),

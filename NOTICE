@@ -12,6 +12,10 @@ files in GitHub Desktop's app/static/logos/) are included. The test
 fixtures in crates/corvene-test-support/fixtures/ are GitHub Desktop's
 app/test/fixtures/ (release 3.6.6), also under the MIT License.
 
+The Simplified Chinese UI catalog and several repository, identity and
+clone workflows adapt the GitHub Desktop fork by kalicyh
+(https://github.com/kalicyh/desktop), under the same MIT License.
+
 Corvene is not affiliated with, sponsored by or endorsed by GitHub, Inc.
 GITHUB®, the GITHUB® logo design, the INVERTOCAT logo design, OCTOCAT®
 and the OCTOCAT® logo design are trademarks of GitHub, Inc.; the MIT

@@ -143,29 +143,32 @@ pub struct TutorialWelcomeContent {
 /// `103-product-name`; GHD: "GitHub Desktop").
 pub fn tutorial_welcome_content(product_name: &str) -> TutorialWelcomeContent {
     TutorialWelcomeContent {
-        title: format!("Welcome to {product_name}"),
-        text: format!("Use this tutorial to get comfortable with Git, GitHub, and {product_name}."),
+        title: crate::tr_format!("Welcome to {product_name}", "欢迎使用 {product_name}"),
+        text: crate::tr_format!(
+            "Use this tutorial to get comfortable with Git, GitHub, and {product_name}.",
+            "本教程将带你熟悉 Git、GitHub 和 {product_name}。"
+        ),
         definitions: vec![
             TutorialDefinition {
                 image: "illustrations/code.svg",
                 term: "Git".into(),
-                rest: " is the version control system.",
+                rest: crate::tr(" is the version control system."),
             },
             TutorialDefinition {
                 image: "illustrations/github-for-teams.svg",
                 term: "GitHub".into(),
-                rest: " is where you store your code and collaborate with others.",
+                rest: crate::tr(" is where you store your code and collaborate with others."),
             },
             TutorialDefinition {
                 image: "illustrations/github-for-business.svg",
                 term: product_name.into(),
-                rest: " helps you work with GitHub locally.",
+                rest: crate::tr(" helps you work with GitHub locally."),
             },
         ],
         image_alts: vec![
-            "Html syntax icon".into(),
-            "People with discussion bubbles overhead".into(),
-            "Server stack with cloud".into(),
+            crate::tr("Html syntax icon").into(),
+            crate::tr("People with discussion bubbles overhead").into(),
+            crate::tr("Server stack with cloud").into(),
         ],
     }
 }
@@ -194,8 +197,8 @@ pub struct TutorialDoneContent {
 /// GHD `TutorialDone` for the tutorial `repository`.
 pub fn tutorial_done_content(repository: &corvene_core::Repository) -> TutorialDoneContent {
     TutorialDoneContent {
-        heading: "You're done!".into(),
-        image_alt: Some("Hands clapping".into()),
+        heading: crate::tr("You're done!").into(),
+        image_alt: Some(crate::tr("Hands clapping").into()),
         actions: vec![
             (
                 mac_or("Open in Browser", "Open in browser").into(),
@@ -324,7 +327,7 @@ impl TutorialPanel {
                 div().ml_auto().child(match skip.filter(|_| show_skip) {
                     Some(skip) => link_button(
                         SharedString::from(format!("tutorial-skip-{number}")),
-                        "Skip",
+                        crate::tr("Skip"),
                         cx,
                     )
                     .font_weight(FontWeight::NORMAL)
@@ -402,22 +405,24 @@ impl Render for TutorialPanel {
         let pick_editor = if !current.completes(TutorialStep::PickEditor) {
             contents(
                 paragraph(vec![
-                    "It doesn’t look like you have a text editor installed. We can recommend "
-                        .into(),
+                    crate::tr(
+                        "It doesn’t look like you have a text editor installed. We can recommend ",
+                    )
+                    .into(),
                     link_button("tutorial-vscode", SUGGESTED_EDITOR.0, cx)
                         .on_click(|_, _, cx| Dispatcher::open_url(SUGGESTED_EDITOR.1, cx))
                         .into_any_element()
                         .into(),
-                    " or ".into(),
+                    crate::tr(" or ").into(),
                     link_button("tutorial-atom", "Atom", cx)
                         .on_click(|_, _, cx| Dispatcher::open_url("https://atom.io", cx))
                         .into_any_element()
                         .into(),
-                    ", but feel free to use any.".into(),
+                    crate::tr(", but feel free to use any.").into(),
                 ])
                 .into_any_element(),
                 Some(action_row(vec![
-                    link_button("tutorial-have-editor", "I have an editor", cx)
+                    link_button("tutorial-have-editor", crate::tr("I have an editor"), cx)
                         .on_click(|_, _, cx| Dispatcher::skip_pick_editor_tutorial_step(cx))
                         .into_any_element(),
                 ])),
@@ -425,13 +430,17 @@ impl Render for TutorialPanel {
         } else {
             contents(
                 paragraph(vec![
-                    "Your default editor is ".into(),
+                    crate::tr("Your default editor is ").into(),
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(editor.clone().unwrap_or_else(|| "not set".into()))
+                        .child(
+                            editor
+                                .clone()
+                                .unwrap_or_else(|| crate::tr("not set").into()),
+                        )
                         .into_any_element()
                         .into(),
-                    ". You can change your preferred editor in ".into(),
+                    crate::tr(". You can change your preferred editor in ").into(),
                     link_button("tutorial-settings", mac_or("Settings", "options"), cx)
                         .on_click(|_, _, cx| {
                             Dispatcher::open_preferences(PreferencesTab::Integrations, cx)
@@ -445,9 +454,9 @@ impl Render for TutorialPanel {
         };
         let edit_file = contents(
             paragraph(vec![
-                "Open this repository in your preferred text editor. Edit the ".into(),
+                crate::tr("Open this repository in your preferred text editor. Edit the ").into(),
                 Inline::Element(code_ref("README.md", cx).into_any_element()),
-                " file, save it, and come back.".into(),
+                crate::tr(" file, save it, and come back.").into(),
             ])
             .into_any_element(),
             editor.as_ref().map(|_| {
@@ -468,7 +477,7 @@ impl Render for TutorialPanel {
             vec![
             self.step(
                 TutorialStep::PickEditor,
-                "Install a text editor",
+                crate::tr("Install a text editor"),
                 current,
                 Some(|cx| Dispatcher::skip_pick_editor_tutorial_step(cx)),
                 pick_editor,
@@ -476,15 +485,14 @@ impl Render for TutorialPanel {
             ),
             self.step(
                 TutorialStep::CreateBranch,
-                "Create a branch",
+                crate::tr("Create a branch"),
                 current,
                 None,
                 contents(
                     div()
-                        .child(format!(
-                            "A branch allows you to work on different versions of a repository at \
+                        .child(crate::tr_format!("A branch allows you to work on different versions of a repository at \
                              one time. Create a branch by going into the branch menu in the top \
-                             bar and clicking \"{}\".",
+                             bar and clicking \"{}\".", "分支让你可以同时处理一个仓库的不同版本。打开顶部栏的分支菜单，然后点击“{0}”即可创建分支。",
                             mac_or("New Branch", "New branch")
                         ))
                         .into_any_element(),
@@ -496,7 +504,7 @@ impl Render for TutorialPanel {
             ),
             self.step(
                 TutorialStep::EditFile,
-                "Edit a file",
+                crate::tr("Edit a file"),
                 current,
                 None,
                 edit_file,
@@ -504,15 +512,15 @@ impl Render for TutorialPanel {
             ),
             self.step(
                 TutorialStep::MakeCommit,
-                "Make a commit",
+                crate::tr("Make a commit"),
                 current,
                 None,
                 contents(
                     div()
                         .child(
-                            "A commit allows you to save sets of changes. In the “summary“ field \
+                            crate::tr("A commit allows you to save sets of changes. In the “summary“ field \
                              in the bottom left, write a short message that describes the changes \
-                             you made. When you’re done, click the blue Commit button to finish.",
+                             you made. When you’re done, click the blue Commit button to finish."),
                         )
                         .into_any_element(),
                     None,
@@ -521,15 +529,15 @@ impl Render for TutorialPanel {
             ),
             self.step(
                 TutorialStep::PushBranch,
-                "Publish to GitHub",
+                crate::tr("Publish to GitHub"),
                 current,
                 None,
                 contents(
                     div()
                         .child(
-                            "Publishing will “push”, or upload, your commits to this branch of \
+                            crate::tr("Publishing will “push”, or upload, your commits to this branch of \
                              your repository on GitHub. Publish using the third button in the top \
-                             bar.",
+                             bar."),
                         )
                         .into_any_element(),
                     Some(action_row(vec![kbd_group(&["⌘", "P"], cx).into_any_element()])),
@@ -538,15 +546,15 @@ impl Render for TutorialPanel {
             ),
             self.step(
                 TutorialStep::OpenPullRequest,
-                "Open a pull request",
+                crate::tr("Open a pull request"),
                 current,
                 Some(|cx| Dispatcher::mark_pull_request_tutorial_step_complete(cx)),
                 contents(
                     div()
                         .child(
-                            "A pull request allows you to propose changes to the code. By opening \
+                            crate::tr("A pull request allows you to propose changes to the code. By opening \
                              one, you’re requesting that someone review and merge them. Since this \
-                             is a demo repository, this pull request will be private.",
+                             is a demo repository, this pull request will be private."),
                         )
                         .into_any_element(),
                     Some(action_row(vec![
@@ -580,7 +588,7 @@ impl Render for TutorialPanel {
         div()
             .id("tutorial-panel")
             .role(Role::Complementary)
-            .aria_label("Tutorial")
+            .aria_label(crate::tr("Tutorial"))
             .w(TUTORIAL_PANEL_WIDTH())
             .flex_none()
             .h_full()
@@ -615,7 +623,7 @@ impl Render for TutorialPanel {
                         div()
                             .text_size(FONT_SIZE_LG())
                             .font_weight(FontWeight::LIGHT)
-                            .child("Get started"),
+                            .child(crate::tr("Get started")),
                     )
                     .child(img("illustrations/required-status-check.svg").size(zpx(46.))),
             )
@@ -829,8 +837,9 @@ pub fn tutorial_done(cx: &App) -> impl IntoElement + use<> {
                         .child(
                             div()
                                 .id("tutorial-done-header")
-                                .a11y_live(format!(
-                                    "You're done! You’ve learned the basics on how to use {name}."
+                                .a11y_live(crate::tr_format!(
+                                    "You're done! You’ve learned the basics on how to use {name}.",
+                                    "已完成！你已掌握 {name} 的基本用法。"
                                 ))
                                 .flex_1()
                                 .mr(SPACING_DOUBLE())
@@ -841,9 +850,10 @@ pub fn tutorial_done(cx: &App) -> impl IntoElement + use<> {
                                         .font_weight(FontWeight::LIGHT)
                                         .child(heading),
                                 )
-                                .child(format!(
+                                .child(crate::tr_format!(
                                     "You’ve learned the basics on how to use {name}. Here are \
-                                     some suggestions for what to do next."
+                                     some suggestions for what to do next.",
+                                    "你已掌握 {name} 的基本用法。接下来可以尝试以下操作。"
                                 )),
                         )
                         .children(image_alt.map(|alt| {

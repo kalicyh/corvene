@@ -180,8 +180,8 @@ pub fn header_row(table: &CsvTable, h: &HScroll, cx: &App) -> AnyElement {
                 ColumnStatus::Deleted => (t.diff_delete_inner_background, t.diff_delete_text),
             };
             let tip = match (column.status, &column.old_name) {
-                (ColumnStatus::Added, _) => Some("Column added".to_string()),
-                (ColumnStatus::Deleted, _) => Some("Column removed".to_string()),
+                (ColumnStatus::Added, _) => Some(crate::tr("Column added").to_string()),
+                (ColumnStatus::Deleted, _) => Some(crate::tr("Column removed").to_string()),
                 (_, Some(old)) => Some(format!("Renamed from \u{201c}{old}\u{201d}")),
                 _ => None,
             };
@@ -335,9 +335,9 @@ pub fn sheet_tabs(
         let is_selected = sheet.name == selected;
         let (mark, tip) = match sheet.status {
             SheetStatus::Same => (None, None),
-            SheetStatus::Added => (Some(t.color_new), Some("Added")),
-            SheetStatus::Deleted => (Some(t.color_deleted), Some("Removed")),
-            SheetStatus::Modified => (Some(t.color_modified), Some("Changed")),
+            SheetStatus::Added => (Some(t.color_new), Some(crate::tr("Added"))),
+            SheetStatus::Deleted => (Some(t.color_deleted), Some(crate::tr("Removed"))),
+            SheetStatus::Modified => (Some(t.color_modified), Some(crate::tr("Changed"))),
         };
         let name = sheet.name.clone();
         let on_pick = on_pick.clone();

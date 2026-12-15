@@ -97,10 +97,11 @@ impl MergeEditorView {
         });
         let ignore_whitespace = self.state.read(cx).settings.merge_editor_ignore_whitespace;
         let status = if unresolved == 0 {
-            "No conflicts remaining".to_string()
+            crate::tr("No conflicts remaining").to_string()
         } else {
-            format!(
+            crate::tr_format!(
                 "{} of {} conflict{} left",
+                "剩余 {} / {} 个冲突{}",
                 unresolved,
                 conflicts.max(unresolved),
                 if conflicts.max(unresolved) == 1 {
@@ -114,11 +115,17 @@ impl MergeEditorView {
         let (prev_key, next_key, wand_key, mark_key) =
             (key.clone(), key.clone(), key.clone(), key.clone());
         let mark = if unresolved == 0 && editable {
-            primary_button("merge-mark-resolved", "Mark as Resolved", false, cx)
-                .on_click(cx.listener(move |this, _, _, cx| this.mark_resolved(&mark_key, cx)))
-                .into_any_element()
+            primary_button(
+                "merge-mark-resolved",
+                crate::tr("Mark as Resolved"),
+                false,
+                cx,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| this.mark_resolved(&mark_key, cx)))
+            .into_any_element()
         } else {
-            button_disabled("merge-mark-resolved", "Mark as Resolved", cx).into_any_element()
+            button_disabled("merge-mark-resolved", crate::tr("Mark as Resolved"), cx)
+                .into_any_element()
         };
         div()
             .flex_none()
@@ -155,26 +162,29 @@ impl MergeEditorView {
                 )
                 .child(
                     small_button("merge-previous-conflict", "↑", cx)
-                        .ghd_tooltip("Previous conflict (⇧F7)")
+                        .ghd_tooltip(crate::tr("Previous conflict (⇧F7)"))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.step_conflict(&prev_key, false, window, cx)
                         })),
                 )
                 .child(
                     small_button("merge-next-conflict", "↓", cx)
-                        .ghd_tooltip("Next conflict (F7)")
+                        .ghd_tooltip(crate::tr("Next conflict (F7)"))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.step_conflict(&next_key, true, window, cx)
                         })),
                 )
                 .when(automatic > 0, |d| {
-                    let label = format!("Resolve {automatic} automatically");
+                    let label = crate::tr_format!(
+                        "Resolve {automatic} automatically",
+                        "自动解决 {automatic} 项"
+                    );
                     d.child(
                         small_button("merge-resolve-automatically", label, cx)
-                            .ghd_tooltip(
+                            .ghd_tooltip(crate::tr(
                                 "Conflicts where the sides changed different words or only \
                                  whitespace",
-                            )
+                            ))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.resolve_automatically(&wand_key, window, cx)
                             })),
@@ -183,8 +193,8 @@ impl MergeEditorView {
                 .child(
                     toggle(
                         "merge-toggle-stacked",
-                        "Stacked",
-                        "Current and Incoming above the Result",
+                        crate::tr("Stacked"),
+                        crate::tr("Current and Incoming above the Result"),
                         layout == MergeEditorLayout::Stacked,
                         cx,
                     )
@@ -203,8 +213,8 @@ impl MergeEditorView {
                     d.child(
                         toggle(
                             "merge-toggle-base",
-                            "Base",
-                            "Show the common ancestor",
+                            crate::tr("Base"),
+                            crate::tr("Show the common ancestor"),
                             show_base,
                             cx,
                         )
@@ -216,8 +226,8 @@ impl MergeEditorView {
                 .child(
                     toggle(
                         "merge-toggle-whitespace",
-                        "Whitespace",
-                        "Treat changes that only differ in whitespace as the same",
+                        crate::tr("Whitespace"),
+                        crate::tr("Treat changes that only differ in whitespace as the same"),
                         ignore_whitespace,
                         cx,
                     )
@@ -229,8 +239,8 @@ impl MergeEditorView {
                 .when(self.fixed.is_none(), |d| {
                     let key = key.clone();
                     d.child(
-                        small_button("merge-pop-out", "Pop Out", cx)
-                            .ghd_tooltip("Open this file in its own window")
+                        small_button("merge-pop-out", crate::tr("Pop Out"), cx)
+                            .ghd_tooltip(crate::tr("Open this file in its own window"))
                             .on_click(cx.listener(move |this, _, _, cx| this.pop_out(&key, cx))),
                     )
                 })
@@ -273,11 +283,11 @@ impl MergeEditorView {
         let labels = &self.open[key].doc.labels;
         let stacked = layout == MergeEditorLayout::Stacked;
         let (label, detail) = match pane {
-            PaneId::Base => ("Base", labels.base.clone()),
-            PaneId::Ours if stacked => ("Current", labels.ours.clone()),
-            PaneId::Ours => ("Ours", labels.ours.clone()),
-            _ if stacked => ("Incoming", labels.theirs.clone()),
-            _ => ("Theirs", labels.theirs.clone()),
+            PaneId::Base => (crate::tr("Base"), labels.base.clone()),
+            PaneId::Ours if stacked => (crate::tr("Current"), labels.ours.clone()),
+            PaneId::Ours => (crate::tr("Ours"), labels.ours.clone()),
+            _ if stacked => (crate::tr("Incoming"), labels.theirs.clone()),
+            _ => (crate::tr("Theirs"), labels.theirs.clone()),
         };
         let card = self.blame_card(key, pane, cx);
         let body = self.pane_body(key, pane, text_size, cx);
@@ -302,9 +312,9 @@ impl MergeEditorView {
         let dirty = session.dirty();
         let markers_only = self.open[key].doc.mode == DocMode::MarkersOnly;
         let detail = if markers_only {
-            Some("Only the conflict markers could be read".to_string())
+            Some(crate::tr("Only the conflict markers could be read").to_string())
         } else if dirty {
-            Some("Saving…".to_string())
+            Some(crate::tr("Saving…").to_string())
         } else {
             None
         };
@@ -582,9 +592,9 @@ impl MergeEditorView {
                 .when(left_is_side, |d| d.left(zpx(1.)))
                 .when(!left_is_side, |d| d.right(zpx(1.)))
                 .ghd_tooltip(if left_is_side {
-                    "Accept ours"
+                    crate::tr("Accept ours")
                 } else {
-                    "Accept theirs"
+                    crate::tr("Accept theirs")
                 })
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.accept(&accept_key, id, resolution, window, cx)
@@ -611,11 +621,11 @@ impl MergeEditorView {
             .get(&key.1)?;
         let load = session.blame.get(&(chunk, side))?;
         let rows: Vec<AnyElement> = match load {
-            BlameLoad::Loading => vec![div().child("Loading…").into_any_element()],
+            BlameLoad::Loading => vec![div().child(crate::tr("Loading…")).into_any_element()],
             BlameLoad::Unavailable => {
                 vec![
                     div()
-                        .child("No commit to show on this side")
+                        .child(crate::tr("No commit to show on this side"))
                         .into_any_element(),
                 ]
             }
@@ -684,18 +694,16 @@ pub(super) fn external_banner(id: u64, path: &str, cx: &App) -> Div {
         .border_color(t.color_conflicted)
         .text_size(FONT_SIZE())
         .text_color(t.text)
+        .child(div().flex_1().child(crate::tr(
+            "This file changed on disk while you had unsaved edits.",
+        )))
         .child(
-            div()
-                .flex_1()
-                .child("This file changed on disk while you had unsaved edits."),
+            small_button("merge-external-reload", crate::tr("Reload"), cx).on_click(
+                move |_, _, cx| Dispatcher::reload_merge_from_disk(id, reload_path.clone(), cx),
+            ),
         )
         .child(
-            small_button("merge-external-reload", "Reload", cx).on_click(move |_, _, cx| {
-                Dispatcher::reload_merge_from_disk(id, reload_path.clone(), cx)
-            }),
-        )
-        .child(
-            small_button("merge-external-keep", "Keep Mine", cx)
+            small_button("merge-external-keep", crate::tr("Keep Mine"), cx)
                 .on_click(move |_, _, cx| Dispatcher::keep_merge_edits(id, keep_path.clone(), cx)),
         )
 }
@@ -704,17 +712,27 @@ pub(super) fn external_banner(id: u64, path: &str, cx: &App) -> Div {
 pub(super) fn side_picker(id: u64, session: &MergeSession, state: &AppState, cx: &App) -> Div {
     let t = cx.ghd();
     let reason = match session.pick {
-        Some(PickReason::Binary) => "This is a binary file, so it can't be merged line by line.",
+        Some(PickReason::Binary) => {
+            crate::tr("This is a binary file, so it can't be merged line by line.")
+        }
         Some(PickReason::BinaryMergeDriver) => {
-            "Git attributes mark this file as one that can't be merged line by line."
+            crate::tr("Git attributes mark this file as one that can't be merged line by line.")
         }
-        Some(PickReason::Lfs) => "This file is stored in Git LFS, so only one side can be kept.",
+        Some(PickReason::Lfs) => {
+            crate::tr("This file is stored in Git LFS, so only one side can be kept.")
+        }
         Some(PickReason::Encoding) => {
-            "This file's working tree encoding isn't UTF-8, so it can't be edited here."
+            crate::tr("This file's working tree encoding isn't UTF-8, so it can't be edited here.")
         }
-        Some(PickReason::Submodule) => "This is a submodule, so only one commit can be kept.",
-        Some(PickReason::Symlink) => "This is a symbolic link, so only one target can be kept.",
-        Some(PickReason::Deleted) | None => "One side deleted this file and the other changed it.",
+        Some(PickReason::Submodule) => {
+            crate::tr("This is a submodule, so only one commit can be kept.")
+        }
+        Some(PickReason::Symlink) => {
+            crate::tr("This is a symbolic link, so only one target can be kept.")
+        }
+        Some(PickReason::Deleted) | None => {
+            crate::tr("One side deleted this file and the other changed it.")
+        }
     };
     let status = state
         .repo_states
@@ -724,8 +742,8 @@ pub(super) fn side_picker(id: u64, session: &MergeSession, state: &AppState, cx:
         .map(|f| f.status.clone());
     let label = |entry: Option<GitStatusEntry>, side: Option<&String>, fallback: &str| {
         let verb = match entry {
-            Some(GitStatusEntry::Deleted) => "Delete the file, as on",
-            _ => "Keep the file from",
+            Some(GitStatusEntry::Deleted) => crate::tr("Delete the file, as on"),
+            _ => crate::tr("Keep the file from"),
         };
         format!("{verb} {}", side.map_or(fallback, String::as_str))
     };
@@ -803,14 +821,14 @@ pub(super) fn side_picker(id: u64, session: &MergeSession, state: &AppState, cx:
                 .gap(SPACING())
                 .child(card(
                     "merge-pick-ours",
-                    "Ours",
+                    crate::tr("Ours"),
                     ours,
                     0,
                     ManualConflictResolution::Ours,
                 ))
                 .child(card(
                     "merge-pick-theirs",
-                    "Theirs",
+                    crate::tr("Theirs"),
                     theirs,
                     1,
                     ManualConflictResolution::Theirs,
@@ -844,11 +862,21 @@ fn preview_body(preview: Option<SidePreview>, cx: &App) -> AnyElement {
             .into_any_element()
     };
     match preview {
-        None => note("Loading…".to_string()),
-        Some(SidePreview::Deleted) => note("Deleted on this side".to_string()),
-        Some(SidePreview::Link(target)) => note(format!("Symbolic link to {target}")),
-        Some(SidePreview::Commit(oid)) => note(format!("Submodule at {oid}")),
-        Some(SidePreview::Binary(bytes)) => note(format!("Binary file, {}", ByteLabel(bytes))),
+        None => note(crate::tr("Loading…").to_string()),
+        Some(SidePreview::Deleted) => note(crate::tr("Deleted on this side").to_string()),
+        Some(SidePreview::Link(target)) => note(crate::tr_format!(
+            "Symbolic link to {target}",
+            "指向 {target} 的符号链接"
+        )),
+        Some(SidePreview::Commit(oid)) => note(crate::tr_format!(
+            "Submodule at {oid}",
+            "位于 {oid} 的子模块"
+        )),
+        Some(SidePreview::Binary(bytes)) => note(crate::tr_format!(
+            "Binary file, {}",
+            "二进制文件，{}",
+            ByteLabel(bytes)
+        )),
         Some(SidePreview::Text(text, more)) => {
             let mut text = text.to_string();
             if more {
@@ -869,7 +897,11 @@ fn preview_body(preview: Option<SidePreview>, cx: &App) -> AnyElement {
                     .object_fit(ObjectFit::ScaleDown),
                 )
                 .into_any_element(),
-            None => note(format!("Image, {}", ByteLabel(blob.bytes.len() as u64))),
+            None => note(crate::tr_format!(
+                "Image, {}",
+                "图片，{}",
+                ByteLabel(blob.bytes.len() as u64)
+            )),
         },
     }
 }
@@ -915,10 +947,10 @@ pub(super) fn popped_out_placeholder(key: &FileKey, cx: &App) -> Div {
             div()
                 .text_size(FONT_SIZE())
                 .text_color(t.text_secondary)
-                .child("This file is open in its own window."),
+                .child(crate::tr("This file is open in its own window.")),
         )
         .child(
-            button("merge-bring-back", "Bring Back", cx)
+            button("merge-bring-back", crate::tr("Bring Back"), cx)
                 .on_click(move |_, _, cx| Dispatcher::set_merge_popped_out(id, &path, false, cx)),
         )
 }

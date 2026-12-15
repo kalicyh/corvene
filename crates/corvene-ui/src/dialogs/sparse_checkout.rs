@@ -130,9 +130,9 @@ impl Render for SparseCheckoutDialog {
         let message: Option<String> = if let Some(error) = &editor.error {
             Some(error.clone())
         } else if editor.loading {
-            Some("Reading the folders…".into())
+            Some(crate::tr("Reading the folders…").into())
         } else if editor.directories.is_empty() {
-            Some("This repository has no folders.".into())
+            Some(crate::tr("This repository has no folders.").into())
         } else {
             None
         };
@@ -236,10 +236,10 @@ impl Render for SparseCheckoutDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(
+            .child(crate::tr(
                 "Only the ticked folders are checked out, each with everything inside it. The \
                  files at the top of the repository are always checked out.",
-            )
+            ))
             .when(enabled && !editor.checkout.cone, |d| {
                 d.child(
                     div()
@@ -248,31 +248,31 @@ impl Render for SparseCheckoutDialog {
                         .gap(SPACING_HALF())
                         .text_color(t.text_secondary)
                         .child(octicon(Octicon::Alert, t.text_secondary).flex_none())
-                        .child(div().flex_1().min_w_0().child(
+                        .child(div().flex_1().min_w_0().child(crate::tr(
                             "This repository's sparse checkout uses patterns. Applying \
                              replaces them with the ticked folders.",
-                        )),
+                        ))),
                 )
             })
             .child(list)
             .child(div().text_color(t.text_secondary).child(match count {
-                0 => "Only the files at the top will be checked out.".to_string(),
-                1 => "1 folder selected".to_string(),
-                n => format!("{n} folders selected"),
+                0 => crate::tr("Only the files at the top will be checked out.").to_string(),
+                1 => crate::tr("1 folder selected").to_string(),
+                n => crate::tr_format!("{n} folders selected", "已选择 {n} 个文件夹"),
             }));
 
         let folders = selection.folders();
         let mut buttons = vec![
             DialogButton {
                 id: "sparse-checkout-cancel",
-                label: "Cancel".into(),
+                label: crate::tr("Cancel").into(),
                 primary: false,
                 disabled: false,
                 on_click: Box::new(close),
             },
             DialogButton {
                 id: "sparse-checkout-apply",
-                label: "Apply".into(),
+                label: crate::tr("Apply").into(),
                 primary: true,
                 disabled: editor.loading || editor.error.is_some(),
                 on_click: Box::new(move |_, cx| {

@@ -39,26 +39,27 @@ impl Render for AddSshHostDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(format!(
+            .child(crate::tr_format!(
                 "The authenticity of host '{host} ({ip})' can't be established. {key_type} key \
-                 fingerprint is {fingerprint}."
+                 fingerprint is {fingerprint}.",
+                "无法确认主机“{host}（{ip}）”的真实性。{key_type} 密钥指纹为 {fingerprint}。"
             ))
-            .child("Are you sure you want to continue connecting?");
+            .child(crate::tr("Are you sure you want to continue connecting?"));
         dialog(
             "add-ssh-host",
-            "SSH Host",
+            crate::tr("SSH Host"),
             content,
             OkCancelButtonGroup {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "add-ssh-host-no",
-                    label: "No".into(),
+                    label: crate::tr("No").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| answer(false, cx)),
                 },
                 ok: GroupButtonSpec {
                     id: "add-ssh-host-yes",
-                    label: "Yes".into(),
+                    label: crate::tr("Yes").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| answer(true, cx)),
                 },

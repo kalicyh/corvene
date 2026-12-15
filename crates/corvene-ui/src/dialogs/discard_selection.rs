@@ -35,11 +35,9 @@ impl Render for DiscardSelectionDialog {
         let content = div()
             .flex()
             .flex_col()
-            .child(
-                div()
-                    .mb(SPACING())
-                    .child("Are you sure you want to discard the selected changes to:"),
-            )
+            .child(div().mb(SPACING()).child(crate::tr(
+                "Are you sure you want to discard the selected changes to:",
+            )))
             .child(
                 div()
                     .mb(SPACING())
@@ -64,7 +62,7 @@ impl Render for DiscardSelectionDialog {
                         false,
                         cx,
                     ))
-                    .child("Do not show this message again"),
+                    .child(crate::tr("Do not show this message again")),
             );
         let repo = self.repo;
         let path = self.path.clone();
@@ -79,7 +77,7 @@ impl Render for DiscardSelectionDialog {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "discard-selection-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

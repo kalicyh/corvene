@@ -57,7 +57,11 @@ impl Render for ChangeRepositoryAliasDialog {
                 )
             })
             .unwrap_or_default();
-        let verb = if has_alias { "Change" } else { "Create" };
+        let verb = if has_alias {
+            crate::tr("Change")
+        } else {
+            crate::tr("Create")
+        };
         let value = self.alias.read(cx).value().to_string();
         let disabled = value.is_empty();
         let repo = self.repo;
@@ -65,16 +69,15 @@ impl Render for ChangeRepositoryAliasDialog {
             .flex()
             .flex_col()
             .gap(SPACING())
-            .child(format!(
-                "Choose a new alias for the repository \"{name}\". "
+            .child(crate::tr_format!(
+                "Choose a new alias for the repository \"{name}\". ",
+                "为仓库“{name}”选择一个新别名。"
             ))
             .child(text_box("repository-alias", &self.alias, None, window, cx))
             .when(is_github, |d| {
-                d.child(
-                    div()
-                        .text_color(t.text_secondary)
-                        .child("This will not affect the original repository name on GitHub."),
-                )
+                d.child(div().text_color(t.text_secondary).child(crate::tr(
+                    "This will not affect the original repository name on GitHub.",
+                )))
             });
         dialog(
             "dialog-change-repository-alias",
@@ -84,7 +87,7 @@ impl Render for ChangeRepositoryAliasDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "alias-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

@@ -64,7 +64,7 @@ impl Dispatcher {
             move || corvene_git::fetch_tags(git, &workdir, &remote.name, askpass.as_ref()),
             move |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not fetch tags", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not fetch tags"), &err, cx);
                 }
                 Self::refresh_repository(id, cx);
                 Self::load_branch_list_tags(id, cx);

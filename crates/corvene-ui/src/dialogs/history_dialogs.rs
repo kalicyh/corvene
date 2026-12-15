@@ -47,21 +47,21 @@ impl Render for ResetToCommitDialog {
             "dialog-reset-to-commit",
             DialogKind::Warning,
             mac_or("Reset to Commit", "Reset to commit"),
-            div().child(
+            div().child(crate::tr(
                 "You have changes in progress. Resetting to a previous commit might result in \
                  some of these changes being lost. Do you want to continue anyway?",
-            ),
+            )),
             OkCancelButtonGroup {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "reset-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "reset-continue",
-                    label: "Continue".into(),
+                    label: crate::tr("Continue").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::close_popup(cx);
@@ -125,11 +125,14 @@ fn name_files(files: &[String]) -> String {
         0 => String::new(),
         n if n <= SHOWN => match names.as_slice() {
             [only] => only.to_string(),
-            [init @ .., last] => format!("{} and {last}", init.join(", ")),
+            [init @ .., last] => {
+                crate::tr_format!("{} and {last}", "{} 和 {last}", init.join(", "))
+            }
             [] => String::new(),
         },
-        n => format!(
+        n => crate::tr_format!(
             "{} and {} more {}",
+            "{} 以及另外 {} 个{}",
             names.join(", "),
             n - SHOWN,
             if n - SHOWN == 1 { "file" } else { "files" }
@@ -144,34 +147,52 @@ impl Render for ResetToRemoteDialog {
         let mut lost = Vec::new();
         if self.ahead > 0 {
             lost.push(match (self.ahead, commit.is_some()) {
-                (1, false) => "1 commit that is not on the remote".to_string(),
-                (n, false) => format!("{n} commits that are not on the remote"),
+                (1, false) => crate::tr("1 commit that is not on the remote").to_string(),
+                (n, false) => crate::tr_format!(
+                    "{n} commits that are not on the remote",
+                    "远程仓库中不存在的 {n} 个提交"
+                ),
                 (1, true) => "1 commit".to_string(),
-                (n, true) => format!("{n} commits"),
+                (n, true) => crate::tr_format!("{n} commits", "{n} 个提交"),
             });
         }
         if self.dirty {
             lost.push(if self.files.is_empty() {
-                "all uncommitted changes".to_string()
+                crate::tr("all uncommitted changes").to_string()
             } else {
-                format!("the uncommitted changes to {}", name_files(&self.files))
+                crate::tr_format!(
+                    "the uncommitted changes to {}",
+                    "对 {} 的未提交更改",
+                    name_files(&self.files)
+                )
             });
         }
         let mut text = if commit.is_some() {
-            format!("{} will be reset to commit {}.", self.branch, self.upstream)
+            crate::tr_format!(
+                "{} will be reset to commit {}.",
+                "{} 将重置到提交 {}。",
+                self.branch,
+                self.upstream
+            )
         } else {
-            format!("{} will be reset to match {}.", self.branch, self.upstream)
+            crate::tr_format!(
+                "{} will be reset to match {}.",
+                "{} 将重置为与 {} 一致。",
+                self.branch,
+                self.upstream
+            )
         };
         if !lost.is_empty() {
-            text.push_str(&format!(
+            text.push_str(&crate::tr_format!(
                 " This discards {}. Do you want to continue?",
+                "此操作将丢弃{}。要继续吗？",
                 lost.join(" and ")
             ));
         }
         let title = if commit.is_some() {
             mac_or("Hard Reset to Commit", "Hard reset to commit").to_string()
         } else {
-            format!("Reset to {}", self.upstream)
+            crate::tr_format!("Reset to {}", "重置到 {}", self.upstream)
         };
         dialog_with_kind(
             "dialog-reset-to-remote",
@@ -182,13 +203,13 @@ impl Render for ResetToRemoteDialog {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "reset-remote-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "reset-remote-continue",
-                    label: "Reset".into(),
+                    label: crate::tr("Reset").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::close_popup(cx);
@@ -236,10 +257,10 @@ impl Render for CheckoutCommitDialog {
         let content = div()
             .flex()
             .flex_col()
-            .child(div().mb(SPACING()).child(
+            .child(div().mb(SPACING()).child(crate::tr(
                 "Checking out a commit will create a detached HEAD, and you will no longer be on \
                  any branch. Are you sure you want to checkout this commit?",
-            ))
+            )))
             .child(
                 div()
                     .id("checkout-dont-show")
@@ -258,7 +279,7 @@ impl Render for CheckoutCommitDialog {
                         false,
                         cx,
                     ))
-                    .child("Do not show this message again"),
+                    .child(crate::tr("Do not show this message again")),
             );
         dialog_with_kind(
             "dialog-checkout-commit",
@@ -269,13 +290,13 @@ impl Render for CheckoutCommitDialog {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "checkout-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "checkout-ok",
-                    label: "Checkout".into(),
+                    label: crate::tr("Checkout").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         if dont_show_again {
@@ -416,7 +437,7 @@ impl Render for CreateTagDialog {
                         .child(message),
                 )
             })
-            .child(div().child("Name"))
+            .child(div().child(crate::tr("Name")))
             .child(text_box("tag-name", &self.name, None, window, cx))
             .children(crate::dialogs::branch_dialogs::ref_name_notice(
                 &self.name.read(cx).value(),
@@ -424,20 +445,24 @@ impl Render for CreateTagDialog {
                 cx,
             ))
             .when(with_message, |d| {
-                d.child(div().mt(SPACING_HALF()).child("Message (optional)"))
-                    .child(
-                        div()
-                            .border_1()
-                            .border_color(t.box_border_contrast)
-                            .rounded(BORDER_RADIUS())
-                            .bg(t.box_background)
-                            .overflow_hidden()
-                            .child(crate::widgets::resizable_text_area(
-                                "tag-message",
-                                Textarea::new(&self.message),
-                                cx,
-                            )),
-                    )
+                d.child(
+                    div()
+                        .mt(SPACING_HALF())
+                        .child(crate::tr("Message (optional)")),
+                )
+                .child(
+                    div()
+                        .border_1()
+                        .border_color(t.box_border_contrast)
+                        .rounded(BORDER_RADIUS())
+                        .bg(t.box_background)
+                        .overflow_hidden()
+                        .child(crate::widgets::resizable_text_area(
+                            "tag-message",
+                            Textarea::new(&self.message),
+                            cx,
+                        )),
+                )
             })
             .when_some(read_only_repo, |d, repo| {
                 d.child(
@@ -445,9 +470,10 @@ impl Render for CreateTagDialog {
                         .mt(SPACING_HALF())
                         .text_size(FONT_SIZE_SM())
                         .text_color(t.text_secondary)
-                        .child(format!(
+                        .child(crate::tr_format!(
                             "You can't push this tag to {repo}: your account can only read it. \
-                             The tag will only exist on this computer."
+                             The tag will only exist on this computer.",
+                            "你的账号对 {repo} 只有读取权限，无法推送此标签。该标签将仅保留在本机。"
                         )),
                 )
             });
@@ -459,7 +485,7 @@ impl Render for CreateTagDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "tag-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
@@ -504,10 +530,10 @@ impl Render for WarnLocalChangesBeforeUndoDialog {
         let content = div()
             .flex()
             .flex_col()
-            .child(div().mb(SPACING()).child(
+            .child(div().mb(SPACING()).child(crate::tr(
                 "You have changes in progress. Undoing the commit might result in some of these \
                  changes being lost. Do you want to continue anyway?",
-            ))
+            )))
             .child(
                 div()
                     .id("undo-dont-show")
@@ -526,7 +552,7 @@ impl Render for WarnLocalChangesBeforeUndoDialog {
                         false,
                         cx,
                     ))
-                    .child("Do not show this message again"),
+                    .child(crate::tr("Do not show this message again")),
             );
         dialog_with_kind(
             "dialog-warn-undo",
@@ -537,13 +563,13 @@ impl Render for WarnLocalChangesBeforeUndoDialog {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "undo-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "undo-continue",
-                    label: "Continue".into(),
+                    label: crate::tr("Continue").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         if dont_show_again {
@@ -597,20 +623,27 @@ impl Render for WarnTaggedCommitBeforeUndoDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let close = |_: &mut Window, cx: &mut App| Dispatcher::close_popup(cx);
         let (repo, warn_local, amend) = (self.repo, self.warn_local, self.amend.clone());
-        let (noun, pronoun) = if self.tags.len() == 1 {
-            ("tag", "It stays")
+        let (noun, pronoun) = if corvene_core::i18n::chinese() {
+            ("标签", "标签")
+        } else if self.tags.len() == 1 {
+            ("tag", crate::tr("It stays"))
         } else {
-            ("tags", "They stay")
+            ("tags", crate::tr("They stay"))
         };
-        let text = format!(
+        let text = crate::tr_format!(
             "This commit has the {noun} {}. {pronoun} on the commit after it is {}, and \
              that commit will no longer be on any branch. Do you want to continue anyway?",
+            "此提交带有{noun} {}。提交被{}后，{pronoun}仍指向原提交，该提交将不再属于任何分支。仍要继续吗？",
             self.tags
                 .iter()
                 .map(|t| format!("\u{201c}{t}\u{201d}"))
                 .collect::<Vec<_>>()
                 .join(", "),
-            if amend.is_some() { "amended" } else { "undone" },
+            if amend.is_some() {
+                crate::tr("amended")
+            } else {
+                crate::tr("undone")
+            },
         );
         dialog_with_kind(
             "dialog-warn-undo-tagged",
@@ -625,13 +658,13 @@ impl Render for WarnTaggedCommitBeforeUndoDialog {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "undo-tagged-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "undo-tagged-continue",
-                    label: "Continue".into(),
+                    label: crate::tr("Continue").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::close_popup(cx);
@@ -688,11 +721,17 @@ impl Render for ConfirmDeletePushedTagDialog {
             .clone()
             .filter(|_| self.from_remote || remote_only);
         let question = match (&self.remote, remote_only) {
-            (Some(r), true) => format!(
+            (Some(r), true) => crate::tr_format!(
                 "Are you sure you want to delete the tag {} from {}? It stays in this repository.",
-                self.tag, r.name
+                "确定要从 {1} 删除标签 {0} 吗？本地仓库仍将保留此标签。",
+                self.tag,
+                r.name
             ),
-            _ => format!("Are you sure you want to delete the tag {}?", self.tag),
+            _ => crate::tr_format!(
+                "Are you sure you want to delete the tag {}?",
+                "确定要删除标签 {} 吗？",
+                self.tag
+            ),
         };
         let content = div()
             .flex()
@@ -717,7 +756,11 @@ impl Render for ConfirmDeletePushedTagDialog {
                             false,
                             cx,
                         ))
-                        .child(format!("Also delete it from {}", r.name)),
+                        .child(crate::tr_format!(
+                            "Also delete it from {}",
+                            "同时从 {} 删除",
+                            r.name
+                        )),
                 )
             });
         dialog_with_kind(
@@ -729,13 +772,18 @@ impl Render for ConfirmDeletePushedTagDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "delete-tag-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "delete-tag-confirm",
-                    label: crate::dialog::confirm_label("Delete", "Delete Tag", "Delete tag", cx),
+                    label: crate::dialog::confirm_label(
+                        crate::tr("Delete"),
+                        crate::tr("Delete Tag"),
+                        crate::tr("Delete tag"),
+                        cx,
+                    ),
                     disabled: remote_only && remote.is_none(),
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::close_popup(cx);
@@ -792,11 +840,9 @@ impl Render for ConfirmDiscardStashDialog {
         let content = div()
             .flex()
             .flex_col()
-            .child(
-                div()
-                    .mb(SPACING())
-                    .child("Are you sure you want to discard these stashed changes?"),
-            )
+            .child(div().mb(SPACING()).child(crate::tr(
+                "Are you sure you want to discard these stashed changes?",
+            )))
             .child(
                 div()
                     .id("discard-stash-dont-show")
@@ -815,7 +861,7 @@ impl Render for ConfirmDiscardStashDialog {
                         false,
                         cx,
                     ))
-                    .child("Do not show this message again"),
+                    .child(crate::tr("Do not show this message again")),
             );
         dialog_with_kind(
             "dialog-discard-stash",
@@ -826,13 +872,13 @@ impl Render for ConfirmDiscardStashDialog {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "discard-stash-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "discard-stash-ok",
-                    label: "Discard".into(),
+                    label: crate::tr("Discard").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         if dont_show_again {
@@ -891,13 +937,15 @@ impl Render for UnreachableCommitsDialog {
         let count = commits.len();
         let not = if is_unreachable { "not " } else { "" };
         let message = crate::widgets::paragraph(vec![
-            format!(
+            if corvene_core::i18n::chinese() {
+                if is_unreachable { "所选最新提交的祖先不包含以下提交，因此看不到这些更改。" } else { "所选最新提交的祖先包含以下提交，因此可以看到这些更改。" }.to_string()
+            } else {format!(
                 "You will {not}see changes from the following {} because {} {not}in the ancestry path of the most recent commit in your selection. ",
                 if count > 1 { "commits" } else { "commit" },
                 if count > 1 { "they're" } else { "it's" }
-            )
+            )}
             .into(),
-            crate::widgets::link_button("unreachable-learn-more", "Learn more about unreachable commits.", cx)
+            crate::widgets::link_button("unreachable-learn-more", crate::tr("Learn more about unreachable commits."), cx)
                 .on_click(|_, _, cx| {
                     Dispatcher::open_url(
                         "https://github.com/desktop/desktop/blob/development/docs/learn-more/unreachable-commits.md",
@@ -913,13 +961,13 @@ impl Render for UnreachableCommitsDialog {
                 crate::tab_bar::TabModel {
                     dot: false,
                     id: "unreachable-tab-unreachable",
-                    label: "Unreachable".into(),
+                    label: crate::tr("Unreachable").into(),
                     count: None,
                 },
                 crate::tab_bar::TabModel {
                     dot: false,
                     id: "unreachable-tab-reachable",
-                    label: "Reachable".into(),
+                    label: crate::tr("Reachable").into(),
                     count: None,
                 },
             ],
@@ -984,7 +1032,7 @@ impl Render for UnreachableCommitsDialog {
             content,
             vec![DialogButton {
                 id: "unreachable-ok",
-                label: "OK".into(),
+                label: crate::tr("OK").into(),
                 primary: true,
                 disabled: false,
                 on_click: Box::new(close),

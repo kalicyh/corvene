@@ -54,7 +54,7 @@ fn opened_by(pr: &PullRequest) -> String {
             }
         })
         .unwrap_or_default();
-    format!("opened {} by {}", date, pr.author)
+    crate::tr_format!("opened {} by {}", "由 {1} 于{0}创建", date, pr.author)
 }
 
 /// `getSubtitle`: `#12 opened 3 days ago by octocat • Draft`.
@@ -62,7 +62,7 @@ pub fn subtitle(pr: &PullRequest) -> String {
     // flags 342-344: GitLab numbers merge requests `!12`
     let text = format!("{} {}", pr.number_label(), opened_by(pr));
     if pr.draft {
-        format!("{text} • Draft")
+        crate::tr_format!("{text} • Draft", "{text} • 草稿")
     } else {
         text
     }
@@ -83,11 +83,11 @@ fn stack_links(stack: corvene_core::stacked_prs::StackPosition, cx: &App) -> Div
         .gap(SPACING())
         .pb(SPACING())
         .text_size(FONT_SIZE_SM())
-        .child(
-            div()
-                .text_color(t.text_secondary)
-                .child(format!("Stack {}", stack.label())),
-        )
+        .child(div().text_color(t.text_secondary).child(crate::tr_format!(
+            "Stack {}",
+            "分支栈 {}",
+            stack.label()
+        )))
         .when_some(stack.below, |d, pr| {
             d.child(link("quick-view-stack-below", "Below", pr))
         })
@@ -243,7 +243,7 @@ pub fn pull_request_row(
                 .bool(corvene_core::flags::ids::PULL_REQUEST_REVIEW)
                 .then(|| {
                     let pr = pr_for_review.clone();
-                    MenuItem::new("Review Pull Request", move |_, cx| {
+                    MenuItem::new(crate::tr("Review Pull Request"), move |_, cx| {
                         Dispatcher::close_foldout(cx);
                         Dispatcher::review_pull_request(id, pr.clone(), cx);
                     })
@@ -270,9 +270,15 @@ pub fn pull_request_row(
             let other_fork_branch = fork_owner.map(|owner| {
                 MenuItem::new(
                     if crate::context_menu::IS_MAC {
-                        format!("Check Out Another Branch from {owner}'s Fork…")
+                        crate::tr_format!(
+                            "Check Out Another Branch from {owner}'s Fork…",
+                            "从 {owner} 的复刻仓库检出其他分支…"
+                        )
                     } else {
-                        format!("Check out another branch from {owner}'s fork…")
+                        crate::tr_format!(
+                            "Check out another branch from {owner}'s fork…",
+                            "从 {owner} 的复刻仓库检出其他分支…"
+                        )
                     },
                     move |_, cx| {
                         Dispatcher::show_checkout_from_fork(id, Some(owner.clone()), None, cx)
@@ -283,7 +289,7 @@ pub fn pull_request_row(
                 review
                     .into_iter()
                     .chain(vec![
-                        MenuItem::new("View Pull Request on GitHub", move |_, cx| {
+                        MenuItem::new(crate::tr("View Pull Request on GitHub"), move |_, cx| {
                             Dispatcher::open_pull_request(&pr, cx)
                         }),
                         MenuItem::new(
@@ -491,15 +497,23 @@ pub fn quick_view(
                             div()
                                 .flex_1()
                                 .pl(SPACING_DOUBLE())
-                                .child("Review requested"),
+                                .child(crate::tr("Review requested")),
                         )
                         .child(
                             crate::widgets::button("quick-view-on-github", "", cx)
                                 .flex_none()
                                 .gap(SPACING_HALF())
                                 .role(Role::Link)
-                                .aria_label(format!("View on {}", pr.host_site_name()))
-                                .child(format!("View on {}", pr.host_site_name()))
+                                .aria_label(crate::tr_format!(
+                                    "View on {}",
+                                    "在 {} 上查看",
+                                    pr.host_site_name()
+                                ))
+                                .child(crate::tr_format!(
+                                    "View on {}",
+                                    "在 {} 上查看",
+                                    pr.host_site_name()
+                                ))
                                 .child(octicon(Octicon::LinkExternal, t.secondary_button_text))
                                 .on_click(move |_, _, cx| {
                                     Dispatcher::open_pull_request(&pr_for_view, cx)
@@ -536,9 +550,9 @@ pub fn quick_view(
                                         gpui_kit::white(),
                                     ))
                                     .child(div().ml(SPACING_HALF()).child(if pr.draft {
-                                        "Draft"
+                                        crate::tr("Draft")
                                     } else {
-                                        "Open"
+                                        crate::tr("Open")
                                     })),
                             ),
                         )
@@ -659,7 +673,7 @@ pub fn signed_out_pull_requests(repository_name: String, endpoint: String, cx: &
         .child(
             div()
                 .font_weight(FontWeight::SEMIBOLD)
-                .child("Sign in to see pull requests"),
+                .child(crate::tr("Sign in to see pull requests")),
         )
         .child(
             div()
@@ -670,17 +684,24 @@ pub fn signed_out_pull_requests(repository_name: String, endpoint: String, cx: &
                 .items_center()
                 .justify_center()
                 .gap(zpx(3.))
-                .child("Pull requests in")
+                .child(crate::tr("Pull requests in"))
                 .child(code_ref(repository_name, cx))
-                .child(format!("are loaded with a {service} account.")),
+                .child(crate::tr_format!(
+                    "are loaded with a {service} account.",
+                    "需要使用 {service} 账号加载。"
+                )),
         )
         .child(
             div().text_size(FONT_SIZE_SM()).text_color(t.text).child(
-                crate::widgets::link_button("no-prs-sign-in", format!("Sign in to {service}"), cx)
-                    .on_click(move |_, _, cx| {
-                        Dispatcher::close_foldout(cx);
-                        Dispatcher::show_popup(Popup::SignIn { enterprise }, cx)
-                    }),
+                crate::widgets::link_button(
+                    "no-prs-sign-in",
+                    crate::tr_format!("Sign in to {service}", "登录 {service}"),
+                    cx,
+                )
+                .on_click(move |_, _, cx| {
+                    Dispatcher::close_foldout(cx);
+                    Dispatcher::show_popup(Popup::SignIn { enterprise }, cx)
+                }),
             ),
         )
         .into_any_element()
@@ -699,8 +720,14 @@ impl NoPullRequestsAction {
     /// The text around the link button: "Would you like to <link> …".
     pub fn sentence(self) -> (&'static str, &'static str) {
         match self {
-            Self::CreateBranch => ("Would you like to ", " and get going on your next project?"),
-            Self::CreatePullRequest => ("Would you like to ", " from the current branch?"),
+            Self::CreateBranch => (
+                crate::tr("Would you like to "),
+                crate::tr(" and get going on your next project?"),
+            ),
+            Self::CreatePullRequest => (
+                crate::tr("Would you like to "),
+                crate::tr(" from the current branch?"),
+            ),
         }
     }
 }
@@ -739,28 +766,30 @@ pub struct NoPullRequestsProps<'a> {
 /// GHD `NoPullRequests` (`renderTitle`, `renderCallToAction`).
 pub fn no_pull_requests_content(props: NoPullRequestsProps<'_>) -> NoPullRequestsContent {
     let (title, no_prs) = if props.is_search {
-        ("Sorry, I can't find that pull request!", None)
+        (crate::tr("Sorry, I can't find that pull request!"), None)
     } else if props.is_loading_pull_requests {
-        ("Hang tight", None)
+        (crate::tr("Hang tight"), None)
     } else {
         (
-            "You're all set!",
+            crate::tr("You're all set!"),
             Some((
-                "No open pull requests in".to_string(),
+                crate::tr("No open pull requests in").to_string(),
                 props.repository_name.to_string(),
             )),
         )
     };
     let call_to_action = if props.is_loading_pull_requests {
-        NoPullRequestsCallToAction::Text("Loading pull requests as fast as I can!".into())
+        NoPullRequestsCallToAction::Text(
+            crate::tr("Loading pull requests as fast as I can!").into(),
+        )
     } else if props.is_on_default_branch {
         NoPullRequestsCallToAction::Link(
-            "create a new branch".into(),
+            crate::tr("create a new branch").into(),
             NoPullRequestsAction::CreateBranch,
         )
     } else {
         NoPullRequestsCallToAction::Link(
-            "create a pull request".into(),
+            crate::tr("create a pull request").into(),
             NoPullRequestsAction::CreatePullRequest,
         )
     };

@@ -160,7 +160,11 @@ impl Dispatcher {
             },
             move |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not save the password", err.to_string(), cx);
+                    Self::show_error(
+                        crate::i18n::tr("Could not save the password"),
+                        err.to_string(),
+                        cx,
+                    );
                     return;
                 }
                 Self::state(cx).update(cx, |s, cx| {

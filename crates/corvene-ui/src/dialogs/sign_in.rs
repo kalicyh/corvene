@@ -77,13 +77,13 @@ pub struct SignInContent {
 /// nothing at Success.
 pub fn sign_in_content(state: &SignInState) -> Option<SignInContent> {
     let browser = (
-        "Sign in using your browser".to_string(),
+        crate::tr("Sign in using your browser").to_string(),
         SignInAction::RequestBrowserAuthentication,
     );
     match state.kind {
         SignInStep::EndpointEntry => Some(SignInContent {
             existing_account_warning: None,
-            actions: vec![("Continue".to_string(), SignInAction::SetEndpoint)],
+            actions: vec![(crate::tr("Continue").to_string(), SignInAction::SetEndpoint)],
         }),
         SignInStep::ExistingAccountWarning => {
             let host = state
@@ -98,9 +98,10 @@ pub fn sign_in_content(state: &SignInState) -> Option<SignInContent> {
                 .unwrap_or_default();
             Some(SignInContent {
                 existing_account_warning: Some(ExistingAccountWarning {
-                    text: format!(
+                    text: crate::tr_format!(
                         "You're already signed in to {host} with the account {login}. If you \
-                         continue, you will first be signed out."
+                         continue, you will first be signed out.",
+                        "你已在 {host} 使用账号 {login} 登录。继续操作将先退出当前账号。"
                     ),
                     host,
                     login,
@@ -175,7 +176,7 @@ impl SignInDialog {
         let client_id = cx.new(|cx| InputState::new(window, cx).placeholder("Ov23li…"));
         let client_secret = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Optional")
+                .placeholder(crate::tr("Optional"))
                 .masked(true)
         });
         for e in [&address, &token, &client_id, &client_secret] {
@@ -213,9 +214,9 @@ impl SignInDialog {
 
     fn title(&self) -> &'static str {
         if self.enterprise {
-            "Sign in to GitHub Enterprise"
+            crate::tr("Sign in to GitHub Enterprise")
         } else {
-            "Sign in to GitHub.com"
+            crate::tr("Sign in to GitHub.com")
         }
     }
 
@@ -313,7 +314,7 @@ impl SignInDialog {
                     .find(|(_, action)| *action == SignInAction::RequestBrowserAuthentication)
             })
             .map_or_else(
-                || "Sign in using your browser".to_string(),
+                || crate::tr("Sign in using your browser").to_string(),
                 |(label, _)| label,
             );
         let this = cx.entity();
@@ -335,18 +336,17 @@ impl SignInDialog {
                 .items_start()
                 .gap(SPACING())
                 .when_some(adding, |d, login| {
-                    d.child(div().text_color(t.text_secondary).child(format!(
-                        "You are signed in as @{login}. To add another account, sign in \
+                    d.child(div().text_color(t.text_secondary).child(crate::tr_format!("You are signed in as @{login}. To add another account, sign in \
                              to it in your browser first, or pick it when GitHub asks which \
-                             account to use."
+                             account to use.", "你已以 @{login} 登录。要添加其他账号，请先在浏览器中登录该账号，或在 GitHub 提示时选择该账号。"
                     )))
                 })
                 .child(if browser_first {
-                    "Corvene will open GitHub in your browser. Authorise this app there to \
-                     sign in."
+                    crate::tr("Corvene will open GitHub in your browser. Authorise this app there to \
+                     sign in.")
                 } else {
-                    "Corvene will show you a one-time code and open GitHub in your browser. \
-                     Enter the code there to authorise this app."
+                    crate::tr("Corvene will show you a one-time code and open GitHub in your browser. \
+                     Enter the code there to authorise this app.")
                 })
                 .child(
                     primary_button("sign-in-browser", browser_label, false, cx).on_click({
@@ -359,7 +359,7 @@ impl SignInDialog {
                         .id("sign-in-token-link")
                         .text_color(t.link)
                         .cursor_pointer()
-                        .child("Sign in with a personal access token instead")
+                        .child(crate::tr("Sign in with a personal access token instead"))
                         .on_click({
                             let this = this.clone();
                             move |_, window, cx| {
@@ -375,9 +375,9 @@ impl SignInDialog {
                         .text_color(t.link)
                         .cursor_pointer()
                         .child(if browser_first {
-                            "Use a one-time code instead"
+                            crate::tr("Use a one-time code instead")
                         } else {
-                            "Use the browser flow instead (no code to type)"
+                            crate::tr("Use the browser flow instead (no code to type)")
                         })
                         .on_click({
                             let endpoint = endpoint.clone();
@@ -396,7 +396,7 @@ impl SignInDialog {
                             .id("sign-in-oauth-app-link")
                             .text_color(t.link)
                             .cursor_pointer()
-                            .child("Use a different OAuth app")
+                            .child(crate::tr("Use a different OAuth app"))
                             .on_click(move |_, window, cx| {
                                 this.update(cx, |d, cx| d.show_oauth_app_entry(window, cx))
                             }),
@@ -405,7 +405,7 @@ impl SignInDialog {
                 .into_any_element(),
             Some(AuthenticationStep::Requesting) => div()
                 .text_color(t.text_secondary)
-                .child("Requesting a sign-in code from GitHub…")
+                .child(crate::tr("Requesting a sign-in code from GitHub…"))
                 .into_any_element(),
             Some(AuthenticationStep::DeviceCode {
                 user_code,
@@ -417,7 +417,7 @@ impl SignInDialog {
                     .flex()
                     .flex_col()
                     .gap(SPACING())
-                    .child(format!("Enter this code at {verification_uri} to sign in:"))
+                    .child(crate::tr_format!("Enter this code at {verification_uri} to sign in:", "请在 {verification_uri} 输入此代码以登录"))
                     .child(
                         div().flex().child(
                             div()
@@ -441,7 +441,7 @@ impl SignInDialog {
                             .items_center()
                             .gap(SPACING())
                             .child(
-                                button("sign-in-copy", "Copy code", cx)
+                                button("sign-in-copy", crate::tr("Copy code"), cx)
                                     .child(
                                         octicon(Octicon::Copy, t.secondary_button_text)
                                             .ml(SPACING_HALF()),
@@ -453,7 +453,7 @@ impl SignInDialog {
                                     }),
                             )
                             .child(
-                                button("sign-in-open", "Open GitHub", cx)
+                                button("sign-in-open", crate::tr("Open GitHub"), cx)
                                     .child(
                                         octicon(Octicon::LinkExternal, t.secondary_button_text)
                                             .ml(SPACING_HALF()),
@@ -466,13 +466,13 @@ impl SignInDialog {
                     .child(
                         div()
                             .text_color(t.text_secondary)
-                            .child("Waiting for you to authorise Corvene in the browser…"),
+                            .child(crate::tr("Waiting for you to authorise Corvene in the browser…")),
                     )
                     .into_any_element()
             }
             Some(AuthenticationStep::Verifying) => div()
                 .text_color(t.text_secondary)
-                .child("Signing in…")
+                .child(crate::tr("Signing in…"))
                 .into_any_element(),
             Some(AuthenticationStep::Browser { authorize_url }) => {
                 let url = authorize_url.clone();
@@ -481,11 +481,11 @@ impl SignInDialog {
                     .flex_col()
                     .gap(SPACING())
                     .child(
-                        "Authorise Corvene on the GitHub page that opened in your browser. \
-                         GitHub sends you back here when you are done.",
+                        crate::tr("Authorise Corvene on the GitHub page that opened in your browser. \
+                         GitHub sends you back here when you are done."),
                     )
                     .child(
-                        button("sign-in-open-again", "Open GitHub again", cx)
+                        button("sign-in-open-again", crate::tr("Open GitHub again"), cx)
                             .child(
                                 octicon(Octicon::LinkExternal, t.secondary_button_text)
                                     .ml(SPACING_HALF()),
@@ -495,7 +495,7 @@ impl SignInDialog {
                     .child(
                         div()
                             .text_color(t.text_secondary)
-                            .child("Waiting for GitHub to send the sign-in back to Corvene…"),
+                            .child(crate::tr("Waiting for GitHub to send the sign-in back to Corvene…")),
                     )
                     .into_any_element()
             }
@@ -506,7 +506,7 @@ impl SignInDialog {
                 .gap(SPACING())
                 .child(div().text_color(t.error).child(message))
                 .child(
-                    primary_button("sign-in-retry", "Try again", false, cx).on_click(
+                    primary_button("sign-in-retry", crate::tr("Try again"), false, cx).on_click(
                         move |_, _, cx| {
                             Dispatcher::cancel_sign_in(cx);
                             Dispatcher::begin_sign_in(endpoint.clone(), cx)
@@ -519,7 +519,7 @@ impl SignInDialog {
                             .id("sign-in-error-token-link")
                             .text_color(t.link)
                             .cursor_pointer()
-                            .child("Sign in with a personal access token instead")
+                            .child(crate::tr("Sign in with a personal access token instead"))
                             .on_click({
                                 let this = this.clone();
                                 move |_, window, cx| {
@@ -532,7 +532,7 @@ impl SignInDialog {
                             .id("sign-in-error-oauth-app-link")
                             .text_color(t.link)
                             .cursor_pointer()
-                            .child("Use a different OAuth app")
+                            .child(crate::tr("Use a different OAuth app"))
                             .on_click(move |_, window, cx| {
                                 this.update(cx, |d, cx| d.show_oauth_app_entry(window, cx))
                             }),
@@ -589,7 +589,7 @@ impl Render for SignInDialog {
                                     .text_size(look.font_size)
                                     .line_height(look.font_size * 1.5)
                                     .mb(px(10. / 3.))
-                                    .child("Enterprise address"),
+                                    .child(crate::tr("Enterprise address")),
                             )
                             .child((look.text_box)(
                                 "sign-in-address",
@@ -598,7 +598,7 @@ impl Render for SignInDialog {
                                 cx,
                             )),
                         None => labeled(
-                            "Enterprise address",
+                            crate::tr("Enterprise address"),
                             text_box("sign-in-address", &self.address, None, window, cx),
                             cx,
                         ),
@@ -610,14 +610,14 @@ impl Render for SignInDialog {
                 vec![
                     DialogButton {
                         id: "sign-in-cancel",
-                        label: "Cancel".into(),
+                        label: crate::tr("Cancel").into(),
                         primary: false,
                         disabled: false,
                         on_click: Box::new(close),
                     },
                     DialogButton {
                         id: "sign-in-continue",
-                        label: "Continue".into(),
+                        label: crate::tr("Continue").into(),
                         primary: true,
                         // GHD: an empty address, or a check in progress
                         disabled: address_loading
@@ -634,11 +634,11 @@ impl Render for SignInDialog {
                     .flex_col()
                     .gap(SPACING())
                     .child(
-                        "Create a token with the repo, workflow, read:user and user:email scopes, \
-                         then paste it here.",
+                        crate::tr("Create a token with the repo, workflow, read:user and user:email scopes, \
+                         then paste it here."),
                     )
                     .child(labeled(
-                        "Personal access token",
+                        crate::tr("Personal access token"),
                         password_text_box("sign-in-token", &self.token, window, cx),
                         cx,
                     ))
@@ -653,7 +653,7 @@ impl Render for SignInDialog {
                                 .text_color(t.link)
                                 .cursor_pointer()
                                 .child(
-                                    "Sign in with an OAuth app registered on this server instead",
+                                    crate::tr("Sign in with an OAuth app registered on this server instead"),
                                 )
                                 .on_click(move |_, window, cx| {
                                     this.update(cx, |d, cx| d.show_oauth_app_entry(window, cx))
@@ -664,14 +664,14 @@ impl Render for SignInDialog {
                 vec![
                     DialogButton {
                         id: "sign-in-cancel",
-                        label: "Cancel".into(),
+                        label: crate::tr("Cancel").into(),
                         primary: false,
                         disabled: false,
                         on_click: Box::new(close),
                     },
                     DialogButton {
                         id: "sign-in-submit",
-                        label: "Sign in".into(),
+                        label: crate::tr("Sign in").into(),
                         primary: true,
                         disabled: false,
                         on_click: Box::new(move |_, cx| {
@@ -685,20 +685,19 @@ impl Render for SignInDialog {
                     .flex()
                     .flex_col()
                     .gap(SPACING())
-                    .child(format!(
-                        "Register an OAuth app on {} (Settings › Developer settings › OAuth Apps) \
+                    .child(crate::tr_format!("Register an OAuth app on {} (Settings › Developer settings › OAuth Apps) \
                          with the callback URL {} and Enable Device Flow ticked, then enter its \
-                         client ID. The client secret is only needed for the browser flow.",
+                         client ID. The client secret is only needed for the browser flow.", "在 {} 的 Settings › Developer settings › OAuth Apps 中注册 OAuth 应用，将回调地址设为 {}，勾选 Enable Device Flow，然后输入客户端 ID。仅浏览器登录需要客户端密钥。",
                         self.endpoint(cx).host(),
                         corvene_github::auth::SCHEME_REDIRECT_URI
                     ))
                     .child(labeled(
-                        "Client ID",
+                        crate::tr("Client ID"),
                         text_box("sign-in-client-id", &self.client_id, None, window, cx),
                         cx,
                     ))
                     .child(labeled(
-                        "Client secret",
+                        crate::tr("Client secret"),
                         password_text_box("sign-in-client-secret", &self.client_secret, window, cx),
                         cx,
                     ))
@@ -706,14 +705,14 @@ impl Render for SignInDialog {
                 vec![
                     DialogButton {
                         id: "sign-in-cancel",
-                        label: "Cancel".into(),
+                        label: crate::tr("Cancel").into(),
                         primary: false,
                         disabled: false,
                         on_click: Box::new(close),
                     },
                     DialogButton {
                         id: "sign-in-oauth-app-continue",
-                        label: "Continue".into(),
+                        label: crate::tr("Continue").into(),
                         primary: true,
                         disabled: self.client_id.read(cx).value().trim().is_empty(),
                         on_click: Box::new(move |_, cx| {
@@ -726,7 +725,7 @@ impl Render for SignInDialog {
                 self.authentication_body(cx),
                 vec![DialogButton {
                     id: "sign-in-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(close),

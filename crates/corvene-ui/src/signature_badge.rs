@@ -53,8 +53,8 @@ fn row_icon_for(state: Option<SignatureState>) -> Octicon {
 fn label(state: Option<SignatureState>, loading: bool) -> &'static str {
     match state {
         Some(state) => state.label(),
-        None if loading => "Verifying…",
-        None => "Signed",
+        None if loading => crate::tr("Verifying…"),
+        None => crate::tr("Signed"),
     }
 }
 
@@ -76,7 +76,7 @@ pub(crate) fn tooltip_text(kind: SignatureKind, entry: Option<&SignatureEntry>) 
         Some(SignatureReason::UnknownKey)
             if kind == SignatureKind::Ssh && verdict.is_some_and(|(_, s)| s == Source::Local) =>
         {
-            heading.push_str(": The key is not in gpg.ssh.allowedSignersFile");
+            heading.push_str(crate::tr(": The key is not in gpg.ssh.allowedSignersFile"));
         }
         Some(reason) => heading = format!("{heading}: {}", reason.describe()),
         None => {}
@@ -88,16 +88,20 @@ pub(crate) fn tooltip_text(kind: SignatureKind, entry: Option<&SignatureEntry>) 
         .and_then(|l| l.signer.clone())
         .or_else(|| github.and_then(|g| g.signer_login.as_ref().map(|l| format!("@{l}"))));
     if github.is_some_and(|g| g.was_signed_by_github) {
-        lines.push("Signed by GitHub".into());
+        lines.push(crate::tr("Signed by GitHub").into());
     } else if let Some(signer) = signer {
-        lines.push(format!("Signed by {signer}"));
+        lines.push(crate::tr_format!("Signed by {signer}", "由 {signer} 签名"));
     }
     let key = local
         .and_then(|l| l.key.clone().or_else(|| l.fingerprint.clone()))
         .or_else(|| github.and_then(|g| g.key.clone()));
     match key {
-        Some(key) => lines.push(format!("{} key {key}", kind.label())),
-        None => lines.push(format!("{} signature", kind.label())),
+        Some(key) => lines.push(crate::tr_format!(
+            "{} key {key}",
+            "{} 密钥 {key}",
+            kind.label()
+        )),
+        None => lines.push(crate::tr_format!("{} signature", "{} 签名", kind.label())),
     }
     if let Some(local) = local {
         if let Some(fp) = local
@@ -105,19 +109,26 @@ pub(crate) fn tooltip_text(kind: SignatureKind, entry: Option<&SignatureEntry>) 
             .as_ref()
             .filter(|fp| Some(*fp) != local.key.as_ref())
         {
-            lines.push(format!("Fingerprint {fp}"));
+            lines.push(crate::tr_format!("Fingerprint {fp}", "指纹 {fp}"));
         }
         if let Some(primary) = &local.primary_fingerprint {
-            lines.push(format!("Primary key {primary}"));
+            lines.push(crate::tr_format!(
+                "Primary key {primary}",
+                "主密钥 {primary}"
+            ));
         }
     }
 
     let mut sources = Vec::new();
     if let Some(github) = github {
-        sources.push(format!("GitHub: {}", github.state.label()));
+        sources.push(crate::tr_format!(
+            "GitHub: {}",
+            "GitHub 上为 {}",
+            github.state.label()
+        ));
     }
     if let Some(local) = local {
-        let mut line = format!("This computer: {}", local.state.label());
+        let mut line = crate::tr_format!("This computer: {}", "本机为 {}", local.state.label());
         if let Some(trust) = &local.trust {
             line.push_str(&format!(" (trust {trust})"));
         }

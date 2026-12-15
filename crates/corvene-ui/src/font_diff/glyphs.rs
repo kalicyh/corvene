@@ -398,7 +398,13 @@ impl FontDiffView {
         let counts = |f: GlyphFilter| face.glyphs.iter().filter(|g| f.keeps(g.status)).count();
         let labels: Vec<SharedString> = FILTERS
             .iter()
-            .zip(["All", "Changed", "Added", "Removed", "Unchanged"])
+            .zip([
+                crate::tr("All"),
+                crate::tr("Changed"),
+                crate::tr("Added"),
+                crate::tr("Removed"),
+                crate::tr("Unchanged"),
+            ])
             .map(|(f, l)| format!("{l} {}", counts(*f)).into())
             .collect();
         let filter_ix = FILTERS.iter().position(|f| *f == filter).unwrap_or(0);
@@ -452,7 +458,7 @@ impl FontDiffView {
                 div()
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
-                    .child(format!("{} shown", rows.len())),
+                    .child(crate::tr_format!("{} shown", "已显示 {} 个", rows.len())),
             )
             .children(tile_slider.map(|s| div().w(zpx(110.)).child(Slider::new(&s).horizontal())));
         let grid: AnyElement = if rows.is_empty() {
@@ -463,9 +469,9 @@ impl FontDiffView {
                 .justify_center()
                 .text_color(t.text_secondary)
                 .child(if both && filter == GlyphFilter::Changed {
-                    "No glyph changed."
+                    crate::tr("No glyph changed.")
                 } else {
-                    "No glyphs match."
+                    crate::tr("No glyphs match.")
                 })
                 .into_any_element()
         } else {
@@ -658,7 +664,11 @@ impl FontDiffView {
                                 div()
                                     .text_size(FONT_SIZE_SM())
                                     .text_color(t.text_secondary)
-                                    .child(if side { "After" } else { "Before" }),
+                                    .child(if side {
+                                        crate::tr("After")
+                                    } else {
+                                        crate::tr("Before")
+                                    }),
                             )
                     }))
                     .into_any_element(),
@@ -718,7 +728,7 @@ impl FontDiffView {
                     .child(
                         div()
                             .id("font-inspector-close")
-                            .a11y_button("Close")
+                            .a11y_button(crate::tr("Close"))
                             .cursor_pointer()
                             .child(crate::icons::octicon(
                                 crate::icons::Octicon::X,
@@ -748,9 +758,13 @@ impl FontDiffView {
                 let view = view.clone();
                 d.child(segmented(
                     "font-inspector-compare",
-                    ["Overlay", "Side by side", "Flip"]
-                        .map(SharedString::from)
-                        .to_vec(),
+                    [
+                        crate::tr("Overlay"),
+                        crate::tr("Side by side"),
+                        crate::tr("Flip"),
+                    ]
+                    .map(SharedString::from)
+                    .to_vec(),
                     compare_ix,
                     move |i, _, cx| {
                         view.update(cx, |v, cx| {
@@ -769,8 +783,9 @@ impl FontDiffView {
                     div()
                         .text_size(FONT_SIZE_SM())
                         .text_color(t.text_secondary)
-                        .child(format!(
+                        .child(crate::tr_format!(
                             "Showing {} · press Space to flip",
+                            "正在显示 {} · 按空格键切换",
                             if flipped { "before" } else { "after" }
                         )),
                 )
@@ -783,7 +798,7 @@ impl FontDiffView {
                     .child(crate::widgets::checkbox_row(
                         "font-inspector-points",
                         points,
-                        "Points",
+                        crate::tr("Points"),
                         {
                             let view = view.clone();
                             move |on, _, cx| {
@@ -799,7 +814,7 @@ impl FontDiffView {
                     .child(crate::widgets::checkbox_row(
                         "font-inspector-metrics",
                         metrics,
-                        "Metrics",
+                        crate::tr("Metrics"),
                         {
                             let view = view.clone();
                             move |on, _, cx| {
@@ -813,7 +828,7 @@ impl FontDiffView {
                         cx,
                     )),
             )
-            .child(super::overview::section("Glyph", &t))
+            .child(super::overview::section(crate::tr("Glyph"), &t))
             .child(super::overview::field_grid(
                 "font-glyph-fields",
                 &details,
@@ -821,14 +836,15 @@ impl FontDiffView {
                 &t,
             ))
             .when(!used_by.is_empty(), |d| {
-                d.child(super::overview::section("Used by", &t)).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(zpx(2.))
-                        .text_size(FONT_SIZE_SM())
-                        .children(used_by),
-                )
+                d.child(super::overview::section(crate::tr("Used by"), &t))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(zpx(2.))
+                            .text_size(FONT_SIZE_SM())
+                            .children(used_by),
+                    )
             })
             .into_any_element()
     }
@@ -868,7 +884,7 @@ impl FontDiffView {
                 let lines: Vec<(f32, &'static str)> = [
                     Some((0., "baseline")),
                     vm.x_height.map(|v| (v, "x-height")),
-                    vm.cap_height.map(|v| (v, "cap height")),
+                    vm.cap_height.map(|v| (v, crate::tr("cap height"))),
                     Some((vm.ascender, "ascender")),
                     Some((vm.descender, "descender")),
                 ]
@@ -1000,10 +1016,10 @@ fn glyph_fields(face: &FaceDiff, row: &GlyphRow) -> Vec<Field> {
                 .join(" + ")
         };
         let mut out = vec![
-            ("Name".to_string(), g.name.clone()),
-            ("Glyph id".to_string(), gid?.to_string()),
+            (crate::tr("Name").to_string(), g.name.clone()),
+            (crate::tr("Glyph id").to_string(), gid?.to_string()),
             (
-                "Code points".to_string(),
+                crate::tr("Code points").to_string(),
                 if g.codepoints.is_empty() {
                     "none".to_string()
                 } else {
@@ -1014,22 +1030,28 @@ fn glyph_fields(face: &FaceDiff, row: &GlyphRow) -> Vec<Field> {
                         .join(" ")
                 },
             ),
-            ("Advance width".to_string(), format!("{}", g.advance)),
-            ("Left side bearing".to_string(), format!("{}", g.lsb)),
             (
-                "Bounds".to_string(),
+                crate::tr("Advance width").to_string(),
+                format!("{}", g.advance),
+            ),
+            (
+                crate::tr("Left side bearing").to_string(),
+                format!("{}", g.lsb),
+            ),
+            (
+                crate::tr("Bounds").to_string(),
                 g.bounds
                     .map(|b| format!("{} {} → {} {}", b[0], b[1], b[2], b[3]))
                     .unwrap_or_else(|| "empty".to_string()),
             ),
-            ("Contours".to_string(), g.contours.to_string()),
-            ("Points".to_string(), g.points.to_string()),
+            (crate::tr("Contours").to_string(), g.contours.to_string()),
+            (crate::tr("Points").to_string(), g.points.to_string()),
         ];
         if !g.components.is_empty() {
-            out.push(("Components".to_string(), names(&g.components)));
+            out.push((crate::tr("Components").to_string(), names(&g.components)));
         }
         if g.color {
-            out.push(("Colour".to_string(), "COLR layers".to_string()));
+            out.push((crate::tr("Colour").to_string(), "COLR layers".to_string()));
         }
         Some(out)
     };
@@ -1066,7 +1088,7 @@ fn used_by(face: &FaceDiff, row: &GlyphRow) -> Vec<AnyElement> {
             let what = match (o, n) {
                 (true, true) => "",
                 (false, true) => " (new)",
-                _ => " (no longer)",
+                _ => crate::tr(" (no longer)"),
             };
             out.push(
                 div()

@@ -40,11 +40,29 @@ pub fn header(data: &Data, t: &GhdTheme) -> Div {
         .text_color(t.text_secondary)
         .child(div().flex_none().w(relative(KEY_SHARE)).child("Key"))
         .when(both, |d| {
-            d.child(div().flex_1().min_w_0().px(zpx(6.)).child("Before"))
-                .child(div().flex_1().min_w_0().px(zpx(6.)).child("After"))
+            d.child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .px(zpx(6.))
+                    .child(crate::tr("Before")),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .px(zpx(6.))
+                    .child(crate::tr("After")),
+            )
         })
         .when(!both, |d| {
-            d.child(div().flex_1().min_w_0().px(zpx(6.)).child("Value"))
+            d.child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .px(zpx(6.))
+                    .child(crate::tr("Value")),
+            )
         })
 }
 
@@ -78,7 +96,7 @@ impl Rows {
         match self.items.get(ix) {
             Some(MetaItem::Section { title, changed }) => {
                 let title = if title.is_empty() {
-                    "File".to_string()
+                    crate::tr("File").to_string()
                 } else {
                     title.clone()
                 };
@@ -99,8 +117,9 @@ impl Rows {
                             div()
                                 .text_size(FONT_SIZE_SM())
                                 .text_color(t.color_modified)
-                                .child(format!(
+                                .child(crate::tr_format!(
                                     "{} changed",
+                                    "{} 项已更改",
                                     crate::format::format_count(*changed as u64)
                                 )),
                         )
@@ -149,7 +168,7 @@ impl Rows {
                     d.ghd_tooltip(clip(&text)).child(
                         div()
                             .id(("tensor-meta-copy", e * 2 + side))
-                            .icon_button_label("Copy value")
+                            .icon_button_label(crate::tr("Copy value"))
                             .absolute()
                             .right(zpx(2.))
                             .top(zpx(2.))

@@ -133,7 +133,7 @@ impl PullRequestReviewList {
     fn header(&self, id: u64, review: &ListSnapshot, cx: &Context<Self>) -> Div {
         let t = cx.ghd();
         let busy = review.busy_loading;
-        let refresh = header_button("review-refresh", "Refresh the pull request", cx)
+        let refresh = header_button("review-refresh", crate::tr("Refresh the pull request"), cx)
             .child(if busy {
                 spin(
                     octicon(Octicon::SyncClockwise, t.text),
@@ -145,11 +145,11 @@ impl PullRequestReviewList {
             })
             .on_click(move |_, _, cx| Dispatcher::refresh_pull_request_review(id, cx))
             .into_any_element();
-        let open = header_button("review-open-github", "View on GitHub", cx)
+        let open = header_button("review-open-github", crate::tr("View on GitHub"), cx)
             .child(octicon(Octicon::LinkExternal, t.text))
             .on_click(move |_, _, cx| Dispatcher::open_pull_request_review_on_github(id, cx))
             .into_any_element();
-        let close = header_button("review-close", "Close the review", cx)
+        let close = header_button("review-close", crate::tr("Close the review"), cx)
             .child(octicon(Octicon::X, t.text))
             .on_click(move |_, _, cx| Dispatcher::close_pull_request_review(id, cx))
             .into_any_element();
@@ -173,16 +173,20 @@ impl PullRequestReviewList {
         let unresolved = review.unresolved;
         let mut text = String::new();
         if pending > 0 {
-            text.push_str(&format!(
+            text.push_str(&crate::tr_format!(
                 "{pending} pending comment{}",
-                if pending == 1 { "" } else { "s" }
+                "{pending} 条待提交的评论{}",
+                crate::plural_suffix(pending != 1)
             ));
         }
         if unresolved > 0 {
             if !text.is_empty() {
                 text.push_str(" • ");
             }
-            text.push_str(&format!("{unresolved} unresolved",));
+            text.push_str(&crate::tr_format!(
+                "{unresolved} unresolved",
+                "{unresolved} 项未解决",
+            ));
         }
         let disabled = review.signed_out || review.busy.is_some();
         div()
@@ -220,9 +224,9 @@ impl PullRequestReviewList {
                 primary_button(
                     "review-changes",
                     if pending > 0 {
-                        format!("Review changes… ({pending})")
+                        crate::tr_format!("Review changes… ({pending})", "审查更改…（{pending}）")
                     } else {
-                        "Review changes…".to_string()
+                        crate::tr("Review changes…").to_string()
                     },
                     disabled,
                     cx,
@@ -262,7 +266,8 @@ impl Render for PullRequestReviewList {
         let selection = review.selection.clone();
         let focus = self.focus.clone();
         let body: AnyElement = if review.preparing && files.is_empty() {
-            github_list::loading("the pull request", "review-spin", &t).into_any_element()
+            github_list::loading(crate::tr("the pull request"), "review-spin", &t)
+                .into_any_element()
         } else if let Some(message) = review.prepare_error.clone().filter(|_| files.is_empty()) {
             github_list::error(
                 message,
@@ -301,7 +306,7 @@ impl Render for PullRequestReviewList {
                         if ix == 0 {
                             return div()
                                 .id("review-overview-row")
-                                .a11y_row("Overview".to_string(), is_selected)
+                                .a11y_row(crate::tr("Overview").to_string(), is_selected)
                                 .h(row_height())
                                 .w_full()
                                 .flex()
@@ -325,7 +330,7 @@ impl Render for PullRequestReviewList {
                                         .min_w_0()
                                         .truncate()
                                         .font_weight(FontWeight::SEMIBOLD)
-                                        .child("Overview"),
+                                        .child(crate::tr("Overview")),
                                 )
                                 .into_any_element();
                         }

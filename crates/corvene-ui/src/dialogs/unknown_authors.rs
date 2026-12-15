@@ -34,9 +34,10 @@ impl Render for UnknownAuthorsDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let close = |_: &mut Window, cx: &mut App| Dispatcher::close_popup(cx);
         let content = if self.usernames.len() > MAX_AUTHORS_TO_LIST {
-            div().child(format!(
+            div().child(crate::tr_format!(
                 "{} users weren't found and won't be added as co-authors of this commit. Are \
                  you sure you want to commit?",
+                "有 {0} 个用户未找到，因此不会作为此提交的共同作者添加。确定要提交吗？",
                 self.usernames.len()
             ))
         } else {
@@ -44,10 +45,10 @@ impl Render for UnknownAuthorsDialog {
                 .flex()
                 .flex_col()
                 .gap(SPACING())
-                .child(
+                .child(crate::tr(
                     "These users weren't found and won't be added as co-authors of this commit. \
                      Are you sure you want to commit?",
-                )
+                ))
                 .child(
                     div()
                         .flex()
@@ -68,7 +69,7 @@ impl Render for UnknownAuthorsDialog {
                 destructive: true,
                 cancel: GroupButtonSpec {
                     id: "unknown-authors-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

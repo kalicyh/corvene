@@ -349,9 +349,13 @@ impl Dispatcher {
                             Self::install_update(cx);
                         }
                     }
-                    Err(err) => {
-                        Self::update_failed(nonce, user_initiated, "download the update", err, cx)
-                    }
+                    Err(err) => Self::update_failed(
+                        nonce,
+                        user_initiated,
+                        crate::i18n::tr("download the update"),
+                        err,
+                        cx,
+                    ),
                 }
             },
         );
@@ -389,8 +393,11 @@ impl Dispatcher {
             .bool(crate::flags::ids::QUIET_BACKGROUND_UPDATE_ERRORS);
         if user_initiated || !quiet {
             Self::show_error(
-                "Could not check for updates",
-                format!("Corvene could not {what}: {err}"),
+                crate::i18n::tr("Could not check for updates"),
+                crate::tr_format!(
+                    "Corvene could not {what}: {err}",
+                    "Corvene 无法{what}。{err}"
+                ),
                 cx,
             );
         }
@@ -440,13 +447,13 @@ impl Dispatcher {
         // the running `.app` (Linux: `$APPIMAGE`)
         let Some(bundle) = updater::install_target() else {
             Self::show_error(
-                "Could not install the update",
+                crate::i18n::tr("Could not install the update"),
                 if cfg!(target_os = "macos") {
-                    "Corvene is not running from an app bundle."
+                    crate::i18n::tr("Corvene is not running from an app bundle.")
                 } else if cfg!(windows) {
-                    "Corvene was not installed with its installer."
+                    crate::i18n::tr("Corvene was not installed with its installer.")
                 } else {
-                    "Corvene is not running from an AppImage."
+                    crate::i18n::tr("Corvene is not running from an AppImage.")
                 },
                 cx,
             );
@@ -481,9 +488,10 @@ impl Dispatcher {
                         cx.notify();
                     });
                     Self::show_error(
-                        "Could not install the update",
-                        format!(
+                        crate::i18n::tr("Could not install the update"),
+                        crate::tr_format!(
                             "{err}\n\nDownload the release from {} and replace {} by hand.",
+                            "{err}\n\n请从 {} 下载版本并手动替换 {}。",
                             crate::release_notes::RELEASE_NOTES_URL,
                             if cfg!(target_os = "macos") {
                                 "Corvene.app"

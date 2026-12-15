@@ -131,7 +131,9 @@ fn copy_text(row: &CompiledRow) -> String {
         out.push_str(&format!(" ({})", row.detail));
     }
     match (row.old_size, row.new_size) {
-        (Some(a), Some(b)) if a != b => out.push_str(&format!(", {a} → {b} bytes")),
+        (Some(a), Some(b)) if a != b => {
+            out.push_str(&crate::tr_format!(", {a} → {b} bytes", "，{a} → {b} 字节"))
+        }
         _ => {}
     }
     out
@@ -285,10 +287,10 @@ impl CompiledDiffView {
             return filter.clone();
         }
         let placeholder = match self.data.family {
-            CompiledFamily::Native => "Filter symbols and sections",
-            CompiledFamily::JavaClass => "Filter fields and methods",
-            CompiledFamily::PythonBytecode => "Filter code objects",
-            CompiledFamily::WebAssembly => "Filter imports, exports, functions",
+            CompiledFamily::Native => crate::tr("Filter symbols and sections"),
+            CompiledFamily::JavaClass => crate::tr("Filter fields and methods"),
+            CompiledFamily::PythonBytecode => crate::tr("Filter code objects"),
+            CompiledFamily::WebAssembly => crate::tr("Filter imports, exports, functions"),
         };
         let filter = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         cx.subscribe(&filter, |this, input, ev: &InputEvent, cx| {
@@ -374,7 +376,10 @@ impl Rows {
                     .iter()
                     .filter(|f| f.status() != CompiledStatus::Unchanged)
                     .count();
-                ("Header".into(), vec![(CompiledStatus::Changed, changed)])
+                (
+                    crate::tr("Header").into(),
+                    vec![(CompiledStatus::Changed, changed)],
+                )
             }
             Section::Group(gix) => {
                 let group = &self.data.groups[gix];
@@ -424,14 +429,14 @@ impl Rows {
                     .text_size(FONT_SIZE_SM())
                     .font_weight(FontWeight::NORMAL)
                     .text_color(t.text_secondary)
-                    .child("no changes")
+                    .child(crate::tr("no changes"))
                     .into_any_element(),
             );
         }
         let label = if collapsed {
-            format!("Expand {title}")
+            crate::tr_format!("Expand {title}", "展开 {title}")
         } else {
-            format!("Collapse {title}")
+            crate::tr_format!("Collapse {title}", "折叠 {title}")
         };
         div()
             .id(id)
@@ -673,7 +678,9 @@ impl Rows {
             .ghd_tooltip(row.name.clone());
         let detail = (!row.detail.is_empty() || row.old_detail.is_some()).then(|| {
             let text = match &row.old_detail {
-                Some(old) if old.is_empty() => format!("{} (was none)", row.detail),
+                Some(old) if old.is_empty() => {
+                    crate::tr_format!("{} (was none)", "{}（之前没有）", row.detail)
+                }
                 Some(old) => format!("{old} → {}", row.detail),
                 None => row.detail.clone(),
             };
@@ -730,10 +737,10 @@ impl Rows {
                     let copy = copy.clone();
                     let name = name_copy.clone();
                     let items = vec![
-                        MenuItem::new("Copy name", move |_, cx| {
+                        MenuItem::new(crate::tr("Copy name"), move |_, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(name.clone()));
                         }),
-                        MenuItem::new("Copy change", move |_, cx| {
+                        MenuItem::new(crate::tr("Copy change"), move |_, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
                         }),
                     ];
@@ -757,7 +764,11 @@ impl Rows {
             .border_color(t.diff_border)
             .text_size(FONT_SIZE_SM())
             .text_color(t.text_secondary)
-            .child(format!("{} more unchanged not listed", count(n)))
+            .child(crate::tr_format!(
+                "{} more unchanged not listed",
+                "另有 {} 个未更改项未列出",
+                count(n)
+            ))
             .into_any_element()
     }
 }
@@ -822,7 +833,7 @@ impl CompiledDiffView {
         let toggle = any_unchanged.then(|| {
             div()
                 .id("compiled-show-unchanged")
-                .a11y_button("Show unchanged")
+                .a11y_button(crate::tr("Show unchanged"))
                 .flex_none()
                 .h(zpx(22.))
                 .px(SPACING_HALF())
@@ -842,11 +853,11 @@ impl CompiledDiffView {
                         .text_color(t.text)
                         .hover(|d| d.bg(t.box_hover_background))
                 })
-                .child("Show unchanged")
+                .child(crate::tr("Show unchanged"))
                 .ghd_tooltip(if show {
-                    "List only what changed"
+                    crate::tr("List only what changed")
                 } else {
-                    "List the parts that did not change too"
+                    crate::tr("List the parts that did not change too")
                 })
                 .control_focus(cx)
                 .on_click(move |_, _, cx| {
@@ -858,7 +869,7 @@ impl CompiledDiffView {
             (Some(a), Some(b)) if a != b => format!("{a} → {b}"),
             (_, Some(b)) => b.clone(),
             (Some(a), None) => a.clone(),
-            (None, None) => "Compiled file".into(),
+            (None, None) => crate::tr("Compiled file").into(),
         };
         div()
             .flex_none()
@@ -927,9 +938,9 @@ impl Render for CompiledDiffView {
         let body = if self.rows.is_empty() {
             self.empty(
                 if filtering {
-                    "Nothing matches the filter."
+                    crate::tr("Nothing matches the filter.")
                 } else {
-                    "The file could not be compared."
+                    crate::tr("The file could not be compared.")
                 },
                 cx,
             )

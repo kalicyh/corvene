@@ -68,10 +68,9 @@ impl PushProtectionErrorDialog {
                     )
                     .child({
                         // GHD `CopyButton`
-                        let button =
-                            self.copy_buttons.get(&sha).cloned().unwrap_or_else(|| {
-                                CopyButton::new(sha.clone(), "Copy the full SHA")
-                            });
+                        let button = self.copy_buttons.get(&sha).cloned().unwrap_or_else(|| {
+                            CopyButton::new(sha.clone(), crate::tr("Copy the full SHA"))
+                        });
                         let entity = cx.entity().downgrade();
                         let clicked = button.clone();
                         copy_button_element(
@@ -98,9 +97,11 @@ impl PushProtectionErrorDialog {
                         )
                     }),
             )
-            .child(div().flex_1().min_w_0().truncate().child(format!(
+            .child(div().flex_1().min_w_0().truncate().child(crate::tr_format!(
                 "{} at line {}",
-                location.path, location.line_number
+                "{}，第 {} 行",
+                location.path,
+                location.line_number
             )))
             .into_any_element()
     }
@@ -110,7 +111,7 @@ impl PushProtectionErrorDialog {
         let id = SharedString::from(format!("bypass-{}", secret.id));
         if secret.requires_approval {
             let url = secret.bypass_url.clone();
-            return link_button(id, "Bypass", cx)
+            return link_button(id, crate::tr("Bypass"), cx)
                 .on_click(move |_, _, cx| corvene_core::Dispatcher::open_url(&url, cx))
                 .into_any_element();
         }
@@ -120,7 +121,7 @@ impl PushProtectionErrorDialog {
                 .flex_row()
                 .items_center()
                 .gap(SPACING_HALF())
-                .child("Bypassed")
+                .child(crate::tr("Bypassed"))
                 .child(octicon(Octicon::Check, c(primer::GREEN_500)))
                 .into_any_element();
         }
@@ -130,7 +131,7 @@ impl PushProtectionErrorDialog {
             self.secrets.clone(),
             self.bypassed.clone(),
         );
-        link_button(id, "Bypass", cx)
+        link_button(id, crate::tr("Bypass"), cx)
             .on_click(move |_, _, cx| {
                 Dispatcher::show_popup(
                     Popup::BypassPushProtection {
@@ -219,9 +220,9 @@ impl Render for PushProtectionErrorDialog {
                                         .px(SPACING_HALF())
                                         .cursor_pointer()
                                         .ghd_tooltip(if expanded {
-                                            "Show Less Locations"
+                                            crate::tr("Show Less Locations")
                                         } else {
-                                            "Show More locations"
+                                            crate::tr("Show More locations")
                                         })
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             if !this.expanded.remove(&toggle_id) {
@@ -253,17 +254,17 @@ impl Render for PushProtectionErrorDialog {
             .child(paragraph(vec![
                 docs(
                     "secret-scanning-docs",
-                    "Secret Scanning",
+                    crate::tr("Secret Scanning"),
                     "https://docs.github.com/code-security/secret-scanning/protecting-pushes-with-secret-scanning",
                     cx,
                 ),
-                " found secret(s) in the commit(s) you attempted to push.".into(),
+                crate::tr(" found secret(s) in the commit(s) you attempted to push.").into(),
             ]))
             .child(paragraph(vec![
-                "Allowing secrets risks exposure. Consider ".into(),
+                crate::tr("Allowing secrets risks exposure. Consider ").into(),
                 docs(
                     "secret-remediation-docs",
-                    "removing the secret from your commit and commit history.",
+                    crate::tr("removing the secret from your commit and commit history."),
                     "https://docs.github.com/code-security/secret-scanning/working-with-secret-scanning-and-push-protection/working-with-push-protection-in-the-github-ui#resolving-a-blocked-commit",
                     cx,
                 ),
@@ -272,12 +273,12 @@ impl Render for PushProtectionErrorDialog {
                 div()
                     .flex()
                     .flex_col()
-                    .child("Exposing this secret can allow someone to:")
-                    .child(bullet("Verify the identity of the secret(s)"))
-                    .child(bullet("Know which resources the secret(s) can access"))
-                    .child(bullet("Act on behalf of the secret's owner"))
+                    .child(crate::tr("Exposing this secret can allow someone to:"))
+                    .child(bullet(crate::tr("Verify the identity of the secret(s)")))
+                    .child(bullet(crate::tr("Know which resources the secret(s) can access")))
+                    .child(bullet(crate::tr("Act on behalf of the secret's owner")))
                     .child(bullet(
-                        "Push the secret(s) to this repository without being blocked",
+                        crate::tr("Push the secret(s) to this repository without being blocked"),
                     )),
             )
             .child(
@@ -302,7 +303,7 @@ impl Render for PushProtectionErrorDialog {
             content,
             vec![DialogButton {
                 id: "push-protection-ok",
-                label: "OK".into(),
+                label: crate::tr("OK").into(),
                 primary: true,
                 disabled: false,
                 on_click: Box::new(close),
@@ -347,20 +348,24 @@ impl Render for BypassPushProtectionDialog {
             (
                 BypassReason::UsedInTests,
                 "bypass-reason-tests",
-                "It's used in tests",
-                "The secret poses no risk. If anyone finds it, they cannot do any damage or gain access to sensitive information.",
+                crate::tr("It's used in tests"),
+                crate::tr(
+                    "The secret poses no risk. If anyone finds it, they cannot do any damage or gain access to sensitive information.",
+                ),
             ),
             (
                 BypassReason::FalsePositive,
                 "bypass-reason-false-positive",
-                "It's a false positive",
-                "The detected string is not a secret",
+                crate::tr("It's a false positive"),
+                crate::tr("The detected string is not a secret"),
             ),
             (
                 BypassReason::WillFixLater,
                 "bypass-reason-later",
-                "I'll fix it later",
-                "The secret is real, I understand the risk, and I will need to revoke it. This will open a security alert and notify admins of this repository.",
+                crate::tr("I'll fix it later"),
+                crate::tr(
+                    "The secret is real, I understand the risk, and I will need to revoke it. This will open a security alert and notify admins of this repository.",
+                ),
             ),
         ];
         let count = items.len();
@@ -369,8 +374,9 @@ impl Render for BypassPushProtectionDialog {
                 .w(crate::theme::fit_width(440.))
                 .flex()
                 .flex_col()
-                .child(div().mb(SPACING()).child(format!(
+                .child(div().mb(SPACING()).child(crate::tr_format!(
                     "Why are you bypassing this {}?",
+                    "为什么要绕过 {0} 的推送保护？",
                     self.secret.description
                 )))
                 .children(items.into_iter().enumerate().map(
@@ -404,13 +410,13 @@ impl Render for BypassPushProtectionDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "bypass-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "bypass-ok",
-                    label: "Allow me to expose this secret".into(),
+                    label: crate::tr("Allow me to expose this secret").into(),
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::bypass_push_protection(

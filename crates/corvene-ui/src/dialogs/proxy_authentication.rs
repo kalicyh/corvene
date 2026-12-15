@@ -22,11 +22,11 @@ use crate::widgets::{Inline, code_ref, labeled, paragraph, password_text_box, te
 /// Where the password is kept, as the platform calls it.
 fn keychain_name() -> &'static str {
     if cfg!(target_os = "macos") {
-        "your keychain"
+        crate::tr("your keychain")
     } else if cfg!(windows) {
-        "Windows Credential Manager"
+        crate::tr("Windows Credential Manager")
     } else {
-        "your keyring"
+        crate::tr("your keyring")
     }
 }
 
@@ -92,33 +92,36 @@ impl Render for ProxyAuthenticationDialog {
             }
         };
         let ok_label = match self.retry {
-            ProxyRetry::None => "Save",
-            _ => "Save and Retry",
+            ProxyRetry::None => crate::tr("Save"),
+            _ => crate::tr("Save and Retry"),
         };
         let what = if self.server {
-            "The server "
+            crate::tr("The server ")
         } else {
-            "The proxy server "
+            crate::tr("The proxy server ")
         };
         let intro: Vec<Inline> = if self.rejected {
             vec![
                 what.into(),
                 code_ref(self.proxy.clone(), cx).into_any_element().into(),
-                " did not accept the username and password. Please enter them again.".into(),
+                crate::tr(" did not accept the username and password. Please enter them again.")
+                    .into(),
             ]
         } else if self.server {
             vec![
                 what.into(),
                 code_ref(self.proxy.clone(), cx).into_any_element().into(),
-                " asks for a username and password of its own before it lets requests through \
-                 to GitHub."
-                    .into(),
+                crate::tr(
+                    " asks for a username and password of its own before it lets requests through \
+                 to GitHub.",
+                )
+                .into(),
             ]
         } else {
             vec![
                 what.into(),
                 code_ref(self.proxy.clone(), cx).into_any_element().into(),
-                " requires a username and password.".into(),
+                crate::tr(" requires a username and password.").into(),
             ]
         };
         // `dialog#generic-git-auth { width: 450px }` sizes the box
@@ -128,19 +131,20 @@ impl Render for ProxyAuthenticationDialog {
             .gap(SPACING())
             .child(paragraph(intro))
             .child(labeled(
-                "Username",
+                crate::tr("Username"),
                 text_box("proxy-username", &self.username, None, window, cx),
                 cx,
             ))
             .child(labeled(
-                "Password",
+                crate::tr("Password"),
                 password_text_box("proxy-password", &self.password, window, cx),
                 cx,
             ))
             .child(paragraph(vec![
-                format!(
+                crate::tr_format!(
                     "They are saved in {} and used for Git and for Corvene's connections to \
                      GitHub.",
+                    "将保存在{}中，用于 Git 及 Corvene 到 GitHub 的连接。",
                     keychain_name()
                 )
                 .into(),
@@ -156,7 +160,7 @@ impl Render for ProxyAuthenticationDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "proxy-auth-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close.clone()),
                 },

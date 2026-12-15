@@ -141,8 +141,10 @@ impl Dispatcher {
             ),
             // a stash needs a branch to belong to
             None => Self::show_error(
-                "Could not start bisecting",
-                "Bisecting checks out other commits. Commit or discard your changes first.",
+                crate::i18n::tr("Could not start bisecting"),
+                crate::i18n::tr(
+                    "Bisecting checks out other commits. Commit or discard your changes first.",
+                ),
                 cx,
             ),
         }
@@ -170,7 +172,7 @@ impl Dispatcher {
         };
         Self::run_history_op_then(
             id,
-            "Could not start bisecting",
+            crate::i18n::tr("Could not start bisecting"),
             move |git, workdir| {
                 if stash && let Some(branch) = branch.as_deref() {
                     corvene_git::create_desktop_stash(git.clone(), &workdir, branch, guard)?;
@@ -193,7 +195,7 @@ impl Dispatcher {
     pub fn bisect_mark(id: u64, verdict: BisectVerdict, sha: Option<String>, cx: &mut dyn Host) {
         Self::run_history_op_then(
             id,
-            "Could not mark the commit",
+            crate::i18n::tr("Could not mark the commit"),
             move |git, workdir| corvene_git::bisect_mark(git, &workdir, verdict, sha.as_deref()),
             move |cx| {
                 Self::state(cx).update(cx, |s, _| s.repo_state_mut(id).bisect_reveal = true);
@@ -206,7 +208,7 @@ impl Dispatcher {
     pub fn stop_bisect(id: u64, cx: &mut dyn Host) {
         Self::run_history_op(
             id,
-            "Could not stop bisecting",
+            crate::i18n::tr("Could not stop bisecting"),
             |git, workdir| corvene_git::bisect_reset(git, &workdir),
             cx,
         );

@@ -254,7 +254,7 @@ impl Dispatcher {
             move || corvene_git::add_embedded_repositories(git, &workdir, &repositories),
             move |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not add the repository", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not add the repository"), &err, cx);
                 }
                 Self::refresh_repository(id, cx);
             },
@@ -274,7 +274,11 @@ impl Dispatcher {
             move || corvene_git::track_in_lfs(git, &workdir, &patterns, &files),
             move |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not track the files in Git LFS", &err, cx);
+                    Self::show_error(
+                        crate::i18n::tr("Could not track the files in Git LFS"),
+                        &err,
+                        cx,
+                    );
                 }
                 Self::refresh_repository(id, cx);
             },
@@ -299,7 +303,7 @@ impl Dispatcher {
             move || corvene_git::ignore_and_untrack(git, &workdir, &files, untrack, skip_existing),
             move |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not update .gitignore", &err, cx);
+                    Self::show_error(crate::i18n::tr("Could not update .gitignore"), &err, cx);
                 }
                 Self::refresh_repository(id, cx);
             },

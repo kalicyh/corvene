@@ -25,13 +25,17 @@ pub type MenuAction = Rc<dyn Fn(&mut Window, &mut App)>;
 pub const IS_MAC: bool = cfg!(target_os = "macos");
 
 /// GHD `__DARWIN__ ? mac : other`.
-pub const fn mac_or(mac: &'static str, other: &'static str) -> &'static str {
+pub fn mac_or(mac: &'static str, other: &'static str) -> &'static str {
+    crate::tr(platform_label(mac, other))
+}
+
+pub(crate) const fn platform_label(mac: &'static str, other: &'static str) -> &'static str {
     if IS_MAC { mac } else { other }
 }
 
 /// Shared labels, as exported by GHD `app/src/ui/lib/context-menu.ts`.
 pub mod labels {
-    use super::mac_or;
+    use super::platform_label as mac_or;
 
     /// `CopyFilePathLabel`
     pub const COPY_FILE_PATH: &str = mac_or("Copy File Path", "Copy file path");
@@ -62,7 +66,7 @@ pub mod labels {
     /// `Open in ${externalEditorLabel}` (the same pattern on every platform;
     /// the editor name is lower case only for the generic fallback).
     pub fn open_in(app: &str) -> String {
-        format!("Open in {app}")
+        crate::tr_format!("Open in {app}", "在 {app} 中打开")
     }
 }
 

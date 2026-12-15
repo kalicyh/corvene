@@ -682,8 +682,9 @@ impl SelectedCommitView {
                         .flex()
                         .flex_row()
                         .on_hover(highlight(shas_in_diff))
-                        .child(format!(
+                        .child(crate::tr_format!(
                             "Showing changes from {in_diff} {}",
+                            "显示 {in_diff} 个{}的更改",
                             if in_diff == 1 { "commit" } else { "commits" }
                         ))
                         .when_some(totals, |d, (added, deleted)| {
@@ -726,8 +727,9 @@ impl SelectedCommitView {
                             .child(
                                 link_button(
                                     "commits-not-in-diff",
-                                    format!(
+                                    crate::tr_format!(
                                         "{not_in_diff} unreachable {}",
+                                        "{not_in_diff} 个不可达的{}",
                                         if not_in_diff == 1 {
                                             "commit"
                                         } else {
@@ -749,7 +751,7 @@ impl SelectedCommitView {
                                     )
                                 }),
                             )
-                            .child("not included."),
+                            .child(crate::tr("not included.")),
                     )
                 })
                 .into_any_element(),
@@ -847,7 +849,7 @@ impl SelectedCommitView {
         );
         let empty = commit.summary.is_empty();
         let title = if empty {
-            "Empty commit message".to_string()
+            crate::tr("Empty commit message").to_string()
         } else {
             commit.summary.clone()
         };
@@ -895,11 +897,11 @@ impl SelectedCommitView {
                             div()
                                 .id("commit-summary-expander")
                                 .a11y_button(if expanded {
-                                    "Collapse commit details"
+                                    crate::tr("Collapse commit details")
                                 } else {
-                                    "Expand commit details"
+                                    crate::tr("Expand commit details")
                                 })
-                                .ghd_tooltip(if expanded { "Collapse" } else { "Expand" })
+                                .ghd_tooltip(if expanded { crate::tr("Collapse") } else { crate::tr("Expand") })
                                 .ml(SPACING())
                                 .flex_none()
                                 // a `<button>` at `line-height: normal`: its
@@ -1039,7 +1041,7 @@ impl SelectedCommitView {
                                                 Some(url) => div().pl(SPACING_HALF()).child(
                                                     link_button("commit-sha-link", label, cx)
                                                         .text_size(FONT_SIZE_SM())
-                                                        .ghd_tooltip("View on GitHub")
+                                                        .ghd_tooltip(crate::tr("View on GitHub"))
                                                         .on_click(move |_, _, cx| {
                                                             Dispatcher::open_url(&url, cx)
                                                         }),
@@ -1057,7 +1059,7 @@ impl SelectedCommitView {
                                                 .unwrap_or_else(|| {
                                                     crate::copy_button::CopyButton::new(
                                                         commit.sha.clone(),
-                                                        "Copy the full SHA",
+                                                        crate::tr("Copy the full SHA"),
                                                     )
                                                 });
                                             let entity = cx.entity().downgrade();
@@ -1130,8 +1132,7 @@ impl SelectedCommitView {
                                                     .pr(SPACING_HALF())
                                                     .text_color(t.color_new)
                                                     .child(if expanded {
-                                                        format!(
-                                                            "{} added lines",
+                                                        crate::tr_format!("{} added lines", "新增 {0} 行",
                                                             crate::format::format_count(added)
                                                         )
                                                     } else {
@@ -1146,7 +1147,7 @@ impl SelectedCommitView {
                                                     .pr(SPACING_HALF())
                                                     .text_color(t.color_deleted)
                                                     .child(if expanded {
-                                                        format!("{deleted} removed lines")
+                                                        crate::tr_format!("{deleted} removed lines", "删除 {deleted} 行")
                                                     } else {
                                                         format!("-{deleted}")
                                                     }),
@@ -1209,19 +1210,23 @@ impl SelectedCommitView {
             })
             .when_some(remerge, |d, on| {
                 let tooltip = if on {
-                    "Showing the conflict resolutions only: what differs from git's \
-                     automatic merge. Click to show all changes."
+                    crate::tr(
+                        "Showing the conflict resolutions only: what differs from git's \
+                     automatic merge. Click to show all changes.",
+                    )
                 } else {
-                    "Show the conflict resolutions only: what differs from git's \
-                     automatic merge of the parents."
+                    crate::tr(
+                        "Show the conflict resolutions only: what differs from git's \
+                     automatic merge of the parents.",
+                    )
                 };
                 d.child(
                     div()
                         .id("remerge-diff-toggle")
                         .a11y_button(if on {
-                            "Show all changes"
+                            crate::tr("Show all changes")
                         } else {
-                            "Show conflict resolutions only"
+                            crate::tr("Show conflict resolutions only")
                         })
                         .ghd_tooltip(tooltip)
                         .absolute()
@@ -1309,7 +1314,9 @@ impl SelectedCommitView {
                 }))
                 .into_any_element(),
             _ => {
-                let label = selected.clone().unwrap_or_else(|| "No file".to_string());
+                let label = selected
+                    .clone()
+                    .unwrap_or_else(|| crate::tr("No file").to_string());
                 let count = files.len();
                 row.px(SPACING())
                     .gap(SPACING())
@@ -1343,8 +1350,9 @@ impl SelectedCommitView {
                         div()
                             .text_size(FONT_SIZE_SM())
                             .text_color(t.text_secondary)
-                            .child(format!(
+                            .child(crate::tr_format!(
                                 "{count} changed {}",
+                                "{count} 个已更改的{}",
                                 if count == 1 { "file" } else { "files" }
                             )),
                     )
@@ -1381,14 +1389,16 @@ impl SelectedCommitView {
                 .text_center()
                 .text_color(t.text_secondary)
                 .child(if remerge == Some(true) {
-                    "Merged cleanly: nothing differs from git's automatic merge".to_string()
+                    crate::tr("Merged cleanly: nothing differs from git's automatic merge")
+                        .to_string()
                 } else if whitespace_hidden > 0 {
-                    format!(
+                    crate::tr_format!(
                         "No files in commit apart from {} with whitespace changes only",
+                        "此提交中只有 {} 存在空白字符更改，没有其他更改",
                         crate::format::format_count(whitespace_hidden as u64)
                     )
                 } else {
-                    "No files in commit".to_string()
+                    crate::tr("No files in commit").to_string()
                 });
             return match remerge {
                 Some(on) => div()
@@ -1451,10 +1461,11 @@ impl SelectedCommitView {
             .child(self.file_list_header(
                 id,
                 if count == 1 {
-                    "1 changed file".to_string()
+                    crate::tr("1 changed file").to_string()
                 } else {
-                    format!(
+                    crate::tr_format!(
                         "{} changed files",
+                        "{} 个已更改文件",
                         crate::format::format_count(count as u64)
                     )
                 },
@@ -1466,7 +1477,7 @@ impl SelectedCommitView {
                 div()
                     .id("commit-files")
                     .role(Role::List)
-                    .aria_label("Changed files")
+                    .aria_label(crate::tr("Changed files"))
                     .flex_1()
                     .min_h_0()
                     .flex()
@@ -1605,9 +1616,10 @@ fn open_commit_file_menu(
                         labels::open_in(&editor_label),
                         on_disk.clone(),
                     ),
-                    MenuItem::new(labels::OPEN_WITH_DEFAULT_PROGRAM, move |_, cx| {
-                        cx.open_with_system(&default)
-                    }),
+                    MenuItem::new(
+                        crate::tr(labels::OPEN_WITH_DEFAULT_PROGRAM),
+                        move |_, cx| cx.open_with_system(&default),
+                    ),
                 ]
             }
             files => crate::changes::open_many_items(files, &editor_label),
@@ -1710,10 +1722,10 @@ fn open_commit_file_menu(
             let (full, relative) = (full.to_string_lossy().to_string(), path.to_string());
             items.extend([
                 MenuItem::separator(),
-                MenuItem::new(labels::COPY_FILE_PATH, move |_, cx| {
+                MenuItem::new(crate::tr(labels::COPY_FILE_PATH), move |_, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(full.clone()))
                 }),
-                MenuItem::new(labels::COPY_RELATIVE_FILE_PATH, move |_, cx| {
+                MenuItem::new(crate::tr(labels::COPY_RELATIVE_FILE_PATH), move |_, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(relative.clone()))
                 }),
             ]);
@@ -1724,8 +1736,10 @@ fn open_commit_file_menu(
             (full.clone(), full.clone(), full.clone(), full.clone());
         let relative = path.to_string();
         let view_label = match &github {
-            Some(gh) if gh.endpoint != "https://api.github.com" => "View on GitHub Enterprise",
-            _ => "View on GitHub",
+            Some(gh) if gh.endpoint != "https://api.github.com" => {
+                crate::tr("View on GitHub Enterprise")
+            }
+            _ => crate::tr("View on GitHub"),
         };
         let view_url = github.as_ref().and_then(|gh| {
             selected
@@ -1733,14 +1747,14 @@ fn open_commit_file_menu(
                 .map(|sha| format!("{}/blob/{sha}/{path}", gh.html_url))
         });
         vec![
-            MenuItem::new(labels::REVEAL_IN_FILE_MANAGER, move |_, cx| {
+            MenuItem::new(crate::tr(labels::REVEAL_IN_FILE_MANAGER), move |_, cx| {
                 Dispatcher::show_in_finder(&reveal, cx)
             }),
             MenuItem::new(labels::open_in(&editor_label), move |_, cx| {
                 Dispatcher::open_in_editor(editor.clone(), cx)
             }),
             // `isSafeFileExtension` is always true on macOS
-            MenuItem::new(labels::OPEN_WITH_DEFAULT_PROGRAM, {
+            MenuItem::new(crate::tr(labels::OPEN_WITH_DEFAULT_PROGRAM), {
                 let path = relative.clone();
                 move |_, cx| match &historical {
                     Some(sha) => Dispatcher::open_commit_file_with_default_program(
@@ -1753,12 +1767,12 @@ fn open_commit_file_menu(
                 }
             }),
             MenuItem::separator(),
-            MenuItem::new(labels::COPY_FILE_PATH, move |_, cx| {
+            MenuItem::new(crate::tr(labels::COPY_FILE_PATH), move |_, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(
                     copy_full.to_string_lossy().to_string(),
                 ))
             }),
-            MenuItem::new(labels::COPY_RELATIVE_FILE_PATH, move |_, cx| {
+            MenuItem::new(crate::tr(labels::COPY_RELATIVE_FILE_PATH), move |_, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(relative.clone()))
             }),
             MenuItem::separator(),
@@ -1789,7 +1803,7 @@ fn open_commit_file_menu(
             items.push(MenuItem::separator());
         }
         let path = path.to_string();
-        items.push(MenuItem::new("Blame", move |_, cx| {
+        items.push(MenuItem::new(crate::tr("Blame"), move |_, cx| {
             Dispatcher::show_blame_for_commit_file(id, path.clone(), cx)
         }));
     }
@@ -1803,9 +1817,15 @@ fn open_commit_file_menu(
         items.push(MenuItem::separator());
         items.push(crate::changes::open_all_in_editor_item(
             if IS_MAC {
-                format!("Open All Files of Commit in {editor_label}")
+                crate::tr_format!(
+                    "Open All Files of Commit in {editor_label}",
+                    "在 {editor_label} 中打开此提交的所有文件"
+                )
             } else {
-                format!("Open all files of commit in {editor_label}")
+                crate::tr_format!(
+                    "Open all files of commit in {editor_label}",
+                    "在 {editor_label} 中打开此提交的所有文件"
+                )
             },
             files,
         ));
@@ -2219,16 +2239,22 @@ impl Render for SelectedCommitView {
                 .bg(t.background)
                 .text_color(t.text_secondary)
                 .text_size(FONT_SIZE())
-                .child("Unable to display diff when multiple non-consecutive selected.")
-                .child("You can:")
-                .child(bullet(
+                .child(crate::tr(
+                    "Unable to display diff when multiple non-consecutive selected.",
+                ))
+                .child(crate::tr("You can:"))
+                .child(bullet(crate::tr(
                     "Select a single commit or a range of consecutive commits to view a diff.",
-                ))
-                .child(bullet(
+                )))
+                .child(bullet(crate::tr(
                     "Drag the commits to the branch menu to cherry-pick them.",
-                ))
-                .child(bullet("Drag the commits to squash or reorder them."))
-                .child(bullet("Right click on multiple commits to see options."))
+                )))
+                .child(bullet(crate::tr(
+                    "Drag the commits to squash or reorder them.",
+                )))
+                .child(bullet(crate::tr(
+                    "Right click on multiple commits to see options.",
+                )))
                 .into_any_element();
         }
         let Some(id) = id.filter(|_| has_commit) else {
@@ -2240,7 +2266,7 @@ impl Render for SelectedCommitView {
                 .justify_center()
                 .bg(t.background)
                 .text_color(t.text_secondary)
-                .child("No commit selected")
+                .child(crate::tr("No commit selected"))
                 .into_any_element();
         };
         // `1311-stacked-diff`: every file (or the selected ones) in one list
@@ -2339,7 +2365,7 @@ impl Render for SelectedCommitView {
                                 &self.resizable,
                                 Some(&self.file_list_focus),
                                 crate::active_resizable::ResizableDescription::new(
-                                    "Selected commit file list",
+                                    crate::tr("Selected commit file list"),
                                     FILE_LIST_MIN()..FILE_LIST_MAX(),
                                 ),
                                 file_list,

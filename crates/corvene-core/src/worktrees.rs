@@ -77,9 +77,10 @@ impl Dispatcher {
                             cx.notify();
                         });
                         Self::show_error(
-                            "Could not switch worktree",
-                            format!(
+                            crate::i18n::tr("Could not switch worktree"),
+                            crate::tr_format!(
                                 "The worktree path '{}' does not appear to be a valid Git repository.\n{err}",
+                                "工作树路径“{}”似乎不是有效的 Git 仓库。\n{err}",
                                 path.display()
                             ),
                             cx,
@@ -215,7 +216,9 @@ impl Dispatcher {
                 let worktrees =
                     corvene_git::list_worktrees(git, &workdir).map_err(|e| e.to_string())?;
                 if !worktrees.iter().any(|w| same_path(&w.path, &target)) {
-                    return Err("Failed to find the newly created worktree".to_string());
+                    return Err(
+                        crate::i18n::tr("Failed to find the newly created worktree").to_string()
+                    );
                 }
                 Ok(target)
             },
@@ -224,7 +227,7 @@ impl Dispatcher {
                     Self::close_popups_where(|p| matches!(p, Popup::AddWorktree { .. }), cx);
                     Self::apply_worktree_path(id, path, None, cx);
                 }
-                Err(err) => Self::show_error("Could not create worktree", err, cx),
+                Err(err) => Self::show_error(crate::i18n::tr("Could not create worktree"), err, cx),
             },
         );
     }
@@ -303,8 +306,8 @@ impl Dispatcher {
                 }
                 None => {
                     Self::show_error(
-                        "Could not delete worktree",
-                        "Could not find main worktree",
+                        crate::i18n::tr("Could not delete worktree"),
+                        crate::i18n::tr("Could not find main worktree"),
                         cx,
                     );
                     return;
@@ -362,9 +365,10 @@ impl Dispatcher {
                                 .map(|n| n.to_string_lossy().into_owned())
                                 .unwrap_or_default();
                             Self::show_error(
-                                "Could not delete worktree",
-                                format!(
-                                    "The worktree {name} is available again and was left in place."
+                                crate::i18n::tr("Could not delete worktree"),
+                                crate::tr_format!(
+                                    "The worktree {name} is available again and was left in place.",
+                                    "工作树 {name} 已恢复可用，保留在原位置。"
                                 ),
                                 cx,
                             );
@@ -420,7 +424,7 @@ impl Dispatcher {
                         Self::refresh_repository(id, cx);
                     }
                 }
-                Err(err) => Self::show_error("Could not rename worktree", err, cx),
+                Err(err) => Self::show_error(crate::i18n::tr("Could not rename worktree"), err, cx),
             },
         );
     }
@@ -493,7 +497,7 @@ impl Dispatcher {
     /// `_updateRepositoryMissing(repository, true)`.
     fn mark_missing(id: u64, cx: &mut dyn Host) {
         Self::state(cx).update(cx, |s, cx| {
-            s.repo_state_mut(id).error = Some("repository is missing".into());
+            s.repo_state_mut(id).error = Some(crate::i18n::tr("repository is missing").into());
             if let Some(repo) = s.repositories.iter_mut().find(|r| r.id == id) {
                 repo.missing = true;
             }

@@ -46,7 +46,7 @@ impl NewChangelistDialog {
             ))
         });
         let name = cx.new(|cx| {
-            let mut input = InputState::new(window, cx).placeholder("Name (required)");
+            let mut input = InputState::new(window, cx).placeholder(crate::tr("Name (required)"));
             if let Some((name, _, _)) = &existing {
                 input.set_value(name.clone(), window, cx);
             }
@@ -55,7 +55,9 @@ impl NewChangelistDialog {
         let description = cx.new(|cx| {
             let mut area = TextareaState::new(window, cx)
                 .rows(3)
-                .placeholder("Description (optional, used as the commit message)");
+                .placeholder(crate::tr(
+                    "Description (optional, used as the commit message)",
+                ));
             if let Some((_, description, _)) = &existing {
                 area.set_value(description.clone(), window, cx);
             }
@@ -140,13 +142,27 @@ impl Render for NewChangelistDialog {
                 .text_color(t.text_secondary)
                 .text_size(FONT_SIZE_SM())
                 .child(if n == 1 {
-                    format!("{} moves into the new changelist.", self.paths[0])
+                    crate::tr_format!(
+                        "{} moves into the new changelist.",
+                        "{} 将移至新更改列表。",
+                        self.paths[0]
+                    )
                 } else {
-                    format!("{n} files move into the new changelist.")
+                    crate::tr_format!(
+                        "{n} files move into the new changelist.",
+                        "{n} 个文件将移至新更改列表。"
+                    )
                 })
         });
         let notice = taken.then(|| {
-            input_error(format!("A changelist named {name} already exists."), cx).into_any_element()
+            input_error(
+                crate::tr_format!(
+                    "A changelist named {name} already exists.",
+                    "名为 {name} 的更改列表已存在。"
+                ),
+                cx,
+            )
+            .into_any_element()
         });
         dialog(
             "new-changelist",
@@ -161,13 +177,13 @@ impl Render for NewChangelistDialog {
                 .flex_col()
                 .gap(SPACING())
                 .child(labeled(
-                    "Name",
+                    crate::tr("Name"),
                     text_box("new-changelist-name", &self.name, None, window, cx),
                     cx,
                 ))
                 .children(notice)
                 .child(labeled(
-                    "Description",
+                    crate::tr("Description"),
                     div()
                         .border_1()
                         .border_color(t.box_border_contrast)
@@ -184,8 +200,10 @@ impl Render for NewChangelistDialog {
                 .child(checkbox_row(
                     "new-changelist-active",
                     self.active,
-                    "Make this the active changelist (new changes join it, and only its \
+                    crate::tr(
+                        "Make this the active changelist (new changes join it, and only its \
                      files are committed)",
+                    ),
                     move |checked, _, cx| {
                         let _ = this.update(cx, |this, cx| {
                             this.active = checked;
@@ -199,14 +217,14 @@ impl Render for NewChangelistDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "new-changelist-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },
                 ok: GroupButtonSpec {
                     id: "new-changelist-ok",
                     label: if editing {
-                        "Save".into()
+                        crate::tr("Save").into()
                     } else {
                         mac_or("Create Changelist", "Create changelist").into()
                     },

@@ -166,7 +166,7 @@ impl Side {
             natural,
             error: bitmap
                 .is_none()
-                .then(|| "This image could not be shown.".into()),
+                .then(|| crate::tr("This image could not be shown.").into()),
         }
     }
 
@@ -233,7 +233,13 @@ impl Side {
             Err(err) => (
                 None,
                 None,
-                Some(format!("This SVG drawing could not be read: {err}.").into()),
+                Some(
+                    crate::tr_format!(
+                        "This SVG drawing could not be read: {err}.",
+                        "无法读取此 SVG 图片。{err}。"
+                    )
+                    .into(),
+                ),
             ),
         };
         Self {
@@ -281,7 +287,7 @@ impl Side {
             natural: size,
             error: size
                 .is_none()
-                .then(|| "This image could not be shown.".into()),
+                .then(|| crate::tr("This image could not be shown.").into()),
         }
     }
 
@@ -768,9 +774,11 @@ impl ImageDiff {
             .items_center()
             .gap(zpx(4.))
             .text_size(FONT_SIZE_SM())
-            .child(button("image-zoom-out", "\u{2212}", "Zoom out").on_click(
-                cx.listener(|this, _, _, cx| this.zoom_centred(this.zoom / ZOOM_STEP, cx)),
-            ))
+            .child(
+                button("image-zoom-out", "\u{2212}", crate::tr("Zoom out")).on_click(
+                    cx.listener(|this, _, _, cx| this.zoom_centred(this.zoom / ZOOM_STEP, cx)),
+                ),
+            )
             .child(
                 div()
                     .min_w(zpx(38.))
@@ -779,24 +787,27 @@ impl ImageDiff {
                     .text_color(t.text_secondary)
                     .child(format!("{percent}%")),
             )
-            .child(button("image-zoom-in", "+", "Zoom in").on_click(
+            .child(button("image-zoom-in", "+", crate::tr("Zoom in")).on_click(
                 cx.listener(|this, _, _, cx| this.zoom_centred(this.zoom * ZOOM_STEP, cx)),
             ))
             .child(
-                button("image-zoom-fit", "Fit", "Fit to the view").on_click(cx.listener(
-                    |this, _, _, cx| {
-                        this.pan = (0., 0.);
-                        this.zoom_centred(1., cx)
-                    },
-                )),
+                button(
+                    "image-zoom-fit",
+                    crate::tr("Fit"),
+                    crate::tr("Fit to the view"),
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.pan = (0., 0.);
+                    this.zoom_centred(1., cx)
+                })),
             )
             .child(
-                button("image-zoom-actual", "1:1", "Actual pixels").on_click(cx.listener(
-                    |this, _, _, cx| {
+                button("image-zoom-actual", "1:1", crate::tr("Actual pixels")).on_click(
+                    cx.listener(|this, _, _, cx| {
                         let actual = this.actual_zoom.get();
                         this.zoom_centred(actual, cx)
-                    },
-                )),
+                    }),
+                ),
             )
             .into_any_element()
     }
@@ -860,8 +871,13 @@ impl ImageDiff {
                             this.svg_generation += 1;
                         }
                         Err(err) => {
-                            side.error =
-                                Some(format!("This SVG drawing could not be drawn: {err}.").into());
+                            side.error = Some(
+                                crate::tr_format!(
+                                    "This SVG drawing could not be drawn: {err}.",
+                                    "无法绘制此 SVG 图片。{err}。"
+                                )
+                                .into(),
+                            );
                             side.svg = None;
                         }
                     }
@@ -1025,7 +1041,7 @@ impl ImageDiff {
             .child(format!("{w}px |"))
             .child(strong("H:"))
             .child(format!("{h}px |"))
-            .child(strong("Size:"))
+            .child(strong(crate::tr("Size:")))
             .child(format_bytes(side.bytes as i64, 2))
             .into_any_element()
     }
@@ -1076,7 +1092,7 @@ impl ImageDiff {
                 format_bytes(diff_bytes, 2)
             )
         } else {
-            "No size difference".to_string()
+            crate::tr("No size difference").to_string()
         };
         div()
             .relative()
@@ -1100,13 +1116,13 @@ impl ImageDiff {
                     .child(column(
                         previous,
                         self.page_footers.as_ref().map(|f| &f.0),
-                        "Deleted",
+                        crate::tr("Deleted"),
                         t.color_deleted,
                     ))
                     .child(column(
                         current,
                         self.page_footers.as_ref().map(|f| &f.1),
-                        "Added",
+                        crate::tr("Added"),
                         t.color_new,
                     )),
             )
@@ -1118,7 +1134,7 @@ impl ImageDiff {
                         .gap(zpx(4.))
                         .text_color(t.text_secondary)
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("Diff:")
+                        .child(crate::tr("Diff:"))
                         .child(
                             div()
                                 .when(diff_bytes > 0, |d| d.text_color(t.color_new))
@@ -1473,7 +1489,12 @@ impl Render for ImageDiff {
             .unwrap_or_default();
         let body: AnyElement = match (&self.previous, &self.current) {
             (Some(previous), Some(current)) => {
-                let tabs = ["2-up", "Swipe", "Onion Skin", "Difference"];
+                let tabs = [
+                    "2-up",
+                    crate::tr("Swipe"),
+                    crate::tr("Onion Skin"),
+                    crate::tr("Difference"),
+                ];
                 let selected = match kind {
                     ImageDiffType::TwoUp => 0,
                     ImageDiffType::Swipe => 1,
@@ -1543,13 +1564,15 @@ impl Render for ImageDiff {
             (None, Some(current))
                 if matches!(self.status, FileStatusKind::New | FileStatusKind::Untracked) =>
             {
-                self.single(current, "Added", t.color_new, cx)
+                self.single(current, crate::tr("Added"), t.color_new, cx)
             }
             (Some(previous), None) if self.status == FileStatusKind::Deleted => {
-                self.single(previous, "Deleted", t.color_deleted, cx)
+                self.single(previous, crate::tr("Deleted"), t.color_deleted, cx)
             }
-            (_, Some(current)) => self.single(current, "Added", t.color_new, cx),
-            (Some(previous), None) => self.single(previous, "Deleted", t.color_deleted, cx),
+            (_, Some(current)) => self.single(current, crate::tr("Added"), t.color_new, cx),
+            (Some(previous), None) => {
+                self.single(previous, crate::tr("Deleted"), t.color_deleted, cx)
+            }
             (None, None) => div().into_any_element(),
         };
         self.update_svg_renders(window, cx);

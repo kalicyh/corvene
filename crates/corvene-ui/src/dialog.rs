@@ -867,7 +867,7 @@ fn dialog_impl(
                                         div()
                                             .id("dialog-close")
                                             .relative()
-                                            .icon_button_label("Close")
+                                            .icon_button_label(crate::tr("Close"))
                                             .control_focus(cx)
                                             .size(zpx(16.))
                                             // `close-button` mixin: `margin-right:

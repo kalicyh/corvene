@@ -47,12 +47,16 @@ impl WarnStackedBranchesDialog {
 /// What the operation does, starting the sentence, and its button.
 fn doing(op: &StackedOp) -> (&'static str, &'static str) {
     match op {
-        StackedOp::Squash { .. } | StackedOp::Autosquash { .. } => {
-            ("Squashing", mac_or("Begin Squash", "Begin squash"))
-        }
-        StackedOp::Reorder { .. } => ("Reordering", mac_or("Begin Reorder", "Begin reorder")),
+        StackedOp::Squash { .. } | StackedOp::Autosquash { .. } => (
+            crate::tr("Squashing"),
+            mac_or("Begin Squash", "Begin squash"),
+        ),
+        StackedOp::Reorder { .. } => (
+            crate::tr("Reordering"),
+            mac_or("Begin Reorder", "Begin reorder"),
+        ),
         StackedOp::Reword { .. } => (
-            "Editing the message",
+            crate::tr("Editing the message"),
             mac_or("Edit Message", "Edit message"),
         ),
     }
@@ -70,12 +74,13 @@ impl Render for WarnStackedBranchesDialog {
             StackedOp::Squash { .. } | StackedOp::Autosquash { .. }
         );
         let mut parts: Vec<Inline> = vec![
-            format!(
+            crate::tr_format!(
                 "{doing} rewrites {} at: ",
+                "{doing}将重写以下位置的{} ",
                 if count == 1 {
-                    "a commit another branch points"
+                    crate::tr("a commit another branch points")
                 } else {
-                    "commits other branches point"
+                    crate::tr("commits other branches point")
                 }
             )
             .into(),
@@ -87,7 +92,7 @@ impl Render for WarnStackedBranchesDialog {
             parts.push(code_ref(name.clone(), cx).into_any_element().into());
         }
         if count > LISTED {
-            parts.push(format!(" and {} more", count - LISTED).into());
+            parts.push(crate::tr_format!(" and {} more", "以及另外 {} 个", count - LISTED).into());
         }
         parts.push(".".into());
         let content = div()
@@ -96,10 +101,10 @@ impl Render for WarnStackedBranchesDialog {
             .gap(SPACING())
             .child(paragraph(parts))
             .child(match (count == 1, squashing) {
-                (true, true) => "Moved along, it points at the rewritten commit (the combined one if its commit is squashed). Otherwise it stays on the old commit.",
-                (true, false) => "Moved along, it points at the rewritten commit. Otherwise it stays on the old commit.",
-                (false, true) => "Moved along, each points at its rewritten commit (the combined one if its commit is squashed). Otherwise they stay on the old commits.",
-                (false, false) => "Moved along, each points at its rewritten commit. Otherwise they stay on the old commits.",
+                (true, true) => crate::tr("Moved along, it points at the rewritten commit (the combined one if its commit is squashed). Otherwise it stays on the old commit."),
+                (true, false) => crate::tr("Moved along, it points at the rewritten commit. Otherwise it stays on the old commit."),
+                (false, true) => crate::tr("Moved along, each points at its rewritten commit (the combined one if its commit is squashed). Otherwise they stay on the old commits."),
+                (false, false) => crate::tr("Moved along, each points at its rewritten commit. Otherwise they stay on the old commits."),
             })
             .child(
                 div()
@@ -115,9 +120,9 @@ impl Render for WarnStackedBranchesDialog {
                     }))
                     .child(checkbox("stacked-branches-move-box", move_branches, false, cx))
                     .child(if count == 1 {
-                        "Move this branch too"
+                        crate::tr("Move this branch too")
                     } else {
-                        "Move these branches too"
+                        crate::tr("Move these branches too")
                     }),
             );
         dialog_with_kind(
@@ -132,7 +137,7 @@ impl Render for WarnStackedBranchesDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "stacked-branches-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

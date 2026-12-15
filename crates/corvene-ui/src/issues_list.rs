@@ -44,7 +44,7 @@ pub struct IssuesList {
 impl IssuesList {
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+        let filter = cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter"));
         cx.observe(&filter, |_, _, cx| cx.notify()).detach();
         Self {
             state,
@@ -105,7 +105,9 @@ impl IssuesList {
         let t = cx.ghd();
         let subtitle = if issues.loaded && !issues.signed_out {
             Some(match issues.filter {
-                IssueFilter::AssignedToMe => format!("{count} assigned to you"),
+                IssueFilter::AssignedToMe => {
+                    crate::tr_format!("{count} assigned to you", "有 {count} 项指派给你")
+                }
                 filter => format!("{count} {}", filter.label().to_lowercase()),
             })
         } else {
@@ -263,15 +265,26 @@ fn row_menu(
 fn byline(row: &IssueRow, now: SystemTime) -> String {
     let when = github_list::date_text_at(row.created_at.as_deref(), now);
     let mut text = if row.open {
-        format!("#{} opened {when} by {}", row.number, row.author)
+        crate::tr_format!(
+            "#{} opened {when} by {}",
+            "#{0} 由 {1} 于{when}创建",
+            row.number,
+            row.author
+        )
     } else {
-        format!("#{} by {}, closed", row.number, row.author)
+        crate::tr_format!(
+            "#{} by {}, closed",
+            "#{} 由 {} 创建，已关闭",
+            row.number,
+            row.author
+        )
     };
     if row.comments > 0 {
-        text.push_str(&format!(
+        text.push_str(&crate::tr_format!(
             " • {} comment{}",
+            "• {} 条评论{}",
             row.comments,
-            if row.comments == 1 { "" } else { "s" }
+            crate::plural_suffix(row.comments != 1)
         ));
     }
     text
@@ -322,12 +335,12 @@ impl Render for IssuesList {
         } else if rows.is_empty() {
             let text = if issues.rows().is_empty() {
                 match issues.filter {
-                    IssueFilter::Open => "No open issues",
-                    IssueFilter::Closed => "No closed issues",
-                    IssueFilter::AssignedToMe => "No issues assigned to you",
+                    IssueFilter::Open => crate::tr("No open issues"),
+                    IssueFilter::Closed => crate::tr("No closed issues"),
+                    IssueFilter::AssignedToMe => crate::tr("No issues assigned to you"),
                 }
             } else {
-                "Sorry, I can't find that issue"
+                crate::tr("Sorry, I can't find that issue")
             };
             github_list::message(text, &t).into_any_element()
         } else {
@@ -479,7 +492,10 @@ impl Render for IssuesList {
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.dialog_error)
                     .truncate()
-                    .child(format!("Could not refresh: {message}"))
+                    .child(crate::tr_format!(
+                        "Could not refresh: {message}",
+                        "无法刷新。{message}"
+                    ))
             });
 
         let view = cx.entity().downgrade();

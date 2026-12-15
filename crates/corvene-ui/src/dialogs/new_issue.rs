@@ -44,15 +44,16 @@ impl NewIssueDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let title = cx.new(|cx| InputState::new(window, cx).placeholder("Title"));
+        let title = cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Title")));
         let body = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder("Add a description…")
+                .placeholder(crate::tr("Add a description…"))
                 .rows(6)
         });
-        let label_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter labels"));
+        let label_filter =
+            cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Filter labels")));
         let assignee_filter =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Filter assignees"));
+            cx.new(|cx| InputState::new(window, cx).placeholder(crate::tr("Filter assignees")));
         for input in [&title, &label_filter, &assignee_filter] {
             cx.observe(input, |_, _, cx| cx.notify()).detach();
         }
@@ -136,7 +137,7 @@ impl NewIssueDialog {
         let empty = if loading {
             None
         } else if items.is_empty() {
-            Some(format!("No {}", heading.to_lowercase()))
+            Some(crate::tr_format!("No {}", "没有{}", heading.to_lowercase()))
         } else {
             None
         };
@@ -162,7 +163,7 @@ impl NewIssueDialog {
                             octicon(Octicon::SyncClockwise, t.text_secondary),
                             SharedString::from(format!("{key}-spin")),
                         ))
-                        .child("Loading…"),
+                        .child(crate::tr("Loading…")),
                 )
             })
             .when_some(empty, |d, text| {
@@ -307,7 +308,7 @@ impl Render for NewIssueDialog {
         };
         let labels_list = self.pick_list(
             "new-issue-labels",
-            "Labels",
+            crate::tr("Labels"),
             &self.label_filter,
             label_items,
             &self.labels,
@@ -318,7 +319,7 @@ impl Render for NewIssueDialog {
         );
         let assignees_list = self.pick_list(
             "new-issue-assignees",
-            "Assignees",
+            crate::tr("Assignees"),
             &self.assignee_filter,
             assignee_items,
             &self.assignees,
@@ -334,19 +335,18 @@ impl Render for NewIssueDialog {
             .flex_col()
             .gap(SPACING())
             .when(!repo_name.is_empty(), |d| {
-                d.child(
-                    div()
-                        .text_color(t.text_secondary)
-                        .child(format!("A new issue in {repo_name}.")),
-                )
+                d.child(div().text_color(t.text_secondary).child(crate::tr_format!(
+                    "A new issue in {repo_name}.",
+                    "在 {repo_name} 中新建议题。"
+                )))
             })
             .child(labeled(
-                "Title",
+                crate::tr("Title"),
                 text_box("new-issue-title", &self.title, None, window, cx),
                 cx,
             ))
             .child(labeled(
-                "Description",
+                crate::tr("Description"),
                 crate::markdown_editor::markdown_editor(
                     "new-issue-body",
                     &self.body,
@@ -382,7 +382,7 @@ impl Render for NewIssueDialog {
             vec![
                 DialogButton {
                     id: "new-issue-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     primary: false,
                     disabled: false,
                     on_click: Box::new(close),

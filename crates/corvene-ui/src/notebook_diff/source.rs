@@ -57,7 +57,7 @@ pub(super) fn cell_source(
             .py(zpx(3.))
             .text_size(FONT_SIZE_SM())
             .text_color(t.text_secondary)
-            .child("Empty cell")
+            .child(crate::tr("Empty cell"))
             .into_any_element();
     }
     let (old_src, new_src) = match status {
@@ -215,7 +215,10 @@ pub(super) fn text_diff_element(
                 rows.push(
                     div()
                         .id(("notebook-lines-fold", hash_of((ix, part, start)) as usize))
-                        .a11y_button(format!("Show {n} unchanged lines"))
+                        .a11y_button(crate::tr_format!(
+                            "Show {n} unchanged lines",
+                            "显示 {n} 行未更改的内容"
+                        ))
                         .w_full()
                         .h(zpx(18.))
                         .flex()
@@ -229,8 +232,9 @@ pub(super) fn text_diff_element(
                         .cursor_pointer()
                         .hover(move |s| s.bg(hover))
                         .child(octicon(Octicon::Unfold, t.text_secondary))
-                        .child(format!(
+                        .child(crate::tr_format!(
                             "{n} unchanged {}",
+                            "{n} 个未更改的{}",
                             if n == 1 { "line" } else { "lines" }
                         ))
                         .on_click(move |_, _, cx| {
@@ -340,7 +344,10 @@ pub(super) fn text_diff_element(
                 div()
                     .px(SPACING())
                     .text_color(t.text_secondary)
-                    .child(format!("… {more} more lines (see the JSON view)")),
+                    .child(crate::tr_format!(
+                        "… {more} more lines (see the JSON view)",
+                        "… 另有 {more} 行（请查看 JSON 视图）"
+                    )),
             )
         })
         .into_any_element()

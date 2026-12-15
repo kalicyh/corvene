@@ -133,7 +133,7 @@ impl StackedDiffView {
         let input = match self.search_input.clone() {
             Some(input) => input,
             None => {
-                let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search…"));
+                let input = cx.new(|cx| crate::widgets::localized_input(window, cx, "Search…"));
                 cx.subscribe(&input, |this, _, ev: &InputEvent, cx| match ev {
                     InputEvent::PressEnter { shift, .. } => this.search(!*shift, cx),
                     InputEvent::Blur => this.close_search(cx),
@@ -272,12 +272,15 @@ impl StackedDiffView {
         let mut status = match self.selected_hit {
             Some((f, l)) => {
                 let before: usize = self.hit_counts.iter().take(f).sum();
-                format!("{} of {}", before + l + 1, total)
+                crate::tr_format!("{} of {}", "{} / {}", before + l + 1, total)
             }
-            None => "No results".to_string(),
+            None => crate::tr("No results").to_string(),
         };
         if loading > 0 {
-            status.push_str(&format!(" ({loading} loading)"));
+            status.push_str(&crate::tr_format!(
+                " ({loading} loading)",
+                " （正在加载 {loading} 个）"
+            ));
         }
         Some(status)
     }
@@ -745,14 +748,14 @@ impl Render for StackedDiffView {
                                     div()
                                         .id("stacked-fold")
                                         .a11y_button(if is_folded {
-                                            "Unfold file"
+                                            crate::tr("Unfold file")
                                         } else {
-                                            "Fold file"
+                                            crate::tr("Fold file")
                                         })
                                         .ghd_tooltip(if is_folded {
-                                            "Show this file's changes"
+                                            crate::tr("Show this file's changes")
                                         } else {
-                                            "Hide this file's changes"
+                                            crate::tr("Hide this file's changes")
                                         })
                                         .flex_none()
                                         .w(zpx(24.))
@@ -975,13 +978,13 @@ pub fn stack_toggle(history: bool, on: bool, cx: &App) -> Stateful<Div> {
     let t = cx.ghd();
     let tooltip = match (history, on) {
         (true, true) => {
-            "Showing every file's changes in one list. Click to show one file at a time."
+            crate::tr("Showing every file's changes in one list. Click to show one file at a time.")
         }
-        (true, false) => "Show every file's changes in one list.",
-        (false, true) => {
-            "Showing the changes to be committed in one list. Click to show one file at a time."
-        }
-        (false, false) => "Show the changes to be committed in one list.",
+        (true, false) => crate::tr("Show every file's changes in one list."),
+        (false, true) => crate::tr(
+            "Showing the changes to be committed in one list. Click to show one file at a time.",
+        ),
+        (false, false) => crate::tr("Show the changes to be committed in one list."),
     };
     div()
         .id(if history {
@@ -990,9 +993,9 @@ pub fn stack_toggle(history: bool, on: bool, cx: &App) -> Stateful<Div> {
             "stacked-diff-toggle-changes"
         })
         .a11y_button(if on {
-            "Show one file at a time"
+            crate::tr("Show one file at a time")
         } else {
-            "Show all files in one list"
+            crate::tr("Show all files in one list")
         })
         .ghd_tooltip(tooltip)
         .flex_none()

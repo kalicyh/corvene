@@ -61,15 +61,17 @@ impl Render for ConfirmPushToUpstreamDialog {
                 code_ref(self.upstream.clone(), cx)
                     .into_any_element()
                     .into(),
-                format!(
+                crate::tr_format!(
                     ", the default branch of {remote}. Pushing sends its commits to {}.",
+                    "，这是 {remote} 的默认分支。推送将把提交发送到 {}。",
                     self.remote_branch
                 )
                 .into(),
             ]))
             .child(paragraph(vec![
-                format!(
+                crate::tr_format!(
                     "Publish it as {} on {remote} to keep its commits on a branch of their own.",
+                    "在 {remote} 上将它发布为 {}，以便将提交保留在独立分支上。",
                     self.branch
                 )
                 .into(),
@@ -81,14 +83,14 @@ impl Render for ConfirmPushToUpstreamDialog {
         let buttons = vec![
             DialogButton {
                 id: "push-to-upstream-cancel",
-                label: "Cancel".into(),
+                label: crate::tr("Cancel").into(),
                 primary: false,
                 disabled: false,
                 on_click: Box::new(close),
             },
             DialogButton {
                 id: "push-to-upstream-push",
-                label: format!("Push to {}", self.remote_branch).into(),
+                label: crate::tr_format!("Push to {}", "推送到 {}", self.remote_branch).into(),
                 primary: false,
                 disabled: false,
                 on_click: Box::new(move |_, cx| {
@@ -115,7 +117,7 @@ impl Render for ConfirmPushToUpstreamDialog {
         dialog_with_kind_framed(
             "dialog-confirm-push-to-upstream",
             DialogKind::Warning,
-            format!("Push to {}?", self.remote_branch),
+            crate::tr_format!("Push to {}?", "推送到 {}？", self.remote_branch),
             content,
             buttons,
             DialogFrame {

@@ -46,21 +46,27 @@ impl Render for AddEmbeddedRepositoriesDialog {
         let any_url = self.repositories.iter().any(|r| r.url.is_some());
         let only_pointers = !any_url;
         let lead = match (self.repositories.as_slice(), any_url) {
-            ([one], true) => format!(
+            ([one], true) => crate::tr_format!(
                 "{} is a Git repository. Add it to this repository as a submodule?",
+                "{} 是一个 Git 仓库。要将它作为子模块添加到此仓库吗？",
                 one.path
             ),
-            ([one], false) => format!(
+            ([one], false) => crate::tr_format!(
                 "{} is a Git repository. Add it to this repository as a pointer to its current \
                  commit?",
+                "{} 是一个 Git 仓库。要将指向其当前提交的引用添加到此仓库吗？",
                 one.path
             ),
-            (_, true) => "These folders are Git repositories. Add them to this repository as \
-                          submodules?"
-                .to_string(),
-            (_, false) => "These folders are Git repositories. Add them to this repository as \
-                           pointers to their current commits?"
-                .to_string(),
+            (_, true) => crate::tr(
+                "These folders are Git repositories. Add them to this repository as \
+                          submodules?",
+            )
+            .to_string(),
+            (_, false) => crate::tr(
+                "These folders are Git repositories. Add them to this repository as \
+                           pointers to their current commits?",
+            )
+            .to_string(),
         };
         let weak = cx.weak_entity();
         let content = div()
@@ -82,23 +88,23 @@ impl Render for AddEmbeddedRepositoriesDialog {
                             .child(format!("• {}", r.path))
                             .child(div().text_color(t.text_secondary).child(match &r.url {
                                 Some(url) => url.clone(),
-                                None => "no origin remote".to_string(),
+                                None => crate::tr("no origin remote").to_string(),
                             }))
                     })),
             )
             .when(self.repositories.iter().any(|r| r.url.is_none()), |d| {
-                d.child(
+                d.child(crate::tr(
                     "A repository without an origin remote is added as a pointer to its \
                      current commit only, without a .gitmodules entry: clones of this \
                      repository will not know where to get it.",
-                )
+                ))
             })
             // the note can be dismissed when it is all the dialog has to say
             .when(only_pointers && self.commit.is_some(), |d| {
                 d.child(crate::widgets::checkbox_row(
                     "embedded-repositories-dont-show",
                     self.dont_show_again,
-                    "Do not show this message again",
+                    crate::tr("Do not show this message again"),
                     move |value, _, cx| {
                         weak.update(cx, |this, cx| {
                             this.dont_show_again = value;
@@ -115,7 +121,7 @@ impl Render for AddEmbeddedRepositoriesDialog {
                 mac_or("Add as Submodule", "Add as submodule").into()
             }
             (None, true) => mac_or("Add as Submodules", "Add as submodules").into(),
-            (None, false) => "Add".into(),
+            (None, false) => crate::tr("Add").into(),
         };
         let (repo, repositories, commit, dont_show) = (
             self.repo,
@@ -136,7 +142,7 @@ impl Render for AddEmbeddedRepositoriesDialog {
                 destructive: false,
                 cancel: GroupButtonSpec {
                     id: "add-embedded-repositories-cancel",
-                    label: "Cancel".into(),
+                    label: crate::tr("Cancel").into(),
                     disabled: false,
                     on_click: Box::new(close),
                 },

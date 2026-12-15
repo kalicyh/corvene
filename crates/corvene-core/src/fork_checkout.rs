@@ -286,7 +286,13 @@ fn resolve_url(cx: &LookupContext) -> Result<(String, String), String> {
         match client.repository_clone_info(&input.owner, &name, false) {
             Ok(Some(info)) => return Ok((like(info.url), format!("{}/{name}", input.owner))),
             Ok(None) => {}
-            Err(err) => return Err(format!("Could not look up {}/{name}: {err}", input.owner)),
+            Err(err) => {
+                return Err(crate::tr_format!(
+                    "Could not look up {}/{name}: {err}",
+                    "无法查找 {}/{name}。{err}",
+                    input.owner
+                ));
+            }
         }
         // a fork under another name: the network's forks
         if input.name.is_none() {
@@ -306,18 +312,19 @@ fn resolve_url(cx: &LookupContext) -> Result<(String, String), String> {
                 Err(err) => warn!(%err, "could not list forks"),
             }
         }
-        return Err(format!(
+        return Err(crate::tr_format!(
             "{} has no repository named {name}. Type owner/name when their fork has another \
              name, or paste its URL.",
+            "{} 没有名为 {name} 的仓库。如果复刻仓库名称不同，请输入所有者/仓库名，或粘贴仓库地址。",
             input.owner
         ));
     }
-    let base = cx
-        .base_url
-        .as_deref()
-        .ok_or("This repository has no remote to find the fork from. Paste the fork's URL.")?;
-    let url = url_with_owner(base, &input.owner, input.name.as_deref())
-        .ok_or("Could not make the fork's URL from this repository's remote. Paste its URL.")?;
+    let base = cx.base_url.as_deref().ok_or(crate::i18n::tr(
+        "This repository has no remote to find the fork from. Paste the fork's URL.",
+    ))?;
+    let url = url_with_owner(base, &input.owner, input.name.as_deref()).ok_or(crate::i18n::tr(
+        "Could not make the fork's URL from this repository's remote. Paste its URL.",
+    ))?;
     let label = match &input.name {
         Some(name) => format!("{}/{name}", input.owner),
         None => url.clone(),
@@ -417,7 +424,7 @@ impl Dispatcher {
                     pr_owners.push(ForkSuggestion {
                         owner: head.owner.clone(),
                         full_name: format!("{}/{}", head.owner, head.name),
-                        detail: format!("Pull request #{}", pr.number),
+                        detail: crate::tr_format!("Pull request #{}", "拉取请求 #{}", pr.number),
                     });
                 }
             }
@@ -489,8 +496,10 @@ impl Dispatcher {
             Self::update_fork_checkout(id, None, cx, |st| {
                 st.looked_up = text.clone();
                 st.lookup = ForkLookup::Failed(
-                    "Type the fork's owner (alice), owner/name, owner:branch or its URL."
-                        .to_string(),
+                    crate::i18n::tr(
+                        "Type the fork's owner (alice), owner/name, owner:branch or its URL.",
+                    )
+                    .to_string(),
                 );
             });
             return;
@@ -541,7 +550,12 @@ impl Dispatcher {
             move || -> Result<ForkSource, String> {
                 let (url, label) = resolve_url(&lookup)?;
                 let branches = corvene_git::ls_remote_heads(git, &workdir, &url, askpass.as_ref())
-                    .map_err(|err| format!("Could not list the branches of {label}: {err}"))?;
+                    .map_err(|err| {
+                        crate::tr_format!(
+                            "Could not list the branches of {label}: {err}",
+                            "无法列出 {label} 的分支。{err}"
+                        )
+                    })?;
                 let preselect = lookup.input.branch.clone().filter(|b| branches.contains(b));
                 Ok(ForkSource {
                     owner: lookup.input.owner.clone(),
@@ -608,7 +622,12 @@ impl Dispatcher {
                     None => {
                         let name = fork_remote_name(&source.owner, &remotes);
                         corvene_git::add_remote(git.clone(), &workdir, &name, &source.url)
-                            .map_err(|err| format!("Could not add the remote {name}: {err}"))?;
+                            .map_err(|err| {
+                                crate::tr_format!(
+                                    "Could not add the remote {name}: {err}",
+                                    "无法添加远程仓库 {name}。{err}"
+                                )
+                            })?;
                         name
                     }
                 };
@@ -619,7 +638,12 @@ impl Dispatcher {
                     &branch,
                     askpass.as_ref(),
                 )
-                .map_err(|err| format!("Could not fetch {branch} from {remote}: {err}"))?;
+                .map_err(|err| {
+                    crate::tr_format!(
+                        "Could not fetch {branch} from {remote}: {err}",
+                        "无法从 {remote} 获取 {branch}。{err}"
+                    )
+                })?;
                 let upstream = format!("{remote}/{branch}");
                 if let Some(local) = branches.iter().find(|b| {
                     b.kind == BranchKind::Local && b.upstream_short() == Some(upstream.as_str())
@@ -633,7 +657,12 @@ impl Dispatcher {
                     .collect();
                 let name = fork_branch_name(&source.owner, &branch, &local);
                 corvene_git::create_tracking_branch(git.clone(), &workdir, &name, &remote, &branch)
-                    .map_err(|err| format!("Could not create the branch {name}: {err}"))?;
+                    .map_err(|err| {
+                        crate::tr_format!(
+                            "Could not create the branch {name}: {err}",
+                            "无法创建分支 {name}。{err}"
+                        )
+                    })?;
                 corvene_git::open_repository(&workdir)
                     .ok()
                     .and_then(|info| {
@@ -641,7 +670,12 @@ impl Dispatcher {
                             .into_iter()
                             .find(|b| b.kind == BranchKind::Local && b.name == name)
                     })
-                    .ok_or_else(|| format!("Could not create the branch {name}."))
+                    .ok_or_else(|| {
+                        crate::tr_format!(
+                            "Could not create the branch {name}.",
+                            "无法创建分支 {name}。"
+                        )
+                    })
             },
             move |result, cx| match result {
                 Ok(branch) => {

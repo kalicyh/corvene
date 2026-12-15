@@ -88,10 +88,10 @@ impl InsightsView {
             match scope {
                 StatsScope::Head => current
                     .as_ref()
-                    .map(|c| format!("Current branch ({c})"))
-                    .unwrap_or_else(|| "Current branch".into())
+                    .map(|c| crate::tr_format!("Current branch ({c})", "当前分支（{c}）"))
+                    .unwrap_or_else(|| crate::tr("Current branch").into())
                     .into(),
-                StatsScope::AllBranches => "All branches".into(),
+                StatsScope::AllBranches => crate::tr("All branches").into(),
                 StatsScope::Ref(name) => name.clone().into(),
             }
         };
@@ -129,7 +129,7 @@ impl InsightsView {
                     .flex_none()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(FONT_SIZE())
-                    .child("Insights"),
+                    .child(crate::tr("Insights")),
             )
             .child(div().w(zpx(220.)).child(select_button(
                 "insights-scope",
@@ -165,19 +165,19 @@ impl InsightsView {
             .child(div().flex_1())
             .child(if insights.loading {
                 button(div().id("insights-stop"))
-                    .icon_button_label("Stop reading the history")
+                    .icon_button_label(crate::tr("Stop reading the history"))
                     .child(octicon(Octicon::Stop, t.text))
-                    .child("Stop")
+                    .child(crate::tr("Stop"))
                     .on_click(move |_, _, cx| Dispatcher::stop_insights(id, cx))
             } else {
                 button(div().id("insights-refresh"))
-                    .icon_button_label("Read the history again")
+                    .icon_button_label(crate::tr("Read the history again"))
                     .child(octicon(Octicon::Sync, t.text))
                     .on_click(move |_, _, cx| Dispatcher::load_insights(id, cx))
             })
             .child(
                 button(div().id("insights-close"))
-                    .icon_button_label("Close Insights")
+                    .icon_button_label(crate::tr("Close Insights"))
                     .child(octicon(Octicon::X, t.text))
                     .on_click(move |_, _, cx| Dispatcher::close_insights(id, cx)),
             )
@@ -191,23 +191,28 @@ impl InsightsView {
         let total = insights.progress_total.filter(|_| insights.loading);
         let text: String = if insights.loading {
             match total {
-                Some(total) if total > 0 => format!(
+                Some(total) if total > 0 => crate::tr_format!(
                     "Reading the history… {} of {}",
+                    "正在读取历史记录… {} / {}",
                     crate::format::format_count(insights.progress.min(total)),
                     plural(total, "commit", "commits")
                 ),
-                _ if insights.progress == 0 => "Reading the history…".into(),
-                _ => format!(
+                _ if insights.progress == 0 => crate::tr("Reading the history…").into(),
+                _ => crate::tr_format!(
                     "Reading the history… {} so far",
+                    "正在读取历史记录… 已读取 {}",
                     plural(insights.progress, "commit", "commits")
                 ),
             }
         } else if let Some(error) = &insights.error {
-            format!("Could not read the history: {error}")
+            crate::tr_format!(
+                "Could not read the history: {error}",
+                "无法读取历史记录。{error}"
+            )
         } else if insights.stopped {
-            "Stopped before all commits were read.".into()
+            crate::tr("Stopped before all commits were read.").into()
         } else if insights.stale {
-            "There are new commits since these numbers were read.".into()
+            crate::tr("There are new commits since these numbers were read.").into()
         } else {
             return None;
         };
@@ -248,7 +253,7 @@ impl InsightsView {
                             .text_color(link)
                             .cursor_pointer()
                             .on_click(move |_, _, cx| Dispatcher::load_insights(id, cx))
-                            .child("Refresh"),
+                            .child(crate::tr("Refresh")),
                     )
                 })
                 .into_any_element(),
@@ -308,7 +313,11 @@ impl InsightsView {
             .flex_row()
             .flex_wrap()
             .gap(SPACING())
-            .child(tile(format_count(stats.commits), "commits", t.text))
+            .child(tile(
+                format_count(stats.commits),
+                crate::tr("commits"),
+                t.text,
+            ))
             .child(tile(
                 format_count(stats.contributors.len() as u64),
                 "contributors",
@@ -316,17 +325,17 @@ impl InsightsView {
             ))
             .child(tile(
                 format!("+{}", format_count(stats.additions)),
-                "lines added",
+                crate::tr("lines added"),
                 t.color_new,
             ))
             .child(tile(
                 format!("−{}", format_count(stats.deletions)),
-                "lines removed",
+                crate::tr("lines removed"),
                 t.color_deleted,
             ))
             .child(tile(
                 format_count(stats.files_total as u64),
-                "files changed",
+                crate::tr("files changed"),
                 t.text,
             ))
     }
@@ -381,8 +390,9 @@ impl InsightsView {
         )
         .size_full();
         let caption = match hovered.and_then(|ix| stats.weeks.get(ix)) {
-            Some(week) => format!(
+            Some(week) => crate::tr_format!(
                 "Week of {}: {}, +{} −{}",
+                "{} 所在周，{}，+{} −{}",
                 date(week.start),
                 plural(week.commits, "commit", "commits"),
                 format_count(week.additions),
@@ -394,8 +404,9 @@ impl InsightsView {
                 .max_by_key(|w| w.commits)
                 .filter(|w| w.commits > 0)
                 .map(|w| {
-                    format!(
+                    crate::tr_format!(
                         "Busiest: the week of {} ({})",
+                        "提交最活跃的一周是 {} 所在周（{}）",
                         date(w.start),
                         plural(w.commits, "commit", "commits")
                     )
@@ -576,7 +587,7 @@ impl InsightsView {
                     )
                     .child(Self::share_bar(c.commits, max, t.link, &t))
                     .child(Self::number_cell(
-                        plural(c.commits, "commit", "commits"),
+                        plural(c.commits, crate::tr("commit"), crate::tr("commits")),
                         90.,
                         t.text,
                     ))
@@ -684,7 +695,7 @@ impl InsightsView {
                     t.color_deleted,
                 ))
                 .child(Self::number_cell(
-                    plural(f.commits, "commit", "commits"),
+                    plural(f.commits, crate::tr("commit"), crate::tr("commits")),
                     90.,
                     t.text_secondary,
                 ))
@@ -730,9 +741,9 @@ impl InsightsView {
                 cx.notify();
             }))
             .child(if all {
-                "Show fewer".to_string()
+                crate::tr("Show fewer").to_string()
             } else {
-                format!("Show all {total}")
+                crate::tr_format!("Show all {total}", "显示全部 {total} 项")
             })
             .into_any_element()
     }
@@ -769,7 +780,7 @@ impl Render for InsightsView {
                 .child(if insights.loading {
                     ""
                 } else {
-                    "No numbers yet."
+                    crate::tr("No numbers yet.")
                 })
                 .into_any_element(),
             Some(stats) if stats.commits == 0 => div()
@@ -779,16 +790,16 @@ impl Render for InsightsView {
                 .justify_center()
                 .pt(SPACING_DOUBLE() * 2.)
                 .text_color(t.text_secondary)
-                .child("No commits in this range.")
+                .child(crate::tr("No commits in this range."))
                 .into_any_element(),
             Some(stats) => {
                 let span = match (stats.first, stats.last) {
                     (Some(first), Some(last)) => Some(format!("{} – {}", date(first), date(last))),
                     _ => None,
                 };
-                let took = insights
-                    .took
-                    .map(|d| format!("read in {:.1} s", d.as_secs_f32()));
+                let took = insights.took.map(|d| {
+                    crate::tr_format!("read in {:.1} s", "读取用时 {:.1} 秒", d.as_secs_f32())
+                });
                 div()
                     .id("insights-scroll")
                     .flex_1()
@@ -803,7 +814,7 @@ impl Render for InsightsView {
                             .flex_col()
                             .text_size(FONT_SIZE())
                             .child(Self::section_title(
-                                "Overview",
+                                crate::tr("Overview"),
                                 [span, took]
                                     .into_iter()
                                     .flatten()
@@ -812,21 +823,22 @@ impl Render for InsightsView {
                             ))
                             .child(Self::totals(stats, &t))
                             .child(Self::section_title(
-                                "Commits per week",
-                                Some("Merge commits are not counted".into()),
+                                crate::tr("Commits per week"),
+                                Some(crate::tr("Merge commits are not counted").into()),
                                 &t,
                             ))
                             .child(self.chart(stats, cx))
                             .child(Self::section_title(
-                                "Contributors",
+                                crate::tr("Contributors"),
                                 Some(plural(stats.contributors.len() as u64, "person", "people")),
                                 &t,
                             ))
                             .child(self.contributors(stats, cx))
                             .child(Self::section_title(
-                                "Most changed files",
-                                Some(format!(
+                                crate::tr("Most changed files"),
+                                Some(crate::tr_format!(
                                     "By lines added and removed, of {}",
+                                    "按新增和删除的行数排序，共 {}",
                                     plural(stats.files_total as u64, "file", "files")
                                 )),
                                 &t,

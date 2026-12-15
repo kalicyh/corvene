@@ -498,13 +498,13 @@ impl Dispatcher {
                     .map_err(|e| e.to_string())?;
                 let short = &sha[..sha.len().min(12)];
                 let file = historical_file_path(&std::env::temp_dir(), short, &path)
-                    .ok_or_else(|| format!("Invalid path {path}"))?;
+                    .ok_or_else(|| crate::tr_format!("Invalid path {path}", "路径 {path} 无效"))?;
                 write_read_only(&file, &bytes).map_err(|e| e.to_string())?;
                 Ok(file)
             },
             |result, cx| match result {
                 Ok(file) => cx.open_with_system(&file),
-                Err(err) => Self::show_error("Could not open file", err, cx),
+                Err(err) => Self::show_error(crate::i18n::tr("Could not open file"), err, cx),
             },
         );
     }
@@ -637,8 +637,9 @@ impl Dispatcher {
                     if let Err(message) = result {
                         Self::show_editor_error(
                             editors::EditorError {
-                                message: format!(
+                                message: crate::tr_format!(
                                     "{message} Please open {} and check your custom editor.",
+                                    "{message} 请打开{}并检查自定义编辑器。",
                                     corvene_platform::editors::SETTINGS_LABEL
                                 ),
                                 suggest_default_editor: false,
@@ -757,8 +758,9 @@ impl Dispatcher {
                     if let Err(message) = result {
                         Self::show_popup(
                             Popup::ShellError {
-                                message: format!(
+                                message: crate::tr_format!(
                                     "{message} Please open {} and check your custom shell.",
+                                    "{message} 请打开{}并检查自定义终端。",
                                     corvene_platform::editors::SETTINGS_LABEL
                                 ),
                                 move_to_shared_storage: None,
@@ -779,8 +781,9 @@ impl Dispatcher {
         else {
             Self::show_popup(
                 Popup::ShellError {
-                    message: format!(
+                    message: crate::tr_format!(
                         "Could not find shell '{selected}'. Please open {} and choose an installed shell.",
+                        "找不到终端“{selected}”。请打开{}并选择已安装的终端。",
                         corvene_platform::editors::SETTINGS_LABEL
                     ),
                     move_to_shared_storage: None,
@@ -812,8 +815,9 @@ impl Dispatcher {
                 if let Err(err) = result {
                     Self::show_popup(
                         Popup::ShellError {
-                            message: format!(
-                                "Something went wrong while trying to start the shell: {err}"
+                            message: crate::tr_format!(
+                                "Something went wrong while trying to start the shell: {err}",
+                                "启动终端时出错。{err}"
                             ),
                             move_to_shared_storage: None,
                         },
@@ -892,9 +896,9 @@ impl Dispatcher {
         let answer = window.update(cx, |_, window, cx| {
             window.prompt(
                 gpui_kit::PromptLevel::Warning,
-                "This repository might be an application.",
+                crate::i18n::tr("This repository might be an application."),
                 Some(
-                    "Opening it directly could run software. You can reveal and select it in Finder without opening it.",
+                    crate::i18n::tr("Opening it directly could run software. You can reveal and select it in Finder without opening it."),
                 ),
                 &[
                     gpui_kit::PromptButton::ok("Reveal in Finder"),
@@ -978,8 +982,12 @@ impl Dispatcher {
         };
         if let Err(err) = corvene_platform::apps::open_with_app(Path::new(&app), &dir) {
             Self::show_error(
-                "Unable to Open File Manager",
-                format!("Could not open {} with {app}: {err}", dir.display()),
+                crate::i18n::tr("Unable to Open File Manager"),
+                crate::tr_format!(
+                    "Could not open {} with {app}: {err}",
+                    "无法使用 {app} 打开 {}。{err}",
+                    dir.display()
+                ),
                 cx,
             );
         }
@@ -1002,7 +1010,7 @@ impl Dispatcher {
                     Self::show_popup(Popup::SshKeyPassphrase { path, wrong }, cx)
                 }
                 Err(SshImportError::Other(err)) => {
-                    Self::show_error("Could not import the SSH key", err, cx)
+                    Self::show_error(crate::i18n::tr("Could not import the SSH key"), err, cx)
                 }
             },
         );
@@ -1018,7 +1026,9 @@ impl Dispatcher {
             |result, cx| match result {
                 // the dialog reads the key again when the state notifies
                 Ok(_) => Self::state(cx).update(cx, |_, cx| cx.notify()),
-                Err(err) => Self::show_error("Could not create an SSH key", err, cx),
+                Err(err) => {
+                    Self::show_error(crate::i18n::tr("Could not create an SSH key"), err, cx)
+                }
             },
         );
     }
@@ -1030,7 +1040,7 @@ impl Dispatcher {
         if let Some(bridge) = corvene_platform::android::bridge()
             && let Err(err) = bridge.share_path(&path)
         {
-            Self::show_error("Unable to Share", err, cx);
+            Self::show_error(crate::i18n::tr("Unable to Share"), err, cx);
         }
     }
 
@@ -1042,14 +1052,20 @@ impl Dispatcher {
         #[cfg(target_os = "android")]
         if let Some(bridge) = corvene_platform::android::bridge() {
             if let Err(err) = bridge.view_path_with_chooser(&path) {
-                Self::show_error("Unable to Open", err, cx);
+                Self::show_error(crate::i18n::tr("Unable to Open"), err, cx);
             }
             return;
         }
         let (title, what) = if path.is_dir() {
-            ("Unable to Open Repository", "the repository")
+            (
+                crate::i18n::tr("Unable to Open Repository"),
+                "the repository",
+            )
         } else {
-            ("Unable to Open File", "the file")
+            (
+                crate::i18n::tr("Unable to Open File"),
+                crate::i18n::tr("the file"),
+            )
         };
         let receiver = cx.prompt_for_paths(crate::host::PathPromptOptions {
             files: true,
@@ -1068,7 +1084,11 @@ impl Dispatcher {
                 cx.update(|cx| {
                     Self::show_error(
                         title,
-                        format!("Could not open {what} with {}: {err}", app.display()),
+                        crate::tr_format!(
+                            "Could not open {what} with {}: {err}",
+                            "无法用 {} 打开{what}。{err}",
+                            app.display()
+                        ),
                         cx,
                     )
                 });
@@ -1543,7 +1563,11 @@ impl Dispatcher {
             },
             move |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not update your Git identity", &err, cx);
+                    Self::show_error(
+                        crate::i18n::tr("Could not update your Git identity"),
+                        &err,
+                        cx,
+                    );
                 }
                 Self::refresh_repository(id, cx);
                 Self::load_global_git_config(cx);
@@ -1566,7 +1590,11 @@ impl Dispatcher {
             move || corvene_git::set_default_branch(git, &name),
             |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not set the default branch", &err, cx);
+                    Self::show_error(
+                        crate::i18n::tr("Could not set the default branch"),
+                        &err,
+                        cx,
+                    );
                 }
                 Self::load_global_git_config(cx);
             },
@@ -1643,7 +1671,11 @@ impl Dispatcher {
             },
             move |result, cx| {
                 if let Err(err) = result {
-                    Self::show_error("Could not save Git configuration", &err, cx);
+                    Self::show_error(
+                        crate::i18n::tr("Could not save Git configuration"),
+                        &err,
+                        cx,
+                    );
                 }
                 if let Some(id) = selected {
                     Self::refresh_repository(id, cx);
@@ -1759,18 +1791,27 @@ impl Dispatcher {
                         after,
                     )
                 {
-                    errors.push(format!("Failed saving where pushes go: {err}"));
+                    errors.push(crate::tr_format!(
+                        "Failed saving where pushes go: {err}",
+                        "保存推送目标失败。{err}"
+                    ));
                 }
                 if let Some((name, url)) = save.remote_url
                     && let Err(err) =
                         corvene_git::set_remote_url(git.clone(), &workdir, &name, &url)
                 {
-                    errors.push(format!("Failed setting the remote URL: {err}"));
+                    errors.push(crate::tr_format!(
+                        "Failed setting the remote URL: {err}",
+                        "设置远程 URL 失败：{err}"
+                    ));
                 }
                 if let Some(text) = save.gitignore
                     && let Err(err) = corvene_git::save_gitignore(&workdir, &text, autocrlf)
                 {
-                    errors.push(format!("Failed saving the .gitignore file: {err}"));
+                    errors.push(crate::tr_format!(
+                        "Failed saving the .gitignore file: {err}",
+                        "保存 .gitignore 文件失败：{err}"
+                    ));
                 }
                 if let Some((location, name, email)) = save.git_config {
                     let result = match location {
@@ -1802,7 +1843,10 @@ impl Dispatcher {
                         }),
                     };
                     if let Err(err) = result {
-                        errors.push(format!("Failed saving the Git config: {err}"));
+                        errors.push(crate::tr_format!(
+                            "Failed saving the Git config: {err}",
+                            "保存 Git 配置失败。{err}"
+                        ));
                     }
                 }
                 if let Some(signing) = save.signing {
@@ -1811,7 +1855,10 @@ impl Dispatcher {
                         read_signing(|key| corvene_git::config_value(git.clone(), &workdir, key));
                     if let Err(err) = write_signing(git.clone(), Some(&workdir), &before, &signing)
                     {
-                        errors.push(format!("Failed saving the signing settings: {err}"));
+                        errors.push(crate::tr_format!(
+                            "Failed saving the signing settings: {err}",
+                            "保存签名设置失败。{err}"
+                        ));
                     }
                 }
                 if let Some(value) = save.autocrlf {
@@ -1829,7 +1876,10 @@ impl Dispatcher {
                         ),
                     };
                     if let Err(err) = result {
-                        errors.push(format!("Failed saving the line ending setting: {err}"));
+                        errors.push(crate::tr_format!(
+                            "Failed saving the line ending setting: {err}",
+                            "保存行尾设置失败。{err}"
+                        ));
                     }
                 }
                 errors
@@ -1894,9 +1944,9 @@ impl Dispatcher {
                     error!(%err, path = %path.display(), "could not move repository to Trash");
                     Self::show_error(
                         if cfg!(windows) {
-                            "Unable to Move Repository to Recycle Bin"
+                            crate::i18n::tr("Unable to Move Repository to Recycle Bin")
                         } else {
-                            "Unable to Move Repository to Trash"
+                            crate::i18n::tr("Unable to Move Repository to Trash")
                         },
                         format!("{}: {err}", path.display()),
                         cx,

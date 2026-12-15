@@ -70,15 +70,16 @@ impl ExtensionProgress {
     pub fn describe(&self) -> String {
         match self {
             ExtensionProgress::Downloading { received, total } => match total {
-                Some(total) if *total > 0 => format!(
+                Some(total) if *total > 0 => crate::tr_format!(
                     "Downloading {} of {}",
+                    "正在下载第 {} 项，共 {} 项",
                     human_bytes(*received),
                     human_bytes(*total)
                 ),
-                _ => format!("Downloading {}", human_bytes(*received)),
+                _ => crate::tr_format!("Downloading {}", "正在下载 {}", human_bytes(*received)),
             },
-            ExtensionProgress::Unpacking => "Unpacking…".to_string(),
-            ExtensionProgress::Converting => "Converting grammars…".to_string(),
+            ExtensionProgress::Unpacking => crate::i18n::tr("Unpacking…").to_string(),
+            ExtensionProgress::Converting => crate::i18n::tr("Converting grammars…").to_string(),
         }
     }
 }
@@ -732,7 +733,9 @@ impl Dispatcher {
                         corvene_packs::PackKind::LanguageExtensionsIndex,
                         env!("CARGO_PKG_VERSION"),
                     )
-                    .ok_or_else(|| "the packs manifest lists no extension index".to_string())?;
+                    .ok_or_else(|| {
+                        crate::i18n::tr("the packs manifest lists no extension index").to_string()
+                    })?;
                 let mut progress = |_, _| {};
                 let downloaded = corvene_extensions::http::download(
                     &entry.url,
@@ -744,7 +747,10 @@ impl Dispatcher {
                 .map_err(|e| e.to_string())?;
                 if !downloaded.sha256.eq_ignore_ascii_case(entry.sha256.trim()) {
                     let _ = std::fs::remove_file(&path);
-                    return Err("the downloaded index is corrupt (sha256 mismatch)".to_string());
+                    return Err(crate::i18n::tr(
+                        "the downloaded index is corrupt (sha256 mismatch)",
+                    )
+                    .to_string());
                 }
                 Index::load(&path)
                     .map(|index| index.keys())
@@ -1311,14 +1317,23 @@ fn verify_in_helper(library: &Path) -> Result<(), String> {
         .arg("--verify-grammar")
         .arg(library)
         .output()
-        .map_err(|err| format!("could not run the verifier: {err}"))?;
+        .map_err(|err| {
+            crate::tr_format!(
+                "could not run the verifier: {err}",
+                "无法运行验证工具。{err}"
+            )
+        })?;
     if output.status.success() {
         Ok(())
     } else {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let message = stderr.lines().last().unwrap_or("").trim().to_string();
         Err(if message.is_empty() {
-            format!("the verifier exited with {}", output.status)
+            crate::tr_format!(
+                "the verifier exited with {}",
+                "验证工具退出，状态码为 {}",
+                output.status
+            )
         } else {
             message
         })
@@ -1338,8 +1353,9 @@ pub fn resolve_grammar(grammar: &GrammarRef) -> Resolution {
             Some(bundled) => Resolution::Bundled { name: bundled },
             None if repository.is_some() => Resolution::NeedsBuild,
             None => Resolution::Failed {
-                error: format!(
-                    "Corvene has no grammar named {name} and the extension names no repository to build it from"
+                error: crate::tr_format!(
+                    "Corvene has no grammar named {name} and the extension names no repository to build it from",
+                    "Corvene 没有名为 {name} 的语法，扩展也没有指定用于构建语法的仓库"
                 ),
             },
         },
@@ -1432,11 +1448,14 @@ fn install_from(
                 None => top,
             };
             if !root.is_dir() {
-                return Err(corvene_extensions::ExtensionError::NotAnExtension(format!(
-                    "{} has no folder {}",
-                    repo.url(),
-                    repo.path.as_deref().unwrap_or("")
-                )));
+                return Err(corvene_extensions::ExtensionError::NotAnExtension(
+                    crate::tr_format!(
+                        "{} has no folder {}",
+                        "{} 中没有文件夹 {}",
+                        repo.url(),
+                        repo.path.as_deref().unwrap_or("")
+                    ),
+                ));
             }
             let mut scanned = scan::scan_dir(&root)?;
             if scanned.root == root

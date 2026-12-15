@@ -298,7 +298,7 @@ impl StashDiffViewer {
                 div()
                     .id("stash-files")
                     .role(Role::List)
-                    .aria_label("Changed files")
+                    .aria_label(crate::tr("Changed files"))
                     .flex_1()
                     .min_h_0()
                     .flex()
@@ -679,13 +679,13 @@ impl Render for StashDiffViewer {
             if s.flags.bool(corvene_core::flags::ids::STASH_LIST) {
                 (
                     shown.map_or_else(
-                        || "Stashed changes".to_string(),
+                        || crate::tr("Stashed changes").to_string(),
                         corvene_core::stash_list::stash_title,
                     ),
                     shown.map(|e| e.sha.clone()),
                 )
             } else {
-                ("Stashed changes".to_string(), None)
+                (crate::tr("Stashed changes").to_string(), None)
             }
         };
         let file_list = self.file_list(id, cx);
@@ -722,19 +722,21 @@ impl Render for StashDiffViewer {
                             .flex_row()
                             .items_center()
                             .child(
-                                primary_button("stash-restore", "Restore", false, cx)
+                                primary_button("stash-restore", crate::tr("Restore"), false, cx)
                                     .mr(SPACING())
                                     .on_click(move |_, _, cx| Dispatcher::pop_stash(id, cx)),
                             )
                             .when_some(apply, |d, sha| {
-                                d.child(button("stash-apply", "Apply", cx).mr(SPACING()).on_click(
-                                    move |_, _, cx| {
-                                        Dispatcher::apply_stash_entry(id, sha.clone(), cx)
-                                    },
-                                ))
+                                d.child(
+                                    button("stash-apply", crate::tr("Apply"), cx)
+                                        .mr(SPACING())
+                                        .on_click(move |_, _, cx| {
+                                            Dispatcher::apply_stash_entry(id, sha.clone(), cx)
+                                        }),
+                                )
                             })
                             .child(
-                                button("stash-discard", "Discard", cx)
+                                button("stash-discard", crate::tr("Discard"), cx)
                                     .mr(SPACING())
                                     .on_click(move |_, _, cx| {
                                         Dispatcher::request_drop_stash(id, cx)
@@ -748,7 +750,11 @@ impl Render for StashDiffViewer {
                                     .flex_row()
                                     .items_center()
                                     .text_size(FONT_SIZE())
-                                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Restore"))
+                                    .child(
+                                        div()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .child(crate::tr("Restore")),
+                                    )
                                     .child(
                                         "\u{a0}will move your stashed files to the Changes list.",
                                     ),
@@ -771,7 +777,7 @@ impl Render for StashDiffViewer {
                                     &self.resizable,
                                     Some(&self.file_list_focus),
                                     crate::active_resizable::ResizableDescription::new(
-                                        "Stash file list",
+                                        crate::tr("Stash file list"),
                                         FILE_LIST_MIN()..FILE_LIST_MAX(),
                                     ),
                                     file_list,

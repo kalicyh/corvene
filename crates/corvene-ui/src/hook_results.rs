@@ -130,8 +130,9 @@ impl Render for HookResults {
         let t = cx.ghd();
         let hover_bg = t.box_selected_background;
         let count = report.hooks.len();
-        let title = format!(
+        let title = crate::tr_format!(
             "{} · {count} {} ran",
+            "{} · 已运行 {count} 个{}",
             report.operation,
             if count == 1 { "hook" } else { "hooks" }
         );
@@ -159,7 +160,7 @@ impl Render for HookResults {
                     .rounded(BORDER_RADIUS())
                     .cursor_pointer()
                     .hover(move |s| s.bg(hover_bg))
-                    .icon_button_label("Dismiss")
+                    .icon_button_label(crate::tr("Dismiss"))
                     .child(octicon(Octicon::X, t.text_secondary))
                     .on_click(move |_, _, cx| Dispatcher::dismiss_hook_report(id, cx)),
             );

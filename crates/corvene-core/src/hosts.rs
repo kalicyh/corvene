@@ -311,9 +311,12 @@ fn refresh_account_token(account: &HostAccount) -> Result<TokenSet, HostError> {
     let refresh_token = corvene_platform::keychain::token(&host, &account.refresh_token_user())
         .ok()
         .flatten()
-        .ok_or_else(|| HostError::Auth("The sign-in has no refresh token.".into()))?;
-    let app = account_app(account)
-        .ok_or_else(|| HostError::Auth("The sign-in has no OAuth application.".into()))?;
+        .ok_or_else(|| {
+            HostError::Auth(crate::i18n::tr("The sign-in has no refresh token.").into())
+        })?;
+    let app = account_app(account).ok_or_else(|| {
+        HostError::Auth(crate::i18n::tr("The sign-in has no OAuth application.").into())
+    })?;
     let set = oauth::refresh(&account.endpoint, &app, &refresh_token)?;
     store_tokens(account, &set).map_err(HostError::Auth)?;
     info!(host = %host, login = %account.login, "refreshed the host token");
@@ -469,7 +472,7 @@ impl Dispatcher {
         };
         let token = token.trim().to_string();
         if token.is_empty() {
-            return Self::host_sign_in_failed("Enter a token.".into(), cx);
+            return Self::host_sign_in_failed(crate::i18n::tr("Enter a token.").into(), cx);
         }
         let email = email
             .map(|e| e.trim().to_string())
@@ -478,7 +481,7 @@ impl Dispatcher {
             // an Atlassian API token goes with its account's email; access
             // tokens (`ATCTT…`) are sent on their own
             return Self::host_sign_in_failed(
-                "Enter the email address of your Atlassian account.".into(),
+                crate::i18n::tr("Enter the email address of your Atlassian account.").into(),
                 cx,
             );
         }
@@ -554,8 +557,9 @@ impl Dispatcher {
         };
         let Some(app) = Self::host_oauth_app(&endpoint, client_id.as_deref()) else {
             return Self::host_sign_in_failed(
-                format!(
+                crate::tr_format!(
                     "No OAuth application is set up for {}. Enter one's application ID, or sign in with a token.",
+                    "{} 未配置 OAuth 应用。请输入应用 ID 或使用令牌登录。",
                     endpoint.host()
                 ),
                 cx,
@@ -654,7 +658,10 @@ impl Dispatcher {
     /// the same server) and close the dialog.
     fn finish_host_sign_in(account: HostAccount, set: TokenSet, cx: &mut dyn Host) {
         if let Err(err) = store_tokens(&account, &set) {
-            return Self::host_sign_in_failed(format!("Could not store the token: {err}"), cx);
+            return Self::host_sign_in_failed(
+                crate::tr_format!("Could not store the token: {err}", "无法保存令牌。{err}"),
+                cx,
+            );
         }
         info!(login = %account.login, host = %account.keychain_host(), "signed in to a host");
         Self::state(cx).update(cx, |s, cx| {
@@ -1134,12 +1141,12 @@ impl Dispatcher {
 fn sign_in_error_message(err: &HostError) -> String {
     match err {
         HostError::Api { status: 401, .. } => {
-            "The server did not accept the token. Check that it was copied whole and has not expired.".into()
+            crate::i18n::tr("The server did not accept the token. Check that it was copied whole and has not expired.").into()
         }
         HostError::Api {
             status: 403,
             message,
-        } => format!("The token lacks a permission Corvene needs: {message}"),
+        } => crate::tr_format!("The token lacks a permission Corvene needs: {message}", "该令牌缺少 Corvene 所需的权限。{message}"),
         other => other.to_string(),
     }
 }

@@ -208,11 +208,11 @@ fn time_text(meta: &ArchiveEntryMeta) -> Option<String> {
 
 fn kind_text(kind: &ArchiveEntryKind) -> String {
     match kind {
-        ArchiveEntryKind::File => "File".into(),
-        ArchiveEntryKind::Dir => "Folder".into(),
-        ArchiveEntryKind::Symlink(_) => "Symbolic link".into(),
-        ArchiveEntryKind::Hardlink(_) => "Hard link".into(),
-        ArchiveEntryKind::Other => "Special file".into(),
+        ArchiveEntryKind::File => crate::tr("File").into(),
+        ArchiveEntryKind::Dir => crate::tr("Folder").into(),
+        ArchiveEntryKind::Symlink(_) => crate::tr("Symbolic link").into(),
+        ArchiveEntryKind::Hardlink(_) => crate::tr("Hard link").into(),
+        ArchiveEntryKind::Other => crate::tr("Special file").into(),
     }
 }
 
@@ -227,30 +227,33 @@ fn metadata_rows(e: &ArchiveEntryChange) -> Vec<(&'static str, Option<String>, O
             rows.push((name, old, new));
         }
     };
-    push("Kind", field(&|m| Some(kind_text(&m.kind))));
+    push(crate::tr("Kind"), field(&|m| Some(kind_text(&m.kind))));
     push(
-        "Link target",
+        crate::tr("Link target"),
         field(&|m| match &m.kind {
             ArchiveEntryKind::Symlink(t) | ArchiveEntryKind::Hardlink(t) => Some(t.clone()),
             _ => None,
         }),
     );
     push(
-        "Size",
+        crate::tr("Size"),
         field(&|m| (m.kind == ArchiveEntryKind::File).then(|| format_size(m.size))),
     );
-    push("Packed size", field(&|m| m.compressed.map(format_size)));
-    push("Compression", field(&|m| m.method.clone()));
-    push("Permissions", field(&|m| m.mode.map(mode_text)));
-    push("Modified", field(&time_text));
-    push("Owner", field(&|m| m.owner.clone()));
+    push(
+        crate::tr("Packed size"),
+        field(&|m| m.compressed.map(format_size)),
+    );
+    push(crate::tr("Compression"), field(&|m| m.method.clone()));
+    push(crate::tr("Permissions"), field(&|m| m.mode.map(mode_text)));
+    push(crate::tr("Modified"), field(&time_text));
+    push(crate::tr("Owner"), field(&|m| m.owner.clone()));
     push(
         "CRC-32",
         field(&|m| (m.kind == ArchiveEntryKind::File).then(|| format!("{:08x}", m.crc32))),
     );
     push(
-        "Encrypted",
-        field(&|m| m.encrypted.then(|| "Yes".to_string())),
+        crate::tr("Encrypted"),
+        field(&|m| m.encrypted.then(|| crate::tr("Yes").to_string())),
     );
     rows
 }
@@ -273,10 +276,10 @@ fn metadata_changes(e: &ArchiveEntryChange) -> Vec<String> {
         out.push(format!("{o} → {n}"));
     }
     if old.mtime != new.mtime {
-        out.push("time changed".into());
+        out.push(crate::tr("time changed").into());
     }
     if old.owner != new.owner {
-        out.push("owner changed".into());
+        out.push(crate::tr("owner changed").into());
     }
     out
 }
@@ -523,7 +526,7 @@ impl ArchiveDiffView {
         if let Some(filter) = &self.filter {
             return filter.clone();
         }
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter entries"));
+        let filter = cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter entries"));
         cx.subscribe(&filter, |this, input, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::Change) {
                 this.filter_text = input.read(cx).value().to_string();
@@ -636,7 +639,11 @@ impl ArchiveDiffView {
                     "archive-added",
                     format!("+{}", counts.added),
                     t.color_new,
-                    plural(counts.added, "entry added", "entries added"),
+                    plural(
+                        counts.added,
+                        crate::tr("entry added"),
+                        crate::tr("entries added"),
+                    ),
                     cx,
                 )
                 .into_any_element(),
@@ -648,7 +655,11 @@ impl ArchiveDiffView {
                     "archive-deleted",
                     format!("−{}", counts.deleted),
                     t.color_deleted,
-                    plural(counts.deleted, "entry removed", "entries removed"),
+                    plural(
+                        counts.deleted,
+                        crate::tr("entry removed"),
+                        crate::tr("entries removed"),
+                    ),
                     cx,
                 )
                 .into_any_element(),
@@ -660,7 +671,11 @@ impl ArchiveDiffView {
                     "archive-modified",
                     format!("~{}", counts.modified),
                     t.color_modified,
-                    plural(counts.modified, "entry modified", "entries modified"),
+                    plural(
+                        counts.modified,
+                        crate::tr("entry modified"),
+                        crate::tr("entries modified"),
+                    ),
                     cx,
                 )
                 .into_any_element(),
@@ -672,7 +687,11 @@ impl ArchiveDiffView {
                     "archive-renamed",
                     format!("→{}", counts.renamed),
                     t.color_renamed,
-                    plural(counts.renamed, "entry moved", "entries moved"),
+                    plural(
+                        counts.renamed,
+                        crate::tr("entry moved"),
+                        crate::tr("entries moved"),
+                    ),
                     cx,
                 )
                 .into_any_element(),
@@ -684,7 +703,7 @@ impl ArchiveDiffView {
                     .px(SPACING_HALF())
                     .text_size(FONT_SIZE_SM())
                     .text_color(t.text_secondary)
-                    .child("No content changes")
+                    .child(crate::tr("No content changes"))
                     .into_any_element(),
             );
         }
@@ -709,10 +728,10 @@ impl ArchiveDiffView {
                         "with metadata changes (show)"
                     }
                 ))
-                .ghd_tooltip(
+                .ghd_tooltip(crate::tr(
                     "Entries whose contents are the same but whose time, permissions, owner or \
                      compression changed",
-                )
+                ))
                 .on_click(move |_, _, cx| {
                     Dispatcher::set_archive_show_metadata_only(!show_metadata, cx)
                 })
@@ -737,8 +756,9 @@ impl ArchiveDiffView {
             (None, None) => String::new(),
         };
         let unpacked = level.new.as_ref().or(level.old.as_ref()).map(|s| {
-            format!(
+            crate::tr_format!(
                 "{} unpacked in {}",
+                "在 {1} 中解压了 {0}",
                 format_size(s.unpacked),
                 plural(s.entry_count, "entry", "entries")
             )
@@ -785,8 +805,10 @@ impl ArchiveDiffView {
                     .text_color(t.text_secondary)
                     .child(level.format.label())
                     .ghd_tooltip(match &level.single {
-                        Some(name) => format!("One compressed file, {name}"),
-                        None => "Archive format".to_string(),
+                        Some(name) => {
+                            crate::tr_format!("One compressed file, {name}", "单个压缩文件 {name}")
+                        }
+                        None => crate::tr("Archive format").to_string(),
                     }),
             )
             .children(pills)
@@ -812,9 +834,9 @@ impl ArchiveDiffView {
                     },
                     show_unchanged,
                     if show_unchanged {
-                        "Hide unchanged entries"
+                        crate::tr("Hide unchanged entries")
                     } else {
-                        "Show unchanged entries"
+                        crate::tr("Show unchanged entries")
                     },
                     move |cx| Dispatcher::set_archive_show_unchanged(!show_unchanged, cx),
                     cx,
@@ -824,9 +846,9 @@ impl ArchiveDiffView {
                     Octicon::Stack,
                     stacked_on,
                     if stacked_on {
-                        "Show one entry at a time"
+                        crate::tr("Show one entry at a time")
                     } else {
-                        "Show every changed entry's diff in one list"
+                        crate::tr("Show every changed entry's diff in one list")
                     },
                     move |cx| Dispatcher::set_archive_stacked(!stacked_on, cx),
                     cx,
@@ -848,15 +870,15 @@ impl ArchiveDiffView {
         parts.push(
             div()
                 .id("archive-back")
-                .a11y_button("Back to the containing archive")
+                .a11y_button(crate::tr("Back to the containing archive"))
                 .flex_none()
                 .mr(SPACING_HALF())
                 .px(SPACING_HALF())
                 .rounded(BORDER_RADIUS())
                 .cursor_pointer()
                 .hover(|d| d.bg(t.box_hover_background))
-                .child("‹ Back")
-                .ghd_tooltip("Back to the containing archive (⌫)")
+                .child(crate::tr("‹ Back"))
+                .ghd_tooltip(crate::tr("Back to the containing archive (⌫)"))
                 .on_click(move |_, _, cx| {
                     back.update(cx, |this, cx| this.up(1, cx)).ok();
                 })
@@ -944,16 +966,21 @@ impl ArchiveDiffView {
         if counts.content_changes() == 0 && counts.metadata > 0 && level.single.is_none() {
             let mut banner = notice(
                 Octicon::Info,
-                format!(
+                crate::tr_format!(
                     "The contents are identical. Only the time, permissions, owner or compression \
                      of {} changed, so the archive was most likely rebuilt.",
+                    "内容相同。只有 {} 的时间、权限、所有者或压缩方式有变化，可能是因为重新构建了归档。",
                     plural(counts.metadata, "entry", "entries")
                 ),
             );
             if !show_metadata {
                 banner = banner.child(
-                    crate::widgets::link_button("archive-show-metadata", "Show them", cx)
-                        .on_click(|_, _, cx| Dispatcher::set_archive_show_metadata_only(true, cx)),
+                    crate::widgets::link_button(
+                        "archive-show-metadata",
+                        crate::tr("Show them"),
+                        cx,
+                    )
+                    .on_click(|_, _, cx| Dispatcher::set_archive_show_metadata_only(true, cx)),
                 );
             }
             out.push(banner.into_any_element());
@@ -962,8 +989,9 @@ impl ArchiveDiffView {
             out.push(
                 notice(
                     Octicon::Alert,
-                    format!(
+                    crate::tr_format!(
                         "Only the first {} entries and {} of unpacked contents are compared.",
+                        "仅比较前 {} 个条目和解压后前 {} 的内容。",
                         crate::format::format_count(corvene_git::archive::MAX_ENTRIES as u64),
                         format_size(corvene_git::archive::MAX_UNPACKED)
                     ),
@@ -1001,9 +1029,9 @@ impl ArchiveDiffView {
         let body = if rows == 0 {
             let (unchanged, _) = list_settings(self.state.read(cx));
             let message = if !self.filter_text.is_empty() {
-                "No entries match the filter."
+                crate::tr("No entries match the filter.")
             } else {
-                "No entries changed."
+                crate::tr("No entries changed.")
             };
             div()
                 .flex_1()
@@ -1020,7 +1048,7 @@ impl ArchiveDiffView {
                     d.child(
                         crate::widgets::link_button(
                             "archive-empty-show",
-                            "Show unchanged entries",
+                            crate::tr("Show unchanged entries"),
                             cx,
                         )
                         .on_click(|_, _, cx| Dispatcher::set_archive_show_unchanged(true, cx)),
@@ -1092,7 +1120,7 @@ impl ArchiveDiffView {
             .id("archive-entries")
             .track_focus(&self.focus)
             .role(Role::List)
-            .aria_label("Archive entries")
+            .aria_label(crate::tr("Archive entries"))
             .key_context("ArchiveEntryList FileTree")
             .on_action(cx.listener(|this, _: &SelectNextFile, _, cx| this.step(1, cx)))
             .on_action(cx.listener(|this, _: &SelectPreviousFile, _, cx| this.step(-1, cx)))
@@ -1133,8 +1161,9 @@ impl ArchiveDiffView {
                 vec![
                     crate::icons::loading("archive-opening", t.text_secondary),
                     div()
-                        .child(format!(
+                        .child(crate::tr_format!(
                             "Opening {}…",
+                            "正在打开 {}…",
                             opening.rsplit('/').next().unwrap_or(opening)
                         ))
                         .into_any_element(),
@@ -1146,7 +1175,7 @@ impl ArchiveDiffView {
             return centered(
                 vec![
                     div()
-                        .child("Select an entry to see its changes.")
+                        .child(crate::tr("Select an entry to see its changes."))
                         .into_any_element(),
                 ],
                 cx,
@@ -1290,13 +1319,13 @@ fn metadata_card(change: &ArchiveEntryChange, cx: &App) -> AnyElement {
     let t = cx.ghd();
     let title = match change.status {
         ArchiveEntryStatus::MetadataOnly => {
-            "The contents are identical. Only the details below changed."
+            crate::tr("The contents are identical. Only the details below changed.")
         }
-        ArchiveEntryStatus::Unchanged => "This entry did not change.",
-        ArchiveEntryStatus::Added => "This entry was added.",
-        ArchiveEntryStatus::Deleted => "This entry was removed.",
-        ArchiveEntryStatus::Renamed => "This entry moved without changing.",
-        ArchiveEntryStatus::Modified => "This entry changed.",
+        ArchiveEntryStatus::Unchanged => crate::tr("This entry did not change."),
+        ArchiveEntryStatus::Added => crate::tr("This entry was added."),
+        ArchiveEntryStatus::Deleted => crate::tr("This entry was removed."),
+        ArchiveEntryStatus::Renamed => crate::tr("This entry moved without changing."),
+        ArchiveEntryStatus::Modified => crate::tr("This entry changed."),
     };
     let both = change.old.is_some() && change.new.is_some();
     let cell = |text: Option<String>, changed: bool, strong: bool| {
@@ -1337,20 +1366,18 @@ fn metadata_card(change: &ArchiveEntryChange, cx: &App) -> AnyElement {
         .text_color(t.text_secondary)
         .child(div().flex_none().w(zpx(110.)).px(SPACING_HALF()))
         .when(change.old.is_some(), |d| {
-            d.child(
-                div()
-                    .flex_1()
-                    .px(SPACING_HALF())
-                    .child(if both { "Before" } else { "" }),
-            )
+            d.child(div().flex_1().px(SPACING_HALF()).child(if both {
+                crate::tr("Before")
+            } else {
+                ""
+            }))
         })
         .when(change.new.is_some(), |d| {
-            d.child(
-                div()
-                    .flex_1()
-                    .px(SPACING_HALF())
-                    .child(if both { "After" } else { "" }),
-            )
+            d.child(div().flex_1().px(SPACING_HALF()).child(if both {
+                crate::tr("After")
+            } else {
+                ""
+            }))
         });
     div()
         .id("archive-metadata-card")
@@ -1392,25 +1419,25 @@ fn nested_card(
             let c = inner.counts();
             let mut parts = Vec::new();
             if c.added > 0 {
-                parts.push(format!("{} added", c.added));
+                parts.push(crate::tr_format!("{} added", "新增 {} 项", c.added));
             }
             if c.deleted > 0 {
-                parts.push(format!("{} removed", c.deleted));
+                parts.push(crate::tr_format!("{} removed", "移除 {} 项", c.deleted));
             }
             if c.modified > 0 {
-                parts.push(format!("{} modified", c.modified));
+                parts.push(crate::tr_format!("{} modified", "修改 {} 项", c.modified));
             }
             if c.renamed > 0 {
-                parts.push(format!("{} moved", c.renamed));
+                parts.push(crate::tr_format!("{} moved", "移动 {} 项", c.renamed));
             }
             if parts.is_empty() {
-                "No entries changed inside.".to_string()
+                crate::tr("No entries changed inside.").to_string()
             } else {
-                format!("Entries {}.", parts.join(", "))
+                crate::tr_format!("Entries {}.", "条目 {}。", parts.join(", "))
             }
         }
-        Some(_) => "It could not be read as an archive.".to_string(),
-        None => "Reading its entries…".to_string(),
+        Some(_) => crate::tr("It could not be read as an archive.").to_string(),
+        None => crate::tr("Reading its entries…").to_string(),
     };
     let path = change.path.clone();
     let name = change
@@ -1426,17 +1453,20 @@ fn nested_card(
                 .into_any_element(),
             div()
                 .text_color(t.text)
-                .child(format!("{name} is an archive."))
+                .child(crate::tr_format!(
+                    "{name} is an archive.",
+                    "{name} 是一个归档。"
+                ))
                 .into_any_element(),
             div().child(summary).into_any_element(),
-            crate::widgets::button("archive-open-nested", "Open Archive", cx)
+            crate::widgets::button("archive-open-nested", crate::tr("Open Archive"), cx)
                 .on_click(move |_, _, cx| {
                     Dispatcher::open_archive_entry(id, surface, path.clone(), cx)
                 })
                 .into_any_element(),
             div()
                 .text_size(FONT_SIZE_SM())
-                .child("or press Return in the entry list")
+                .child(crate::tr("or press Return in the entry list"))
                 .into_any_element(),
         ],
         cx,
@@ -1457,7 +1487,7 @@ fn entry_menu_button(
     let nested = opens_as_archive(&change, b);
     div()
         .id("archive-entry-menu")
-        .a11y_button("Entry actions")
+        .a11y_button(crate::tr("Entry actions"))
         .flex_none()
         .ml(SPACING_HALF())
         .px(zpx(3.))
@@ -1465,7 +1495,7 @@ fn entry_menu_button(
         .cursor_pointer()
         .hover(|d| d.bg(t.box_hover_background))
         .child(octicon(Octicon::KebabHorizontal, t.text))
-        .ghd_tooltip("Entry actions")
+        .ghd_tooltip(crate::tr("Entry actions"))
         .on_click(move |ev: &ClickEvent, window, cx| {
             let items = entry_menu(id, surface, &change, &full, nested, cx);
             crate::native_menu::show_context_menu(items, ev.position(), window, cx);
@@ -1603,7 +1633,7 @@ fn entry_menu(
         let full = repo.join(outer);
         if full.exists() {
             items.push(MenuItem::new(
-                labels::REVEAL_IN_FILE_MANAGER,
+                crate::tr(labels::REVEAL_IN_FILE_MANAGER),
                 move |_, cx| Dispatcher::show_in_finder(&full, cx),
             ));
         }
@@ -1765,7 +1795,7 @@ fn entry_row(
         )
         .children(
             meta.filter(|m| m.encrypted)
-                .map(|_| badge(Octicon::Lock, "Encrypted")),
+                .map(|_| badge(Octicon::Lock, crate::tr("Encrypted"))),
         )
         .children(
             meta.filter(|m| {
@@ -1774,7 +1804,7 @@ fn entry_row(
                     ArchiveEntryKind::Symlink(_) | ArchiveEntryKind::Hardlink(_)
                 )
             })
-            .map(|_| badge(Octicon::FileSymlinkFile, "Link")),
+            .map(|_| badge(Octicon::FileSymlinkFile, crate::tr("Link"))),
         )
         .children(size_delta(change).map(|delta| {
             div()
@@ -1786,7 +1816,7 @@ fn entry_row(
         .children(is_archive.then(|| {
             badge(
                 Octicon::ChevronRight,
-                "Archive: press Return or double-click to open",
+                crate::tr("Archive: press Return or double-click to open"),
             )
         }))
         .child(octicon(icon, color))
@@ -1836,15 +1866,20 @@ pub fn stacked_summary(
                 .gap(SPACING_HALF())
                 .text_color(t.text_secondary)
                 .child(octicon(Octicon::FileZip, t.text_secondary))
-                .child(format!(
+                .child(crate::tr_format!(
                     "{name}: {} added, {} removed, {} modified, {} moved",
-                    counts.added, counts.deleted, counts.modified, counts.renamed
+                    "{name} 新增 {} 项，移除 {} 项，修改 {} 项，移动 {} 项",
+                    counts.added,
+                    counts.deleted,
+                    counts.modified,
+                    counts.renamed
                 )),
         )
         .children(shown)
         .when(more > 0, |d| {
-            d.child(div().text_color(t.text_secondary).child(format!(
-                "and {more} more. Select only this file to browse its entries."
+            d.child(div().text_color(t.text_secondary).child(crate::tr_format!(
+                "and {more} more. Select only this file to browse its entries.",
+                "以及另外 {more} 个。单独选择此文件以浏览其条目。"
             )))
         })
         .into_any_element()

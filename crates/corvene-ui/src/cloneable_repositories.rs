@@ -43,7 +43,8 @@ use crate::widgets::{
 /// GHD `cloneable-repository-filter-list.tsx` group title for the
 /// signed-in user's own repositories.
 #[doc(hidden)]
-pub const YOUR_REPOSITORIES: &str = mac_or("Your Repositories", "Your repositories");
+pub const YOUR_REPOSITORIES: &str =
+    crate::context_menu::platform_label("Your Repositories", "Your repositories");
 
 /// `RowHeight` of the cloneable repository list.
 #[allow(non_snake_case)]
@@ -170,7 +171,7 @@ pub fn owner_picker(
             .flex_none()
             .gap(zpx(5.))
             .max_w(zpx(160.))
-            .ghd_tooltip("Show the repositories of one owner")
+            .ghd_tooltip(crate::tr("Show the repositories of one owner"))
             .child(div().min_w_0().truncate().child(label))
             .child(octicon(Octicon::TriangleDown, t.secondary_button_text).size(zpx(12.)))
             .on_click(move |ev: &ClickEvent, window, cx| {
@@ -248,7 +249,7 @@ pub fn group_rows(repos: &[GitHubRepository], login: &str, query: &str) -> Vec<C
                 .map(|(_, r, positions)| CloneRow::Item(r.clone(), positions)),
         );
     };
-    push_group(YOUR_REPOSITORIES.to_string(), mine);
+    push_group(crate::tr(YOUR_REPOSITORIES).to_string(), mine);
     for (owner, items) in others {
         push_group(owner, items);
     }
@@ -361,7 +362,10 @@ pub fn no_items(
     let message: AnyElement = if loading && !loaded {
         div()
             .text_color(t.text_secondary)
-            .child(format!("Loading repositories from {friendly}…"))
+            .child(crate::tr_format!(
+                "Loading repositories from {friendly}…",
+                "正在从 {friendly} 加载仓库…"
+            ))
             .into_any_element()
     } else if !query.is_empty() {
         div()
@@ -382,7 +386,7 @@ pub fn no_items(
     } else {
         let account_for_link = account.clone();
         crate::widgets::paragraph(vec![
-            "Looks like there are no repositories for ".into(),
+            crate::tr("Looks like there are no repositories for ").into(),
             div()
                 .font_family(crate::theme::mono_font())
                 .px(zpx(3.))
@@ -392,13 +396,13 @@ pub fn no_items(
                 .into_any_element()
                 .into(),
             format!(" on {friendly}. ").into(),
-            link_button(id, "Refresh this list", cx)
+            link_button(id, crate::tr("Refresh this list"), cx)
                 .on_click(move |_, _, cx| {
                     Dispatcher::load_api_repositories(account_for_link.clone(), cx)
                 })
                 .into_any_element()
                 .into(),
-            " if you've created a repository recently.".into(),
+            crate::tr(" if you've created a repository recently.").into(),
         ])
         .justify_center()
         .into_any_element()
@@ -528,7 +532,7 @@ pub fn repository_list(
                                         .border_1()
                                         .border_color(t.box_border_contrast)
                                         .text_size(FONT_SIZE_XS())
-                                        .child("ARCHIVED"),
+                                        .child(crate::tr("ARCHIVED")),
                                 )
                             })
                             .into_any_element()
@@ -571,7 +575,7 @@ pub fn refresh_button(
     let t = cx.ghd();
     let account = account.clone();
     button(id, "", cx)
-        .icon_button_label("Refresh the list of repositories")
+        .icon_button_label(crate::tr("Refresh the list of repositories"))
         .flex_none()
         .px(SPACING_HALF())
         .when(loading, |d| d.opacity(0.6))
@@ -617,7 +621,7 @@ impl AccountPickerState {
     pub fn new(window: &mut Window, cx: &mut App) -> Self {
         Self {
             open: false,
-            filter: cx.new(|cx| InputState::new(window, cx).placeholder("Filter")),
+            filter: cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter")),
             button_bounds: Rc::new(Cell::new(Bounds::default())),
         }
     }
@@ -644,7 +648,7 @@ pub fn account_picker(
                 .mb(SPACING_THIRD())
                 .text_size(FONT_SIZE())
                 .line_height(zpx(18.))
-                .child("Account"),
+                .child(crate::tr("Account")),
         )
         .child(
             div()
@@ -794,13 +798,13 @@ pub fn account_popover(
                     div()
                         .flex_1()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("Choose an account"),
+                        .child(crate::tr("Choose an account")),
                 )
                 .child(
                     div()
                         .id(id("close"))
                         .cursor_pointer()
-                        .icon_button_label("Close")
+                        .icon_button_label(crate::tr("Close"))
                         .on_click(move |_, window, cx| on_close(window, cx))
                         .child(octicon(Octicon::X, t.text_secondary)),
                 ),
