@@ -48,6 +48,8 @@
             <key>CFBundleURLSchemes</key>
             <array>
                 <string>x-corvene</string>
+                <string>x-github-client</string>
+                <string>github-mac</string>
             </array>
         </dict>
     </array>
