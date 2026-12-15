@@ -1324,14 +1324,22 @@ pub fn avatar_image(path: Option<std::path::PathBuf>, size: Pixels, cx: &App) ->
 /// `112-initials-avatars`) their initials on a colour derived from the
 /// e-mail, else GHD's placeholder.
 pub fn author_avatar(name: &str, email: &str, size: Pixels, cx: &App) -> AnyElement {
-    let path = avatar_lookup(email, cx);
     let initials_on = corvene_core::AppState::try_global(cx).is_some_and(|s| {
         s.read(cx)
             .flags
             .bool(corvene_core::flags::ids::INITIALS_AVATARS)
     });
+    if !initials_on {
+        return avatar_image(avatar_lookup(email, cx), size, cx);
+    }
+    profile_avatar(name, email, size, cx)
+}
+
+/// Saved authors remain distinguishable even without a downloaded image.
+pub fn profile_avatar(name: &str, email: &str, size: Pixels, cx: &App) -> AnyElement {
+    let path = avatar_lookup(email, cx);
     let text = corvene_core::initials(name, email);
-    if path.is_some() || !initials_on || text.is_empty() {
+    if path.is_some() || text.is_empty() {
         return avatar_image(path, size, cx);
     }
     let hue = corvene_core::initials_hue(email) as f32 / 360.;

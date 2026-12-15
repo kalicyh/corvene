@@ -1572,6 +1572,9 @@ impl Dispatcher {
                 }
                 Self::refresh_repository(id, cx);
                 Self::load_global_git_config(cx);
+                if !local {
+                    Self::load_identity_rules(cx);
+                }
             },
         );
     }
@@ -1686,6 +1689,9 @@ impl Dispatcher {
                         cx,
                     );
                 }
+                if name_changed || email_changed {
+                    Self::load_identity_rules(cx);
+                }
                 if let Some(id) = selected {
                     Self::refresh_repository(id, cx);
                 }
@@ -1732,20 +1738,18 @@ impl Dispatcher {
                     .map_err(|err| warn!(%err, "could not read .gitignore"))
                     .ok()
                     .flatten();
-                let global = corvene_git::global_identity(git.clone());
+                let authors = corvene_git::config::repository_authors(git.clone(), &workdir)
+                    .map_err(|err| warn!(%err, "could not read repository authors"))
+                    .unwrap_or_default();
                 let autocrlf = corvene_git::config_value(git.clone(), &workdir, "core.autocrlf")
                     .is_some_and(|v| v.eq_ignore_ascii_case("true"));
                 RepositorySettingsData {
                     repo: id,
                     remote,
                     gitignore,
-                    local_name: corvene_git::local_config_value(git.clone(), &workdir, "user.name"),
-                    local_email: corvene_git::local_config_value(
-                        git.clone(),
-                        &workdir,
-                        "user.email",
-                    ),
-                    global,
+                    local_name: authors.local.name,
+                    local_email: authors.local.email,
+                    global: authors.inherited,
                     autocrlf,
                     local_autocrlf: corvene_git::local_config_value(
                         git.clone(),
@@ -1823,34 +1827,19 @@ impl Dispatcher {
                     ));
                 }
                 if let Some((location, name, email)) = save.git_config {
-                    let result = match location {
-                        GitConfigLocation::Global => corvene_git::remove_local_config_value(
-                            git.clone(),
-                            &workdir,
-                            "user.name",
-                        )
-                        .and_then(|_| {
-                            corvene_git::remove_local_config_value(
-                                git.clone(),
-                                &workdir,
-                                "user.email",
-                            )
-                        }),
-                        GitConfigLocation::Local => corvene_git::set_local_config_value(
-                            git.clone(),
-                            &workdir,
-                            "user.name",
-                            &name,
-                        )
-                        .and_then(|_| {
-                            corvene_git::set_local_config_value(
-                                git.clone(),
-                                &workdir,
-                                "user.email",
-                                &email,
-                            )
-                        }),
+                    use corvene_git::config::{
+                        LocalAuthor, repository_authors, set_repository_author,
                     };
+                    let after = match location {
+                        GitConfigLocation::Global => LocalAuthor::default(),
+                        GitConfigLocation::Local => LocalAuthor {
+                            name: Some(name),
+                            email: Some(email),
+                        },
+                    };
+                    let result = repository_authors(git.clone(), &workdir).and_then(|before| {
+                        set_repository_author(git.clone(), &workdir, &before.local, &after)
+                    });
                     if let Err(err) = result {
                         errors.push(crate::tr_format!(
                             "Failed saving the Git config: {err}",

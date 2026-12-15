@@ -286,6 +286,7 @@ impl Dispatcher {
         }
         if now.bool(ids::GIT_IDENTITY_AVATARS) != previous.bool(ids::GIT_IDENTITY_AVATARS)
             || now.bool(ids::GIT_IDENTITY_RULES) != previous.bool(ids::GIT_IDENTITY_RULES)
+            || now.bool(ids::COMMIT_AUTHOR_SWITCHER) != previous.bool(ids::COMMIT_AUTHOR_SWITCHER)
         {
             Self::sync_identity_avatars(cx);
             Self::load_identity_rules(cx);
@@ -452,6 +453,7 @@ mod tests {
             ids::GH_REPOSITORY_AUTH,
             ids::GIT_IDENTITY_RULES,
             ids::GIT_IDENTITY_AVATARS,
+            ids::COMMIT_AUTHOR_SWITCHER,
             ids::SUGGEST_VERSION_TAG,
         ];
         for preset in Preset::ALL {

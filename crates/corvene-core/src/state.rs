@@ -1012,6 +1012,8 @@ pub enum DropTarget {
 pub enum PreferencesTab {
     #[default]
     Accounts,
+    /// Accounts › Git identities, also opened from the commit form.
+    GitIdentities,
     Integrations,
     Git,
     Appearance,
@@ -1416,6 +1418,7 @@ pub struct RepositoryState {
     pub show_co_authored_by: bool,
     pub co_authors: Vec<corvene_models::Author>,
     pub committing: bool,
+    pub author_switch: crate::commit_authors::AuthorSwitch,
     /// GHD `hookProgress`: the commit's hook running or just done (hooks
     /// interception, Settings › Git › Hooks).
     pub hook_progress: Option<corvene_git::hooks::HookProgress>,

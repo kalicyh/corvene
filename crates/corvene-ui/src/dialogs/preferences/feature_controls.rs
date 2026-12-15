@@ -143,24 +143,34 @@ impl PreferencesDialog {
             .child(self.flag_control(ids::GH_REPOSITORY_AUTH, cx))
     }
 
-    pub(super) fn git_identities_section(&self, cx: &Context<Self>) -> Div {
+    pub(super) fn git_identities_section(&self, window: &Window, cx: &Context<Self>) -> Div {
         let state = self.state.read(cx);
         let identities = &state.identities;
         let avatars = self.flag_enabled(ids::GIT_IDENTITY_AVATARS, cx);
         let active = state.flags.bool(ids::GIT_IDENTITY_RULES)
-            || state.flags.bool(ids::GIT_IDENTITY_AVATARS);
+            || state.flags.bool(ids::GIT_IDENTITY_AVATARS)
+            || state.flags.bool(ids::COMMIT_AUTHOR_SWITCHER);
         let show_rules = self.flag_enabled(ids::GIT_IDENTITY_RULES, cx);
+        let global = identities
+            .global_profile()
+            .map(|p| corvene_core::avatars::GitIdentity {
+                name: p.author.name,
+                email: p.author.email,
+                rules: Vec::new(),
+            });
+        let groups = global.iter().chain(&identities.groups);
         div()
             .flex()
             .flex_col()
-            .mt(SPACING())
-            .child(section_heading(crate::tr("Git identities"), cx))
-            .child(self.flag_control(ids::GIT_IDENTITY_RULES, cx))
-            .child(self.flag_control(ids::GIT_IDENTITY_AVATARS, cx))
+            .child(self.flag_control(ids::COMMIT_AUTHOR_SWITCHER, cx))
+            .child(self.saved_authors(window, cx))
             .when(show_rules && !active, |d| {
                 d.child(settings_description(cx).child(crate::tr(
                     "Save settings to load identities from your Git configuration.",
                 )))
+            })
+            .when(show_rules && active, |d| {
+                d.child(section_heading(crate::tr("From Git configuration"), cx))
             })
             .when(show_rules && active, |d| {
                 d.when(identities.loading, |d| {
@@ -169,15 +179,17 @@ impl PreferencesDialog {
                 .when_some(identities.error.clone(), |d, error| d.child(error))
                 .when(
                     !identities.loading
+                        && global.is_none()
                         && identities.groups.is_empty()
                         && identities.error.is_none(),
                     |d| {
-                        d.child(settings_description(cx).child(crate::tr(
-                            "No identities found in Git includeIf rules for remote URLs.",
-                        )))
+                        d.child(
+                            settings_description(cx)
+                                .child(crate::tr("No author found in your Git configuration.")),
+                        )
                     },
                 )
-                .children(identities.groups.iter().enumerate().map(|(ix, group)| {
+                .children(groups.enumerate().map(|(ix, group)| {
                     let key = group.email.trim().to_lowercase();
                     let picture = self.draft.identity_avatars.get(&key);
                     let changed = state.settings.identity_avatars.get(&key) != picture;
@@ -199,14 +211,25 @@ impl PreferencesDialog {
                         .rules
                         .iter()
                         .map(|r| r.host.as_str())
+                        .collect::<std::collections::BTreeSet<_>>()
+                        .into_iter()
                         .collect::<Vec<_>>()
                         .join(", ");
-                    let details = group
-                        .rules
-                        .iter()
-                        .map(|r| format!("{} → {}", r.pattern, r.config.display()))
-                        .collect::<Vec<_>>()
-                        .join("\n");
+                    let hosts = if group.rules.is_empty() {
+                        crate::tr("Global default").to_owned()
+                    } else {
+                        crate::tr_format!("Git rule · {hosts}", "Git 条件规则 · {hosts}")
+                    };
+                    let details = if group.rules.is_empty() {
+                        crate::tr("Edit the global author in Settings › Git.").to_owned()
+                    } else {
+                        group
+                            .rules
+                            .iter()
+                            .map(|r| format!("{} → {}", r.pattern, r.config.display()))
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    };
                     let pending = self.picture_pending.as_ref() == Some(&key);
                     div()
                         .flex()
@@ -340,6 +363,8 @@ impl PreferencesDialog {
                     )
                 })
             })
+            .child(self.flag_control(ids::GIT_IDENTITY_RULES, cx))
+            .child(self.flag_control(ids::GIT_IDENTITY_AVATARS, cx))
     }
 
     fn choose_picture(&mut self, key: String, cx: &mut Context<Self>) {

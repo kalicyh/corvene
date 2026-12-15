@@ -6311,7 +6311,7 @@ impl ChangesSidebar {
         let s = self.state.read(cx);
         let rs = s.selected_state();
         let any_included = self.visible(cx).data.included > 0;
-        let committing = rs.map(|r| r.committing).unwrap_or(false);
+        let committing = rs.is_some_and(|r| r.committing || r.author_switch.saving);
         let allow_empty = s
             .selected
             .and_then(|id| s.repository(id))
@@ -6345,6 +6345,8 @@ impl ChangesSidebar {
             Some(crate::tr("Select one or more files to commit"))
         } else if rs.is_some_and(|r| r.committing) {
             Some(crate::tr("Committing changes…"))
+        } else if rs.is_some_and(|r| r.author_switch.saving) {
+            Some(crate::tr("Updating commit author…"))
         } else if self.amend_author_invalid(cx) {
             Some(crate::tr("Enter the author as Name <email>"))
         } else {
@@ -6723,6 +6725,7 @@ impl ChangesSidebar {
 
     fn commit_form(&self, window: &Window, cx: &Context<Self>) -> impl IntoElement {
         let t = cx.ghd();
+        let switcher = crate::commit_message_avatar::show_switcher(self.state.read(cx));
         // GHD: the repository rule hint, else the summary length hint
         let trailing_icon = self
             .rule_failure_hint(cx)
@@ -6875,10 +6878,13 @@ impl ChangesSidebar {
             .when(self.committing_hidden_files(cx).is_none(), |d| {
                 d.border_t_1().border_color(t.box_border)
             })
-            .children(
-                self.amend_author_field(window, cx)
-                    .or_else(|| self.author_line(cx)),
-            )
+            .when(switcher, |d| d.child(self.avatar.clone()))
+            .when(!switcher, |d| {
+                d.children(
+                    self.amend_author_field(window, cx)
+                        .or_else(|| self.author_line(cx)),
+                )
+            })
             .child(
                 // `.summary`: avatar + summary field
                 div()
@@ -6887,7 +6893,7 @@ impl ChangesSidebar {
                     .items_center()
                     .gap(SPACING_HALF())
                     .mb(SPACING())
-                    .child(self.avatar.clone())
+                    .when(!switcher, |d| d.child(self.avatar.clone()))
                     .children(self.conventional_type_button(cx))
                     .child(
                         // the icon sits over the field's border box, outside

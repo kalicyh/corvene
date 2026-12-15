@@ -76,6 +76,7 @@ fn identity(repo: &gix::Repository) -> Identity {
         .flatten()
         .any(|section| {
             section.meta().source == gix::config::Source::Local
+                && section.meta().level == 0
                 && (section.value("name").is_some() || section.value("email").is_some())
         });
     Identity {

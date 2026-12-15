@@ -290,6 +290,8 @@ pub struct Settings {
     pub favorites_sidebar: bool,
     /// A local file URI or Gitea picture chosen for a normalized email.
     pub identity_avatars: HashMap<String, String>,
+    /// Reusable author details, independent of login and remote credentials.
+    pub commit_authors: Vec<crate::commit_authors::AuthorProfile>,
     /// Stable section keys, including owner, host, Recent and custom groups.
     pub favorite_repository_groups: BTreeSet<String>,
     /// Creation order, including empty groups. Older stores only have memberships.
@@ -792,6 +794,7 @@ impl Default for Settings {
             repository_sidebar: false,
             favorites_sidebar: false,
             identity_avatars: HashMap::new(),
+            commit_authors: Vec::new(),
             favorite_repository_groups: BTreeSet::new(),
             repository_groups: Vec::new(),
             repository_sidebar_width: default_repository_sidebar_width(),

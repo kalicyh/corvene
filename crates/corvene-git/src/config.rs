@@ -7,6 +7,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use corvene_models::{GitAuthor, Identity};
+
 use crate::detect::GitBinary;
 use crate::error::Result;
 use crate::process::GitCommand;
@@ -33,14 +35,15 @@ pub struct IdentityRule {
     pub avatar: Option<String>,
 }
 
-/// Read just the include paths and desktop account hints. Git returns the
-/// origin of each value so relative paths work for both XDG and ~/.gitconfig.
-pub fn global_identity_rules(git: Arc<GitBinary>) -> Result<Vec<IdentityRule>> {
+/// Keep the unconditional identity separate from includeIf rules, even when
+/// the current working directory matches a rule.
+pub fn global_identities(git: Arc<GitBinary>) -> Result<(Identity, Vec<IdentityRule>)> {
     let output = GitCommand::new(git.clone())
         .args(["config", "--global", "--no-includes", "--show-origin", "-z", "--get-regexp",
-            r"^(includeif\.hasconfig:remote\.\*\.url:.*\.path|desktopaccount\..*\.(login|avatarurl)|desktopidentity\..*\.avatarurl)$"])
+            r"^(user\.(name|email)|includeif\.hasconfig:remote\.\*\.url:.*\.path|desktopaccount\..*\.(login|avatarurl)|desktopidentity\..*\.avatarurl)$"])
         .allow_exit_code(1).run()?.stdout_string()?;
     let mut fields = output.split_terminator('\0');
+    let mut global = Identity::default();
     let mut hints = std::collections::HashMap::new();
     let mut includes = Vec::new();
     while let (Some(origin), Some(entry)) = (fields.next(), fields.next()) {
@@ -48,6 +51,15 @@ pub fn global_identity_rules(git: Arc<GitBinary>) -> Result<Vec<IdentityRule>> {
             continue;
         };
         let value = value.trim();
+        if key == "user.name" || key == "user.email" {
+            let dest = if key == "user.name" {
+                &mut global.name
+            } else {
+                &mut global.email
+            };
+            *dest = (!value.is_empty()).then(|| value.to_owned());
+            continue;
+        }
         if value.is_empty() {
             continue;
         }
@@ -136,7 +148,116 @@ pub fn global_identity_rules(git: Arc<GitBinary>) -> Result<Vec<IdentityRule>> {
             avatar,
         });
     }
-    Ok(rules)
+    Ok((global, rules))
+}
+
+pub fn global_identity_rules(git: Arc<GitBinary>) -> Result<Vec<IdentityRule>> {
+    global_identities(git).map(|(_, rules)| rules)
+}
+
+/// Both keys are optional: an existing repository may override just one.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LocalAuthor {
+    pub name: Option<String>,
+    pub email: Option<String>,
+}
+
+impl From<GitAuthor> for LocalAuthor {
+    fn from(author: GitAuthor) -> Self {
+        Self {
+            name: Some(author.name),
+            email: Some(author.email),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RepositoryAuthors {
+    pub inherited: Identity,
+    pub local: LocalAuthor,
+    pub effective: Identity,
+}
+
+/// Ask Git in this worktree so hasconfig, gitdir and onbranch rules are
+/// evaluated even when the repository currently overrides both fields.
+pub fn repository_authors(git: Arc<GitBinary>, workdir: &Path) -> Result<RepositoryAuthors> {
+    let config = crate::handle::open(workdir)?.common_dir().join("config");
+    let config = dunce::canonicalize(&config).unwrap_or(config);
+    let output = GitCommand::new(git)
+        .current_dir(workdir)
+        .args([
+            "config",
+            "--includes",
+            "--show-scope",
+            "--show-origin",
+            "-z",
+            "--get-regexp",
+            r"^user\.(name|email)$",
+        ])
+        .allow_exit_code(1)
+        .run()?
+        .stdout_string()?;
+    let mut fields = output.split_terminator('\0');
+    let mut result = RepositoryAuthors::default();
+    while let (Some(scope), Some(origin), Some(entry)) =
+        (fields.next(), fields.next(), fields.next())
+    {
+        let (key, value) = entry.split_once('\n').unwrap_or((entry, ""));
+        let (effective, inherited, local) = match key {
+            "user.name" => (
+                &mut result.effective.name,
+                &mut result.inherited.name,
+                &mut result.local.name,
+            ),
+            "user.email" => (
+                &mut result.effective.email,
+                &mut result.inherited.email,
+                &mut result.local.email,
+            ),
+            _ => continue,
+        };
+        *effective = Some(value.to_owned());
+        // Git reports files included by .git/config as "local" too. Only
+        // values in the actual config file belong to the switcher.
+        let direct = scope == "local"
+            && origin.strip_prefix("file:").is_some_and(|file| {
+                let path = workdir.join(file);
+                path == config || dunce::canonicalize(path).is_ok_and(|path| path == config)
+            });
+        if direct {
+            *local = effective.clone();
+            result.effective.local = true;
+        } else {
+            *inherited = effective.clone();
+        }
+    }
+    Ok(result)
+}
+
+/// Share the repository settings writer with the commit form. Never change
+/// the global config. Restore the first key if the second write fails.
+pub fn set_repository_author(
+    git: Arc<GitBinary>,
+    workdir: &Path,
+    before: &LocalAuthor,
+    after: &LocalAuthor,
+) -> Result<()> {
+    let write = |key: &str, value: &Option<String>| match value {
+        Some(v) => set_local_config_value(git.clone(), workdir, key, v),
+        None => remove_local_config_value(git.clone(), workdir, key),
+    };
+    if before.name != after.name {
+        write("user.name", &after.name)?;
+    }
+    if before.email != after.email
+        && let Err(error) = write("user.email", &after.email)
+    {
+        if before.name != after.name {
+            write("user.name", &before.name)?;
+        }
+        return Err(error);
+    }
+    Ok(())
 }
 
 /// `git config --local --get <key>` inside `workdir`.
@@ -507,6 +628,107 @@ mod tests {
                 regex: r"(PROJ-\d+)".into(),
                 url: "https://jira.example/browse/$1".into(),
             }]
+        );
+    }
+
+    #[test]
+    fn repository_authors_follow_includes_and_only_override_the_selected_repo() {
+        let dir = tempfile::tempdir().unwrap();
+        let global = dir.path().join("gitconfig");
+        let raw = "[user]\nname = Public\nemail = public@example.test\n\
+                   [includeIf \"hasconfig:remote.*.url:https://gitea.example.test/**\"]\npath = team\n";
+        std::fs::write(&global, raw).unwrap();
+        std::fs::write(
+            dir.path().join("team"),
+            "[user]\nname = 团队\nemail = team@example.test\n",
+        )
+        .unwrap();
+        let git = Arc::new(find_git().unwrap());
+        let public = dir.path().join("public");
+        let team = dir.path().join("team-repo");
+        crate::process::with_env(
+            &[
+                ("GIT_CONFIG_GLOBAL", global.to_str().unwrap()),
+                ("GIT_CONFIG_NOSYSTEM", "1"),
+            ],
+            || {
+                let run = |dir: &Path, args: &[&str]| {
+                    GitCommand::new(git.clone())
+                        .current_dir(dir)
+                        .args(args.iter().copied())
+                        .run()
+                        .unwrap()
+                        .stdout_string()
+                        .unwrap()
+                };
+                for path in [&public, &team] {
+                    std::fs::create_dir(path).unwrap();
+                    run(path, &["init", "-q"]);
+                }
+                run(
+                    &team,
+                    &[
+                        "remote",
+                        "add",
+                        "origin",
+                        "https://gitea.example.test/team/project",
+                    ],
+                );
+                run(&team, &["config", "user.signingkey", "keep"]);
+                let (base, rules) = global_identities(git.clone()).unwrap();
+                assert_eq!(base.name.as_deref(), Some("Public"));
+                assert_eq!(rules[0].name, "团队");
+                let read = |path: &Path| repository_authors(git.clone(), path).unwrap();
+                let automatic = read(&team);
+                assert!(!automatic.effective.local);
+                assert_eq!(automatic.inherited.name.as_deref(), Some("团队"));
+                assert_eq!(automatic.effective, automatic.inherited);
+                let custom = LocalAuthor {
+                    name: base.name.clone(),
+                    email: base.email.clone(),
+                };
+                set_repository_author(git.clone(), &team, &automatic.local, &custom).unwrap();
+                let current = read(&team);
+                assert_eq!(current.local, custom);
+                assert!(current.effective.local);
+                assert_eq!(current.inherited, automatic.inherited);
+                assert_eq!(read(&public).effective, base);
+                for message in ["One", "Two"] {
+                    run(&team, &["commit", "--allow-empty", "-qm", message]);
+                }
+                assert_eq!(
+                    run(&team, &["log", "--format=%an <%ae>"]),
+                    "Public <public@example.test>\nPublic <public@example.test>\n"
+                );
+                let partial = LocalAuthor {
+                    name: None,
+                    email: Some("me@example.test".into()),
+                };
+                set_repository_author(git.clone(), &team, &custom, &partial).unwrap();
+                assert_eq!(read(&team).local, partial);
+                assert_eq!(read(&team).effective.name.as_deref(), Some("团队"));
+                set_repository_author(git.clone(), &team, &partial, &LocalAuthor::default())
+                    .unwrap();
+                assert_eq!(read(&team), automatic);
+                run(
+                    &public,
+                    &["config", "--local", "include.path", "../../team"],
+                );
+                let included = read(&public);
+                assert_eq!(included.local, LocalAuthor::default());
+                assert_eq!(included.inherited.name.as_deref(), Some("团队"));
+                assert_eq!(included.effective, included.inherited);
+                set_repository_author(git.clone(), &public, &included.local, &custom).unwrap();
+                assert_eq!(read(&public).local, custom);
+                set_repository_author(git.clone(), &public, &custom, &LocalAuthor::default())
+                    .unwrap();
+                assert_eq!(read(&public), included);
+                assert_eq!(
+                    run(&team, &["config", "--local", "--get", "user.signingkey"]).trim(),
+                    "keep"
+                );
+                assert_eq!(std::fs::read_to_string(&global).unwrap(), raw);
+            },
         );
     }
 

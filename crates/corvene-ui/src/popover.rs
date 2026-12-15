@@ -3,9 +3,7 @@
 //! its anchor by floating-ui (`computePosition` with `offset(TipSize)` and
 //! `shift({ padding: 10 })`) and a tip pointing at the anchor's centre.
 //!
-//! Only the bottom placements and `RightBottom` (the commit form avatar's)
-//! are ported (the ones the balloons use here); floating-ui's `flip` never
-//! applies to them in the main window.
+//! The commit author picker opens above its anchor.
 
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -90,6 +88,30 @@ pub fn balloon_popover_zoomed(
             .child(div().relative().child(component).child(tip(
                 anchor_center,
                 zoom,
+                false,
+                t.box_border,
+                t.background,
+            ))),
+    )
+}
+
+/// The author menu lines up with the left edge of the row and points
+/// down at the avatar, even when the menu is wider than the sidebar.
+pub fn balloon_popover_above(
+    anchor: Bounds<Pixels>,
+    component: impl IntoElement,
+    cx: &App,
+) -> Deferred {
+    let t = cx.ghd();
+    deferred(
+        anchored()
+            .anchor(Anchor::BottomLeft)
+            .position(point(anchor.left(), anchor.top() - zpx(TIP_SIZE)))
+            .snap_to_window_with_margin(zpx(SCREEN_BORDER_PADDING))
+            .child(div().relative().child(component).child(tip(
+                anchor.center().x,
+                1.,
+                true,
                 t.box_border,
                 t.background,
             ))),
@@ -160,7 +182,13 @@ fn side_tip(anchor_center: Pixels, border: Hsla, background: Hsla) -> AnyElement
 /// scaled by `zoom` on screen). Within it, rotated to point up, the
 /// `--box-border-color` triangle sits a pixel above the background one,
 /// which covers the popover's top border.
-fn tip(anchor_center: Pixels, zoom: f32, border: Hsla, background: Hsla) -> AnyElement {
+fn tip(
+    anchor_center: Pixels,
+    zoom: f32,
+    above: bool,
+    border: Hsla,
+    background: Hsla,
+) -> AnyElement {
     canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
@@ -174,7 +202,11 @@ fn tip(anchor_center: Pixels, zoom: f32, border: Hsla, background: Hsla) -> AnyE
             let at = |x: f32, y: f32| {
                 point(
                     bounds.left() + zpx((1. + arrow_x + x) * zoom),
-                    bounds.top() + zpx(y * zoom),
+                    if above {
+                        bounds.bottom() - zpx(y * zoom)
+                    } else {
+                        bounds.top() + zpx(y * zoom)
+                    },
                 )
             };
             let tri = |apex: f32, base: f32| {

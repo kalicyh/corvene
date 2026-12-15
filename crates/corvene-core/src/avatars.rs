@@ -35,6 +35,7 @@ impl GitIdentity {
 
 #[derive(Default)]
 pub struct GitIdentities {
+    pub global: crate::Identity,
     pub groups: Vec<GitIdentity>,
     pub loading: bool,
     pub error: Option<String>,
@@ -138,7 +139,11 @@ impl Dispatcher {
             s.identities.pending.clear();
             s.identities.error = None;
             let pictures = s.flags.bool(ids::GIT_IDENTITY_AVATARS);
-            if !pictures && !s.flags.bool(ids::GIT_IDENTITY_RULES) {
+            if !pictures
+                && !s.flags.bool(ids::GIT_IDENTITY_RULES)
+                && !s.flags.bool(ids::COMMIT_AUTHOR_SWITCHER)
+            {
+                s.identities.global = crate::Identity::default();
                 s.identities.groups.clear();
                 s.identities.urls.clear();
                 s.identities.loading = false;
@@ -160,7 +165,7 @@ impl Dispatcher {
         };
         spawn_bg(
             cx,
-            move || corvene_git::config::global_identity_rules(git).map_err(|e| e.to_string()),
+            move || corvene_git::config::global_identities(git).map_err(|e| e.to_string()),
             move |result, cx| {
                 let jobs = Self::state(cx).update(cx, |s, cx| {
                     let mut jobs = Vec::new();
@@ -169,10 +174,12 @@ impl Dispatcher {
                     }
                     s.identities.loading = false;
                     cx.notify();
-                    let mut rules = match result {
+                    let (global, mut rules) = match result {
                         Ok(rules) => rules,
                         Err(error) => {
                             s.identities.error = Some(error);
+                            s.identities.global = crate::Identity::default();
+                            s.identities.groups.clear();
                             return jobs;
                         }
                     };
@@ -211,6 +218,7 @@ impl Dispatcher {
                             }
                         }
                     }
+                    s.identities.global = global;
                     s.identities.groups = groups;
                     s.identities.urls = urls;
                     jobs

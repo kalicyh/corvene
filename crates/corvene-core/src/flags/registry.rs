@@ -4225,6 +4225,18 @@ registry! {
         code: &["crates/corvene-core/src/avatars.rs", "crates/corvene-ui/src/dialogs/preferences/feature_controls.rs"],
     },
 
+    COMMIT_AUTHOR_SWITCHER = 533 "commit-author-switcher" {
+        title: "Switch commit authors by repository",
+        summary: "Choose an author above the commit summary. Git saves the name and email in this repository until you switch back to the global config.",
+        ghd_behaviour: "The commit avatar opens Git settings or shows an email warning.",
+        nature: Nature::Feature,
+        kind: Kind::Bool,
+        corvene: ON, ghd: OFF, familiar: OFF, max: ON,
+        restart: false, visible: true, availability: available,
+        upstream: &[],
+        code: &["crates/corvene-ui/src/commit_message_avatar.rs", "crates/corvene-core/src/commit_authors.rs"],
+    },
+
     // ---- 600 Keyboard & accessibility ----
 
     /// ⌘9 / ⌘8 announce the width after the step.

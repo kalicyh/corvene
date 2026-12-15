@@ -29,6 +29,7 @@
 //! Enterprise Account (GHD `ui/preferences/accounts.tsx` shows the one
 //! account per endpoint `accounts-store.ts` keeps).
 
+mod commit_authors;
 mod feature_controls;
 
 use std::path::Path;
@@ -153,6 +154,7 @@ pub struct PreferencesDialog {
     flag_edits: std::collections::BTreeMap<corvene_core::flags::FlagId, corvene_core::flags::Value>,
     picture_error: Option<String>,
     picture_pending: Option<String>,
+    author_editor: Option<commit_authors::AuthorEditor>,
     name: Entity<InputState>,
     email: Entity<InputState>,
     default_branch: Entity<InputState>,
@@ -342,6 +344,7 @@ impl PreferencesDialog {
             flag_edits: Default::default(),
             picture_error: None,
             picture_pending: None,
+            author_editor: None,
             name,
             email,
             default_branch,
@@ -438,7 +441,15 @@ impl PreferencesDialog {
             .update(cx, |s, cx| s.set_value(config.default_branch, window, cx));
         let emails = self.account_emails(cx);
         self.email_choice = emails.iter().find(|e| **e == email).cloned();
-        if !emails.is_empty() && self.email_choice.is_none() && email.is_empty() {
+        // Saving profiles must never promote a signed-in account to the global author.
+        if !state
+            .read(cx)
+            .flags
+            .bool(corvene_core::flags::ids::COMMIT_AUTHOR_SWITCHER)
+            && !emails.is_empty()
+            && self.email_choice.is_none()
+            && email.is_empty()
+        {
             // GHD preselects the first account email when nothing is configured.
             self.email_choice = emails.first().cloned();
             if let Some(first) = emails.first() {
@@ -462,6 +473,12 @@ impl PreferencesDialog {
     }
 
     fn save(&self, cx: &mut App) {
+        let mut settings = self.draft.clone();
+        if let Some(editor) = &self.author_editor
+            && editor.apply(&mut settings, cx).is_err()
+        {
+            return;
+        }
         if let Err(message) = Dispatcher::set_flags(self.flag_edits.clone(), cx) {
             Dispatcher::show_error(crate::tr("Could not save settings"), message, cx);
             return;
@@ -473,7 +490,7 @@ impl PreferencesDialog {
             .bool(corvene_core::flags::ids::PATH_GIT_SETTINGS);
         Dispatcher::save_preferences(
             PreferencesSave {
-                settings: self.draft.clone(),
+                settings,
                 name: self.name.read(cx).value().to_string(),
                 email: self.email.read(cx).value().to_string(),
                 default_branch: self.default_branch.read(cx).value().to_string(),
@@ -611,6 +628,50 @@ impl PreferencesDialog {
     }
 
     fn accounts_tab(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
+        let identities = self.tab == PreferencesTab::GitIdentities;
+        let weak = cx.weak_entity();
+        let tabs = tab_bar(
+            vec![
+                TabModel {
+                    id: "prefs-signed-in-accounts",
+                    label: crate::tr("Signed-in accounts").into(),
+                    count: None,
+                    dot: false,
+                },
+                TabModel {
+                    id: "prefs-git-identities",
+                    label: crate::tr("Git identities").into(),
+                    count: None,
+                    dot: false,
+                },
+            ],
+            usize::from(identities),
+            move |ix, _, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.tab = if ix == 1 {
+                        PreferencesTab::GitIdentities
+                    } else {
+                        PreferencesTab::Accounts
+                    };
+                    cx.notify();
+                });
+            },
+            cx,
+        );
+        div()
+            .flex()
+            .flex_col()
+            .gap(SPACING())
+            .child(tabs)
+            .child(if identities {
+                self.git_identities_section(window, cx).into_any_element()
+            } else {
+                self.signed_in_accounts(window, cx)
+            })
+            .into_any_element()
+    }
+
+    fn signed_in_accounts(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
         let t = cx.ghd();
         let s = self.state.read(cx);
         // `527-multiple-accounts`: every GitHub.com account, each with its
@@ -800,7 +861,6 @@ impl PreferencesDialog {
                     .into_any_element()
             })
             .child(self.github_cli_section(cx))
-            .child(self.git_identities_section(cx))
             .children(
                 corvene_core::HostKind::OTHERS
                     .into_iter()
@@ -3362,7 +3422,9 @@ impl Render for PreferencesDialog {
             cx,
         );
         let body = match self.tab {
-            PreferencesTab::Accounts => self.accounts_tab(window, cx),
+            PreferencesTab::Accounts | PreferencesTab::GitIdentities => {
+                self.accounts_tab(window, cx)
+            }
             PreferencesTab::Integrations => self.integrations_tab(window, cx),
             PreferencesTab::Git => self.git_tab(window, cx),
             PreferencesTab::Appearance => self.appearance_tab(cx),
@@ -3375,7 +3437,13 @@ impl Render for PreferencesDialog {
         // content's 20 px padding is cancelled so the nav sits flush.
         // `renderErrors`: an invalid author name blocks saving (`gitAuthorNameIsValid`).
         let name_valid = corvene_core::git_author_name_is_valid(self.name.read(cx).value().trim());
-        let error = (!name_valid).then_some(corvene_core::INVALID_GIT_AUTHOR_NAME_MESSAGE);
+        let author_error = self
+            .author_editor
+            .as_ref()
+            .and_then(|e| e.validate(&self.draft, cx).err());
+        let error = (!name_valid)
+            .then_some(corvene_core::INVALID_GIT_AUTHOR_NAME_MESSAGE)
+            .or_else(|| author_error.filter(|_| self.tab != PreferencesTab::GitIdentities));
         // the 600 px dialog less its border
         let content = div()
             .on_mouse_down(
@@ -3411,7 +3479,14 @@ impl Render for PreferencesDialog {
                     .child(nav)
                     .child(
                         div()
-                            .id(("prefs-tab-container", selected))
+                            .id((
+                                "prefs-tab-container",
+                                if self.tab == PreferencesTab::GitIdentities {
+                                    TABS.len()
+                                } else {
+                                    selected
+                                },
+                            ))
                             .flex_1()
                             .min_w_0()
                             .border_l_1()
@@ -3425,6 +3500,7 @@ impl Render for PreferencesDialog {
                                     self.tab,
                                     PreferencesTab::Advanced
                                         | PreferencesTab::Accounts
+                                        | PreferencesTab::GitIdentities
                                         | PreferencesTab::Appearance
                                         | PreferencesTab::Accessibility
                                 ) || compact,
@@ -3449,7 +3525,9 @@ impl Render for PreferencesDialog {
                 ok: GroupButtonSpec {
                     id: "prefs-save",
                     label: crate::tr("Save").into(),
-                    disabled: !name_valid || self.picture_pending.is_some(),
+                    disabled: !name_valid
+                        || author_error.is_some()
+                        || self.picture_pending.is_some(),
                     on_click: Box::new(move |_, cx| {
                         weak.update(cx, |this, cx| this.save(cx)).ok();
                     }),

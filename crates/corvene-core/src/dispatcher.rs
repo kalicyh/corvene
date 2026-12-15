@@ -6778,6 +6778,14 @@ impl Dispatcher {
         checks: crate::commit_checks::CommitChecks,
         cx: &mut dyn Host,
     ) {
+        if Self::state(cx)
+            .read(cx)
+            .repo_states
+            .get(&id)
+            .is_some_and(|rs| rs.author_switch.saving)
+        {
+            return;
+        }
         let embedded = checks.embedded.unwrap_or_default();
         // Corvene (`787-commit-to-new-branch`): publish and open a pull
         // request once the commit landed

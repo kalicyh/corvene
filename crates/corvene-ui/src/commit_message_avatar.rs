@@ -13,6 +13,8 @@
 //! has a local identity (GHD writes the global email, which a local one
 //! hides), and the text names that config.
 
+mod switcher;
+
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -67,9 +69,24 @@ struct Model {
     edit_identity: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Menu {
+    Details,
+    Authors,
+}
+
+pub(crate) fn show_switcher(s: &AppState) -> bool {
+    s.flags
+        .bool(corvene_core::flags::ids::COMMIT_AUTHOR_SWITCHER)
+        && s.selected_state()
+            .is_some_and(|rs| rs.info.is_some() && rs.commit_to_amend.is_none())
+}
+
 pub struct CommitMessageAvatar {
     state: Entity<AppState>,
-    open: bool,
+    open: Option<(u64, Menu)>,
+    active_row: Option<usize>,
+    author_scroll: ScrollHandle,
     /// The address picked in "Your Account Emails" (`None`: the preferred).
     account_email: Option<String>,
     /// `1309-commit-identity-update`: the warning popover's Name box.
@@ -86,7 +103,9 @@ impl CommitMessageAvatar {
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self {
             state,
-            open: false,
+            open: None,
+            active_row: None,
+            author_scroll: ScrollHandle::new(),
             account_email: None,
             name: cx.new(|cx| InputState::new(window, cx)),
             avatar_bounds: Rc::default(),
@@ -153,21 +172,21 @@ impl CommitMessageAvatar {
     /// `onAvatarClick`: the popover opens with the preferred address picked
     /// and, for `1309-commit-identity-update`, the Name box filled.
     fn toggle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.open = !self.open;
-        if self.open {
+        if matches!(self.open, Some((_, Menu::Details))) {
+            return self.close(cx);
+        }
+        if let Some(model) = self.model(cx) {
+            self.open = Some((model.repo, Menu::Details));
             self.account_email = None;
-            if let Some(model) = self.model(cx) {
-                let name = model.account_name.or(model.name).unwrap_or_default();
-                self.name.update(cx, |s, cx| s.set_value(name, window, cx));
-            }
+            let name = model.account_name.or(model.name).unwrap_or_default();
+            self.name.update(cx, |s, cx| s.set_value(name, window, cx));
             window.focus(&self.focus, cx);
         }
         cx.notify();
     }
 
     fn close(&mut self, cx: &mut Context<Self>) {
-        if self.open {
-            self.open = false;
+        if self.open.take().is_some() {
             cx.notify();
         }
     }
@@ -543,6 +562,26 @@ impl CommitMessageAvatar {
             .into_any_element()
     }
 
+    fn overlay(&self, cx: &Context<Self>) -> Deferred {
+        let close = |this: &mut Self,
+                     _: &MouseDownEvent,
+                     _: &mut Window,
+                     cx: &mut Context<Self>| { this.close(cx) };
+        // a window-sized layer under the balloon closes it on any click
+        // outside (`onMousedownOutside`)
+        deferred(
+            anchored().position(point(zpx(0.), zpx(0.))).child(
+                div()
+                    .id("commit-avatar-popover-overlay")
+                    .relative()
+                    .size_full()
+                    .on_mouse_down(MouseButton::Left, cx.listener(close))
+                    .on_mouse_down(MouseButton::Right, cx.listener(close)),
+            ),
+        )
+        .with_priority(25)
+    }
+
     fn popover(&self, model: Rc<Model>, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let header: AnyElement = match model.warning {
             Warning::Misattribution => {
@@ -583,25 +622,8 @@ impl CommitMessageAvatar {
         } else {
             self.badge_bounds.get()
         };
-        let close = |this: &mut Self,
-                     _: &MouseDownEvent,
-                     _: &mut Window,
-                     cx: &mut Context<Self>| { this.close(cx) };
-        // a window-sized layer under the balloon closes it on any click
-        // outside (`onMousedownOutside`)
-        let overlay = deferred(
-            anchored().position(point(zpx(0.), zpx(0.))).child(
-                div()
-                    .id("commit-avatar-popover-overlay")
-                    .relative()
-                    .size_full()
-                    .on_mouse_down(MouseButton::Left, cx.listener(close))
-                    .on_mouse_down(MouseButton::Right, cx.listener(close)),
-            ),
-        )
-        .with_priority(25);
         div()
-            .child(overlay)
+            .child(self.overlay(cx))
             .child(
                 crate::popover::balloon_popover_right_bottom(
                     anchor,
@@ -643,14 +665,21 @@ impl CommitMessageAvatar {
 impl Render for CommitMessageAvatar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let model = self.model(cx).map(Rc::new);
+        let switcher = show_switcher(self.state.read(cx));
+        if let Some((repo, menu)) = self.open
+            && (model.as_ref().is_none_or(|m| m.repo != repo)
+                || (menu == Menu::Authors && !switcher))
+        {
+            self.open = None;
+        }
+        if switcher && let Some(model) = model {
+            return self.author_row(model, window, cx);
+        }
         let avatar = model
             .as_ref()
             .and_then(|m| m.email.as_deref())
             .and_then(|email| avatar_lookup(email, cx));
         let warning = model.as_ref().map_or(Warning::None, |m| m.warning);
-        if model.is_none() && self.open {
-            self.open = false;
-        }
         let bounds = self.avatar_bounds.clone();
         let label = match warning {
             Warning::None => crate::tr("View commit author information"),
@@ -683,8 +712,9 @@ impl Render for CommitMessageAvatar {
                         |d, m| d.child(self.badge(m, cx)),
                     ),
             )
-            .when_some(model.filter(|_| self.open), |d, model| {
+            .when_some(model.filter(|_| self.open.is_some()), |d, model| {
                 d.child(self.popover(model, window, cx))
             })
+            .into_any_element()
     }
 }
