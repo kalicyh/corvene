@@ -43,8 +43,16 @@ impl AuthorEditor {
 }
 
 impl PreferencesDialog {
-    fn edit_author(&mut self, index: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
-        let profile = index.and_then(|i| self.draft.commit_authors.get(i));
+    fn edit_author(
+        &mut self,
+        index: Option<usize>,
+        template: Option<&AuthorProfile>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let profile = index
+            .and_then(|i| self.draft.commit_authors.get(i))
+            .or(template);
         let mut input = |placeholder: &'static str, value: Option<&String>| {
             let field = cx.new(|cx| {
                 InputState::new(window, cx)
@@ -60,9 +68,13 @@ impl PreferencesDialog {
             name: input("user.name", profile.map(|p| &p.author.name)),
             email: input("user.email", profile.map(|p| &p.author.email)),
         };
-        let label = editor.label.clone();
+        let focus = if template.is_some() {
+            editor.email.clone()
+        } else {
+            editor.label.clone()
+        };
         window.defer(cx, move |window, cx| {
-            label.update(cx, |field, cx| field.focus(window, cx));
+            focus.update(cx, |field, cx| field.focus(window, cx));
         });
         self.author_editor = Some(editor);
         cx.notify();
@@ -163,7 +175,7 @@ impl PreferencesDialog {
                         d.child(
                             button("profile-add", crate::tr("Add author…"), cx).on_click(
                                 cx.listener(|this, _, window, cx| {
-                                    this.edit_author(None, window, cx)
+                                    this.edit_author(None, None, window, cx)
                                 }),
                             ),
                         )
@@ -191,24 +203,7 @@ impl PreferencesDialog {
                             .gap(SPACING())
                             .ghd_tooltip(title)
                             .child(profile_avatar(name, email, zpx(32.), cx))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .child(profile.label.clone()),
-                                    )
-                                    .child(div().truncate().child(name.clone()))
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .text_color(cx.ghd().text_secondary)
-                                            .child(email.clone()),
-                                    ),
-                            )
+                            .child(author_details(profile.label.clone(), name, email, cx))
                             .when(!editing, |d| {
                                 d.child(
                                     button(("profile-edit", i), crate::tr("Edit"), cx)
@@ -218,7 +213,7 @@ impl PreferencesDialog {
                                             profile.label
                                         ))
                                         .on_click(cx.listener(move |this, _, window, cx| {
-                                            this.edit_author(Some(i), window, cx)
+                                            this.edit_author(Some(i), None, window, cx)
                                         })),
                                 )
                                 .child(
@@ -237,4 +232,94 @@ impl PreferencesDialog {
                     }),
             )
     }
+
+    pub(super) fn signed_in_authors(&self, cx: &Context<Self>) -> Option<Div> {
+        let mut authors = self.state.read(cx).gitea_authors().peekable();
+        authors.peek()?;
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .child(section_heading(crate::tr("From signed-in accounts"), cx))
+                .children(authors.enumerate().map(|(i, author)| {
+                    let account = author.account;
+                    let title = account.title();
+                    let site = account.kind().site_name(&account.endpoint.api_base);
+                    let source = format!("{site} · {}", account.endpoint.host());
+                    let email = author
+                        .email
+                        .unwrap_or_else(|| crate::tr("No email provided by the account"));
+                    let avatar = if let Some(email) = author.email {
+                        profile_avatar(author.name, email, zpx(32.), cx)
+                    } else {
+                        crate::widgets::avatar_image(
+                            account
+                                .avatar_url
+                                .as_deref()
+                                .and_then(|url| crate::widgets::avatar_lookup_url(url, cx)),
+                            zpx(32.),
+                            cx,
+                        )
+                    };
+                    div()
+                        .id(("signed-in-author", i))
+                        .flex()
+                        .items_center()
+                        .gap(SPACING())
+                        .mb(SPACING())
+                        .ghd_tooltip(format!("{title} · {email} · {}", account.endpoint.web_base))
+                        .child(avatar)
+                        .child(author_details(title, email, &source, cx))
+                        .when(
+                            self.author_editor.is_none()
+                                && author.needs_email(&self.draft.commit_authors),
+                            |d| {
+                                let template = AuthorProfile {
+                                    label: author.label(),
+                                    author: GitAuthor {
+                                        name: author.name.to_owned(),
+                                        email: String::new(),
+                                    },
+                                };
+                                d.child(
+                                    button(
+                                        ("profile-fill-email", i),
+                                        crate::tr("Add local email…"),
+                                        cx,
+                                    )
+                                    .aria_label(crate::tr_format!(
+                                        "Add a local email for {}",
+                                        "为 {} 补充本地邮箱",
+                                        account.login
+                                    ))
+                                    .on_click(cx.listener(
+                                        move |this, _, window, cx| {
+                                            this.edit_author(None, Some(&template), window, cx)
+                                        },
+                                    )),
+                                )
+                            },
+                        )
+                })),
+        )
+    }
+}
+
+fn author_details(title: String, detail: &str, secondary: &str, cx: &App) -> Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .child(
+            div()
+                .truncate()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title),
+        )
+        .child(div().truncate().child(detail.to_owned()))
+        .child(
+            div()
+                .truncate()
+                .text_color(cx.ghd().text_secondary)
+                .child(secondary.to_owned()),
+        )
 }

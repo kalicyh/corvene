@@ -47,9 +47,7 @@ impl CommitMessageAvatar {
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| crate::tr("Unknown user"));
         let email = model.email.as_deref().unwrap_or_default();
-        let label = state
-            .identities
-            .author_label(&state.settings.commit_authors, name, email);
+        let label = state.author_label(name, email);
         let title = label.map_or_else(|| name.to_owned(), |label| format!("{name}  {label}"));
         let scope = if saving {
             crate::tr("Updating commit author…")
@@ -230,7 +228,7 @@ impl CommitMessageAvatar {
         if let Some(config) = &switch.config {
             let mut profiles = state
                 .identities
-                .author_profiles(&state.settings.commit_authors);
+                .author_profiles(&state.settings.commit_authors, state.gitea_authors());
             if config.effective.local
                 && checked_row(config, &profiles).is_none()
                 && let (Some(name), Some(email)) = (&config.local.name, &config.local.email)
@@ -297,7 +295,11 @@ impl CommitMessageAvatar {
                             "为 {name} 单独设置"
                         )),
                 );
-            if profiles.is_empty() {
+            let mut incomplete = state
+                .gitea_authors()
+                .filter(|a| a.needs_email(&state.settings.commit_authors))
+                .peekable();
+            if profiles.is_empty() && incomplete.peek().is_none() {
                 rows = rows.child(
                     div()
                         .px(SPACING())
@@ -315,6 +317,20 @@ impl CommitMessageAvatar {
                     (&p.author.email, &tooltip),
                     cx,
                 ));
+            }
+            for author in incomplete {
+                rows = rows.child(
+                    div()
+                        .px(SPACING())
+                        .py(SPACING_HALF())
+                        .text_color(t.text_secondary)
+                        .truncate()
+                        .child(format!(
+                            "{} · {}",
+                            author.account.title(),
+                            crate::tr("No email provided by the account")
+                        )),
+                );
             }
             menu =
                 menu.child(rows)

@@ -164,6 +164,7 @@ impl PreferencesDialog {
             .flex_col()
             .child(self.flag_control(ids::COMMIT_AUTHOR_SWITCHER, cx))
             .child(self.saved_authors(window, cx))
+            .children(self.signed_in_authors(cx))
             .when(show_rules && !active, |d| {
                 d.child(settings_description(cx).child(crate::tr(
                     "Save settings to load identities from your Git configuration.",

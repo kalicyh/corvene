@@ -1332,11 +1332,31 @@ pub fn author_avatar(name: &str, email: &str, size: Pixels, cx: &App) -> AnyElem
     if !initials_on {
         return avatar_image(avatar_lookup(email, cx), size, cx);
     }
-    profile_avatar(name, email, size, cx)
+    avatar_with_initials(name, email, size, cx)
 }
 
-/// Saved authors remain distinguishable even without a downloaded image.
+/// The signed-in account picture is already cached by URL, even without a Git rule.
 pub fn profile_avatar(name: &str, email: &str, size: Pixels, cx: &App) -> AnyElement {
+    if let Some(state) = corvene_core::AppState::try_global(cx) {
+        let state = state.read(cx);
+        if state
+            .flags
+            .bool(corvene_core::flags::ids::GIT_IDENTITY_AVATARS)
+            && let Some(author) = state.gitea_author(name, email)
+            && !state
+                .settings
+                .identity_avatars
+                .contains_key(&email.to_lowercase())
+            && let Some(url) = author.account.avatar_url.as_deref()
+            && let Some(path) = corvene_core::avatar_for_url(&state.avatars, url)
+        {
+            return avatar_image(Some(path), size, cx);
+        }
+    }
+    avatar_with_initials(name, email, size, cx)
+}
+
+fn avatar_with_initials(name: &str, email: &str, size: Pixels, cx: &App) -> AnyElement {
     let path = avatar_lookup(email, cx);
     let text = corvene_core::initials(name, email);
     if path.is_some() || text.is_empty() {
