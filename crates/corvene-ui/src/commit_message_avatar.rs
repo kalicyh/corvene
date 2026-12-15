@@ -101,6 +101,13 @@ impl CommitMessageAvatar {
     /// The commit form renders this view, so its own state observer
     /// redraws it.
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // A background window may not draw another frame before it becomes key again.
+        cx.observe_window_activation(window, |this, window, cx| {
+            if !window.is_window_active() && matches!(this.open, Some((_, Menu::Authors))) {
+                this.close(cx);
+            }
+        })
+        .detach();
         Self {
             state,
             open: None,
@@ -668,7 +675,8 @@ impl Render for CommitMessageAvatar {
         let switcher = show_switcher(self.state.read(cx));
         if let Some((repo, menu)) = self.open
             && (model.as_ref().is_none_or(|m| m.repo != repo)
-                || (menu == Menu::Authors && !switcher))
+                || (menu == Menu::Authors
+                    && (!switcher || !self.focus.contains_focused(window, cx))))
         {
             self.open = None;
         }

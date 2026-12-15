@@ -96,8 +96,10 @@ impl CommitMessageAvatar {
                 .rounded(BORDER_RADIUS())
                 .text_size(FONT_SIZE())
                 .line_height(zpx(16.))
-                .when(open, |d| d.bg(hover))
-                .when(!disabled, |d| {
+                // A second press on this row dismisses the menu on mouse down.
+                // Do not reopen it on the subsequent click.
+                .when(open, |d| d.bg(hover).cursor_pointer())
+                .when(!disabled && !open, |d| {
                     d.cursor_pointer()
                         .control_focus(cx)
                         .hover(move |s| s.bg(hover))
@@ -191,6 +193,7 @@ impl CommitMessageAvatar {
             .text_size(FONT_SIZE())
             .line_height(zpx(16.))
             .on_action(cx.listener(|this, _: &crate::actions::CloseFoldout, _, cx| this.close(cx)))
+            .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close(cx)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 div()
@@ -386,9 +389,8 @@ impl CommitMessageAvatar {
                         })),
                 ),
         );
-        div()
-            .child(self.overlay(cx))
-            .child(crate::popover::balloon_popover_above(anchor, menu, cx).with_priority(26))
+        crate::popover::balloon_popover_above(anchor, menu, cx)
+            .with_priority(26)
             .into_any_element()
     }
 
