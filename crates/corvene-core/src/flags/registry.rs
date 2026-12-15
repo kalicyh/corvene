@@ -3651,10 +3651,10 @@ registry! {
     /// A tab strip of repositories above the toolbar.
     REPOSITORY_TABS = 430 "repository-tabs" {
         title: "Repository tabs",
-        summary: "A strip of tabs above the toolbar, one per open repository: the repository \
-                  list's context menu has Open in New Tab, + opens the list, ⌥⌘→ / ⌥⌘← step \
-                  through the tabs and ⌘W closes the current one while the window has more than \
-                  one. Picking a repository from the list switches the current tab to it.",
+        summary: "Click + and pick a repository to open it in a new tab, or choose Open in \
+                  New Tab from its context menu. The toolbar's repository list switches the \
+                  current tab. Use ⌥⌘→ or ⌥⌘← to switch tabs and ⌘W to close the current tab \
+                  when more than one is open.",
         ghd_behaviour: "No tabs; the toolbar's repository button switches the one view.",
         nature: Nature::Feature,
         kind: Kind::Bool,

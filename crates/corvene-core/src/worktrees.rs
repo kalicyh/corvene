@@ -164,20 +164,6 @@ impl Dispatcher {
         }
     }
 
-    /// Corvene (`291-recent-worktrees`): a Recent row of the repository
-    /// list: select the repository and switch it to the worktree at `path`
-    /// unless it is there already.
-    pub fn select_recent_worktree(id: u64, path: PathBuf, cx: &mut dyn Host) {
-        Self::select_repository(id, cx);
-        let current = Self::state(cx)
-            .read(cx)
-            .repository(id)
-            .map(|r| r.path.clone());
-        if current.is_some_and(|current| current != path) {
-            Self::switch_worktree(id, path, cx);
-        }
-    }
-
     /// GHD `AddWorktreeDialog.onSubmit`: create the worktree for `branch`
     /// (checked out if it exists locally or on a remote, created otherwise)
     /// and switch to it.

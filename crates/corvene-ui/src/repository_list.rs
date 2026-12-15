@@ -729,7 +729,7 @@ impl RepositoryFoldout {
             .nth(ix)
             .map(|(r, _, _)| r);
         if let Some(row) = row {
-            select_row(&row, cx);
+            Dispatcher::select_repository_row(&row, cx);
         }
     }
 
@@ -1219,7 +1219,7 @@ impl RepositoryFoldout {
             )
             .on_click({
                 let row = repo.clone();
-                move |_, _, cx| select_row(&row, cx)
+                move |_, _, cx| Dispatcher::select_repository_row(&row, cx)
             })
             // Corvene (`426-drag-repository-out`): the folder drags out of
             // the window
@@ -2089,21 +2089,6 @@ impl Render for RepositoryFoldout {
                     .with_scrollbar_handle(&self.scroll),
             )
             .when(add_open, |d| d.child(self.add_menu(cx)))
-    }
-}
-
-/// Select a list row's repository; a `291-recent-worktrees` row of another
-/// worktree also switches the repository to it.
-fn select_row(row: &Repository, cx: &mut App) {
-    let current = AppState::global(cx)
-        .read(cx)
-        .repository(row.id)
-        .map(|r| r.path.clone());
-    match current {
-        Some(current) if current != row.path => {
-            Dispatcher::select_recent_worktree(row.id, row.path.clone(), cx)
-        }
-        _ => Dispatcher::select_repository(row.id, cx),
     }
 }
 

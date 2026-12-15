@@ -601,7 +601,7 @@ impl Dispatcher {
         // `217-prompt-indicator-refresh`: the repository list shows fresh
         // indicators (GHD waits for the 15-minute updater)
         if opened
-            && foldout == Foldout::Repository
+            && matches!(foldout, Foldout::Repository | Foldout::RepositoryNewTab)
             && Self::state(cx)
                 .read(cx)
                 .flags

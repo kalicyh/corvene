@@ -87,6 +87,45 @@ fn init_adds_a_repository_and_loads_its_status() {
 }
 
 #[test]
+fn only_the_tab_strip_picker_keeps_the_current_tab() {
+    use crate::persistence::StoreExt;
+    use crate::state::Foldout;
+    use corvene_models::Repository;
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Store::open_in(dir.path().join("store")).unwrap());
+    let repos = [1, 2, 3].map(|id| Repository::new(id, dir.path().join(id.to_string())));
+    store.save_repositories(&repos).unwrap();
+    let (mut host, _rx) = LocalHost::bare();
+    let (flags, _) = crate::flags::env::parse("430-repository-tabs=on");
+    Dispatcher::init(
+        store,
+        Settings::default(),
+        Default::default(),
+        flags,
+        &mut host,
+    );
+
+    Dispatcher::toggle_foldout(Foldout::RepositoryNewTab, &mut host);
+    Dispatcher::select_repository_row(&repos[1], &mut host);
+    assert_eq!(host.state_ref().tabs, [1, 2]);
+    assert_eq!(host.state_ref().selected, Some(2));
+    assert_eq!(host.state_ref().foldout, None);
+
+    Dispatcher::toggle_foldout(Foldout::RepositoryNewTab, &mut host);
+    Dispatcher::select_repository_row(&repos[0], &mut host);
+    assert_eq!(host.state_ref().tabs, [1, 2]);
+    assert_eq!(host.state_ref().selected, Some(1));
+
+    Dispatcher::toggle_foldout(Foldout::RepositoryNewTab, &mut host);
+    Dispatcher::close_foldout(&mut host);
+    Dispatcher::toggle_foldout(Foldout::Repository, &mut host);
+    Dispatcher::select_repository_row(&repos[2], &mut host);
+    assert_eq!(host.state_ref().tabs, [3, 2]);
+    assert_eq!(host.state_ref().selected, Some(3));
+}
+
+#[test]
 fn a_banner_timer_clears_on_the_loop() {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(Store::open_in(dir.path().join("store")).unwrap());

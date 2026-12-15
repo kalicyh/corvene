@@ -22,6 +22,8 @@ use corvene_platform::shells::FoundShell;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Foldout {
     Repository,
+    /// The tab strip's + uses the same list, but keeps the current tab.
+    RepositoryNewTab,
     Branch,
     PushPull,
     Worktree,

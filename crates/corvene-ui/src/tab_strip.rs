@@ -4,8 +4,8 @@
 //! macOS (the traffic lights keep its left 78 px, as in Safari and Zed) and
 //! above the toolbar elsewhere: one tab per `WorkspaceState::tabs` entry,
 //! the selected one in the toolbar's colour so it joins the toolbar below,
-//! a × on hover (middle click closes too), a + that opens the repository
-//! list, a context menu with Close Tab, Close Other Tabs and, with
+//! a × on hover (middle click closes too), a + to pick a repository for
+//! a new tab, a context menu with Close Tab, Close Other Tabs and, with
 //! `429-multiple-windows`, Open in New Window.
 
 use corvene_core::{AppState, Dispatcher, Foldout};
@@ -152,13 +152,16 @@ pub fn tab_strip(state: &AppState, cx: &App) -> impl IntoElement {
                 .items_center()
                 .justify_center()
                 .rounded(zpx(4.))
+                .when(state.foldout == Some(Foldout::RepositoryNewTab), |d| {
+                    d.bg(t.toolbar_button_active_background)
+                })
                 .hover(|d| d.bg(t.toolbar_button_hover_background))
                 .cursor_default()
-                .tooltip(tooltip(mac_or("Open a Repository", "Open a repository")))
+                .tooltip(tooltip(mac_or("Open in New Tab", "Open in new tab")))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(|_, _, cx| {
                     cx.stop_propagation();
-                    Dispatcher::toggle_foldout(Foldout::Repository, cx);
+                    Dispatcher::toggle_foldout(Foldout::RepositoryNewTab, cx);
                 })
                 .child(octicon(Octicon::Plus, t.toolbar_text_secondary).size(zpx(14.))),
         )

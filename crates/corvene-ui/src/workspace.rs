@@ -242,7 +242,9 @@ impl Workspace {
                 }
                 this.last_foldout = foldout;
                 match foldout {
-                    Some(corvene_core::Foldout::Repository) => this
+                    Some(
+                        corvene_core::Foldout::Repository | corvene_core::Foldout::RepositoryNewTab,
+                    ) => this
                         .repository_foldout
                         .update(cx, |f, cx| f.focus_filter(window, cx)),
                     Some(corvene_core::Foldout::Branch) => this
@@ -1854,7 +1856,9 @@ impl Render for Workspace {
                 let (x, width) = match foldout {
                     // a phone: every foldout spans the window
                     _ if compact => (zpx(0.), page.width),
-                    corvene_core::Foldout::Repository => (zpx(0.), self.sidebar_width),
+                    corvene_core::Foldout::Repository | corvene_core::Foldout::RepositoryNewTab => {
+                        (zpx(0.), self.sidebar_width)
+                    }
                     corvene_core::Foldout::Worktree => {
                         (self.sidebar_width, foldout_width(worktree_width))
                     }

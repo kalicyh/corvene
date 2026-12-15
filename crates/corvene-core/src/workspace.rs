@@ -327,6 +327,24 @@ impl Dispatcher {
         removed
     }
 
+    /// Only a pick from the tab strip's + opens a new tab. Other list
+    /// entries keep the normal switch behaviour, including recent worktrees.
+    pub fn select_repository_row(row: &Repository, cx: &mut dyn Host) {
+        if Self::state(cx).read(cx).foldout == Some(Foldout::RepositoryNewTab) {
+            Self::open_tab(row.id, cx);
+        } else {
+            Self::select_repository(row.id, cx);
+        }
+        // `291-recent-worktrees`: a Recent row can point to another worktree.
+        if Self::state(cx)
+            .read(cx)
+            .repository(row.id)
+            .is_some_and(|repo| repo.path != row.path)
+        {
+            Self::switch_worktree(row.id, row.path.clone(), cx);
+        }
+    }
+
     /// `430-repository-tabs`: "Open in New Tab": a tab for `repo` in the
     /// current workspace, selected.
     pub fn open_tab(repo: u64, cx: &mut dyn Host) {

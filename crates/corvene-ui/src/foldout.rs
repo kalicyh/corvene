@@ -35,7 +35,9 @@ pub fn foldout_layer(
     let top = TITLE_BAR_HEIGHT() + TOOLBAR_HEIGHT() - zpx(1.);
     let viewport = crate::theme::page_size(window);
     let panel: AnyElement = match foldout {
-        Foldout::Repository => panels.repository.clone().into_any_element(),
+        Foldout::Repository | Foldout::RepositoryNewTab => {
+            panels.repository.clone().into_any_element()
+        }
         Foldout::Branch => panels.branch.clone().into_any_element(),
         Foldout::Worktree => panels.worktree.clone().into_any_element(),
         Foldout::PushPull => push_pull_dropdown(cx),
