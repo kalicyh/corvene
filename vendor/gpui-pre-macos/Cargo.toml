@@ -38,7 +38,10 @@ bench-support = [
 ]
 default = ["gpui/default"]
 font-kit = ["dep:font-kit"]
-runtime_shaders = ["gpui_apple/runtime_shaders"]
+# Corvene patch: gpui-kit always requests this feature through gpui-pre-platform.
+# The app enables gpui_apple/runtime_shaders directly for development builds
+# so --no-default-features can precompile Metal shaders for release.
+runtime_shaders = []
 screen-capture = ["gpui/screen-capture"]
 test-support = [
     "gpui/test-support",
