@@ -109,6 +109,7 @@ pub struct RepositorySettingsDialog {
     custom_args: Entity<InputState>,
     /// `1102-repository-credential-helper`: the Remote tab's checkbox.
     credential_helper: bool,
+    use_gh: bool,
     /// `527-multiple-accounts`: the Remote tab's Account (a login of the
     /// repository's host).
     account: Option<String>,
@@ -324,6 +325,7 @@ impl RepositorySettingsDialog {
             own_custom,
             custom_path,
             custom_args,
+            use_gh: state.read(cx).repository(repo).is_some_and(|r| r.use_gh),
             credential_helper: state
                 .read(cx)
                 .repository(repo)
@@ -592,6 +594,14 @@ impl RepositorySettingsDialog {
             .map(|r| r.autolinks.clone());
         if stored_autolinks.is_some_and(|a| a != self.autolinks) {
             Dispatcher::set_repository_autolinks(self.repo, self.autolinks.clone(), cx);
+        }
+        if self
+            .state
+            .read(cx)
+            .repository(self.repo)
+            .is_some_and(|r| r.use_gh != self.use_gh)
+        {
+            Dispatcher::set_repository_gh(self.repo, self.use_gh, cx);
         }
         // `1102-repository-credential-helper`
         let stored_helper = self
@@ -892,6 +902,7 @@ impl RepositorySettingsDialog {
                     && !shown.is_empty(),
                 |d| d.child(self.credential_helper_option(cx)),
             )
+            .children(self.gh_option(cx))
             .children(self.account_option(cx).filter(|_| !shown.is_empty()))
             .into_any_element()
     }
@@ -964,6 +975,7 @@ impl RepositorySettingsDialog {
                             .bool(corvene_core::flags::ids::REPOSITORY_CREDENTIAL_HELPER),
                         |d| d.child(self.credential_helper_option(cx)),
                     )
+                    .children(self.gh_option(cx))
                     .children(self.account_option(cx))
                     .into_any_element()
             }
@@ -1019,6 +1031,25 @@ impl RepositorySettingsDialog {
                     .into_any_element()
             }
         }
+    }
+
+    fn gh_option(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let state = self.state.read(cx);
+        if !state
+            .flags
+            .bool(corvene_core::flags::ids::GH_REPOSITORY_AUTH)
+            || (!self.use_gh && state.gh_repository_host(self.repo).is_none())
+        {
+            return None;
+        }
+        let weak = cx.weak_entity();
+        Some(div().flex().flex_col().gap(SPACING_HALF())
+            .child(checkbox_row("repo-use-gh", self.use_gh, crate::tr("Use GitHub CLI (gh)"), move |on, _, cx| {
+                let _ = weak.update(cx, |this, cx| { this.use_gh = on; cx.notify(); });
+            }, cx))
+            .child(div().text_size(FONT_SIZE_SM()).text_color(cx.ghd().text_secondary)
+                .child(crate::tr("GitHub CLI takes precedence over the account and other Git credential helpers for this repository.")))
+            .into_any_element())
     }
 
     /// Corvene (`1102-repository-credential-helper`): sign in through git's

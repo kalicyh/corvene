@@ -140,5 +140,6 @@ impl PreferencesDialog {
             .child(section_heading("GitHub CLI", cx))
             .child(self.flag_control(ids::GH_CLI_ACCOUNT, cx))
             .child(self.flag_control(ids::GH_CLONE_LIST, cx))
+            .child(self.flag_control(ids::GH_REPOSITORY_AUTH, cx))
     }
 }

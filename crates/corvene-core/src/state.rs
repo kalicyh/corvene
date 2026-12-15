@@ -711,7 +711,7 @@ pub enum Popup {
         url: String,
         path: PathBuf,
         default_branch: Option<String>,
-        depth: Option<u32>,
+        options: crate::gh_repositories::ClonePreferences,
     },
     /// Corvene (`1113-lfs-locks`): release a lock someone else holds.
     ConfirmForceUnlock {

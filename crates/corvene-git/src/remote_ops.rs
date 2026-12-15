@@ -444,7 +444,10 @@ pub fn remote_failure(err: &GitError) -> RemoteFailure {
 /// Environment for commands that may need credentials: `GIT_ASKPASS` is this
 /// binary in askpass mode; `logins` maps hosts to the account to use
 /// (`github.com=octocat;ghe.corp=me`).
+#[derive(Clone)]
 pub struct AskpassEnv {
+    /// Only this command's selected GitHub host gets the CLI helper.
+    pub gh_helper: Option<(String, std::path::PathBuf)>,
     pub program: std::path::PathBuf,
     pub logins: String,
     /// Corvene (`529-gh-cli-account`): passwords the keychain lacks may
@@ -506,11 +509,20 @@ impl AskpassEnv {
             program,
             logins,
             gh_cli: false,
+            gh_helper: None,
             no_ui: false,
         })
     }
 
+    pub fn with_gh(mut self, host: String, program: std::path::PathBuf) -> Self {
+        self.gh_helper = Some((host, program));
+        self
+    }
+
     pub(crate) fn apply(&self, cmd: GitCommand) -> GitCommand {
+        if let Some((host, path)) = &self.gh_helper {
+            return with_gh_helper(cmd, host, path);
+        }
         let cmd = if self.gh_cli {
             cmd.env("CORVENE_ASKPASS_GH_CLI", "1")
         } else {
@@ -527,6 +539,30 @@ impl AskpassEnv {
             .env("CORVENE_ASKPASS_LOGINS", &self.logins);
         with_ssh_askpass(cmd, &self.program)
     }
+}
+
+/// The empty helper resets earlier helpers for this host only. Keep the
+/// configured remote URL intact, including for SSH repositories.
+fn with_gh_helper(cmd: GitCommand, host: &str, program: &std::path::Path) -> GitCommand {
+    let path = program
+        .to_string_lossy()
+        .replace('\\', "/")
+        .replace('\'', "'\\''");
+    let key = format!("credential.https://{host}.helper");
+    let mut cmd = cmd
+        .with_config(&key, &format!("!'{path}' auth git-credential"))
+        .with_config(&key, "");
+    for prefix in [
+        format!("git@{host}:"),
+        format!("ssh://git@{host}/"),
+        format!("ssh://{host}/"),
+    ] {
+        cmd = cmd.with_config(&format!("url.https://{host}/.insteadOf"), &prefix);
+    }
+    cmd.env("GH_PROMPT_DISABLED", "1")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env_remove("GIT_ASKPASS")
+        .env_remove("CORVENE_ASKPASS")
 }
 
 fn remote_command(git: Arc<GitBinary>, workdir: &Path, askpass: Option<&AskpassEnv>) -> GitCommand {
@@ -1911,6 +1947,40 @@ pub fn install_lfs_hooks(git: Arc<GitBinary>, workdir: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gh_helper_is_command_local_and_rewrites_only_the_selected_host() {
+        let dir = tempfile::tempdir().unwrap();
+        let git = Arc::new(crate::find_git().unwrap());
+        let command = || {
+            GitCommand::new(git.clone())
+                .current_dir(dir.path())
+                .env("GIT_CONFIG_GLOBAL", dir.path().join("empty"))
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+        };
+        let gh = dir.path().join("mock gh");
+        let output = |cmd: GitCommand| cmd.run().unwrap().stdout_string().unwrap();
+        let cmd = command().args([
+            "config",
+            "--get-all",
+            "credential.https://github.com.helper",
+        ]);
+        let helper = output(with_gh_helper(cmd, "github.com", &gh));
+        assert!(helper.starts_with('\n'));
+        assert!(helper.contains("mock gh' auth git-credential"));
+        let resolve = |url: &str| command().args(["ls-remote", "--get-url", url]);
+        let url = "git@github.com:a/b.git";
+        assert_eq!(
+            output(with_gh_helper(resolve(url), "github.com", &gh)).trim(),
+            "https://github.com/a/b.git"
+        );
+        assert_eq!(output(resolve(url)).trim(), url);
+        let other = "git@other.test:a/b.git";
+        assert_eq!(
+            output(with_gh_helper(resolve(other), "github.com", &gh)).trim(),
+            other
+        );
+    }
 
     #[test]
     fn checks_remote_names() {

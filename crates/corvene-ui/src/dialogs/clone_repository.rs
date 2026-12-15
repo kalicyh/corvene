@@ -116,6 +116,7 @@ pub struct CloneRepositoryDialog {
     picker: AccountPickerState,
     /// `233-shallow-clone`: "Shallow clone" is ticked.
     shallow: bool,
+    use_gh: [bool; 3],
     /// `231-clone-offer-add-existing`: the local path is already a
     /// repository, offered to be added instead.
     existing_repo: Option<PathBuf>,
@@ -228,6 +229,7 @@ impl CloneRepositoryDialog {
             enterprise_account: None,
             picker,
             shallow: false,
+            use_gh: [false; 3],
             existing_repo: None,
             multi: Vec::new(),
             multi_conflicts: Vec::new(),
@@ -672,6 +674,7 @@ impl CloneRepositoryDialog {
 
     /// GHD `clone`: `resolveCloneInfo`, then clone or show the error.
     fn submit(&mut self, cx: &mut Context<Self>) {
+        let use_gh = self.use_gh[self.tab as usize] && self.gh_option(cx);
         if self.path_error.is_some() || self.resolving {
             return;
         }
@@ -691,7 +694,12 @@ impl CloneRepositoryDialog {
                     Dispatcher::account_when_added(path, account.login.clone(), cx);
                 }
             }
-            Dispatcher::clone_repositories(items, prefer_ssh, depth, cx);
+            Dispatcher::clone_repositories(
+                items,
+                prefer_ssh,
+                corvene_core::gh_repositories::ClonePreferences { depth, use_gh },
+                cx,
+            );
             return;
         }
         let Some((_, path)) = self.clone_target(cx) else {
@@ -730,19 +738,20 @@ impl CloneRepositoryDialog {
         // `527-multiple-accounts`: a pick from an account's list uses that
         // account, a URL the account that could see it
         let list_account = self.account(cx).map(|a| a.login);
-        Dispatcher::resolve_clone_info(
+        Dispatcher::resolve_clone_target(
             input,
             prefer_ssh,
+            use_gh,
             move |result, cx| match result {
                 Ok(info) => {
                     if let Some(login) = list_account.or(info.account) {
                         Dispatcher::account_when_added(&path, login, cx);
                     }
-                    Dispatcher::clone_repository_with(
+                    Dispatcher::clone_with_preferences(
                         info.url,
                         path,
                         info.default_branch,
-                        depth,
+                        corvene_core::gh_repositories::ClonePreferences { depth, use_gh },
                         cx,
                     )
                 }
@@ -847,6 +856,18 @@ impl CloneRepositoryDialog {
                     .child(text_box("clone-url", &self.url, None, window, cx)),
             )
             .child(self.path_row(window, cx))
+    }
+
+    fn gh_option(&self, cx: &App) -> bool {
+        let s = self.state.read(cx);
+        if !s.flags.bool(corvene_core::flags::ids::GH_REPOSITORY_AUTH) {
+            return false;
+        }
+        self.tab != Tab::Url
+            || self.url.read(cx).value().trim().is_empty()
+            || self
+                .clone_target(cx)
+                .is_some_and(|(url, _)| s.gh_host(&url).is_some())
     }
 
     /// `.local-path-field`: Local Path + Choose… (and, with
@@ -963,6 +984,23 @@ impl CloneRepositoryDialog {
                     )))
                 },
             )
+            .when(self.gh_option(cx), |d| {
+                let weak = cx.weak_entity();
+                let tab = self.tab as usize;
+                d.child(div().mt(SPACING()).child(crate::widgets::checkbox_row(
+                    "clone-use-gh", self.use_gh[tab], if self.multi_active() {
+                        crate::tr("Use GitHub CLI (gh) for these repositories")
+                    } else {
+                        crate::tr("Use GitHub CLI (gh) for this repository")
+                    },
+                    move |checked, _, cx| {
+                        let _ = weak.update(cx, |this, cx| {
+                            this.use_gh[tab] = checked;
+                            this.resolve_error = None;
+                            cx.notify();
+                        });
+                    }, cx)))
+            })
             .when(shallow_option, |d| {
                 d.child(div().mt(SPACING()).child(shallow))
             })

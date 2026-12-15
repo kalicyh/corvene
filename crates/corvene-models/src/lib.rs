@@ -78,6 +78,9 @@ pub struct Repository {
     /// sign in through git's credential helper instead of the account.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub use_credential_helper: bool,
+    /// Explicit per-repository GitHub CLI opt-in, independent of account import.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub use_gh: bool,
     /// Corvene (flag `341-custom-autolinks`): links for references like
     /// `TICKET-123` in commit messages, set in Repository Settings.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -148,6 +151,7 @@ impl Repository {
             pinned_branches: Vec::new(),
             group: None,
             use_credential_helper: false,
+            use_gh: false,
             autolinks: Vec::new(),
             account: None,
             pull_request_base: None,

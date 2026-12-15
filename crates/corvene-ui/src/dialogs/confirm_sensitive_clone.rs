@@ -19,7 +19,7 @@ pub struct ConfirmSensitiveCloneDialog {
     url: String,
     path: PathBuf,
     default_branch: Option<String>,
-    depth: Option<u32>,
+    options: corvene_core::gh_repositories::ClonePreferences,
 }
 
 impl ConfirmSensitiveCloneDialog {
@@ -27,13 +27,13 @@ impl ConfirmSensitiveCloneDialog {
         url: String,
         path: PathBuf,
         default_branch: Option<String>,
-        depth: Option<u32>,
+        options: corvene_core::gh_repositories::ClonePreferences,
     ) -> Self {
         Self {
             url,
             path,
             default_branch,
-            depth,
+            options,
         }
     }
 }
@@ -59,11 +59,11 @@ impl Render for ConfirmSensitiveCloneDialog {
                 "Files from the repository will be written there and can replace what is \
                  there now. Only clone here if you chose this folder yourself.",
             ));
-        let (url, target, branch, depth) = (
+        let (url, target, branch, options) = (
             self.url.clone(),
             self.path.clone(),
             self.default_branch.clone(),
-            self.depth,
+            self.options,
         );
         dialog_with_kind(
             "dialog-confirm-sensitive-clone",
@@ -87,7 +87,7 @@ impl Render for ConfirmSensitiveCloneDialog {
                             url.clone(),
                             target.clone(),
                             branch.clone(),
-                            depth,
+                            options,
                             cx,
                         );
                     }),

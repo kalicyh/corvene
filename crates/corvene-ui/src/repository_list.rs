@@ -1526,6 +1526,18 @@ fn repository_menu_items(repo: &Repository, cx: &App) -> Vec<crate::context_menu
             move |_, cx| Dispatcher::change_repository_alias(id, None, cx),
         ));
     }
+    if state.flags.bool(ids::GH_REPOSITORY_AUTH)
+        && (repo.use_gh || state.gh_repository_host(id).is_some())
+    {
+        let on = repo.use_gh;
+        items.push(MenuItem::checkbox(
+            crate::tr("Use GitHub CLI (gh)"),
+            on,
+            move |_, cx| {
+                Dispatcher::set_repository_gh(id, !on, cx);
+            },
+        ));
+    }
     if state.flags.bool(ids::FAVORITES_SIDEBAR) {
         let favorite = repo.favorite;
         items.push(MenuItem::new(

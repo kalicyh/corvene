@@ -42,7 +42,7 @@ pub enum ProxyRetry {
         url: String,
         path: PathBuf,
         default_branch: Option<String>,
-        depth: Option<u32>,
+        options: crate::gh_repositories::ClonePreferences,
     },
 }
 
@@ -308,8 +308,8 @@ impl Dispatcher {
                             url,
                             path,
                             default_branch,
-                            depth,
-                        } => Self::clone_repository_with(url, path, default_branch, depth, cx),
+                            options,
+                        } => Self::clone_with_preferences(url, path, default_branch, options, cx),
                     }
                 }
             },

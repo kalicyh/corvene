@@ -505,6 +505,14 @@ impl GitCommand {
         self
     }
 
+    /// Global options must precede the subcommand even if the caller has
+    /// already built its submodule or LFS arguments.
+    pub(crate) fn with_config(mut self, key: &str, value: &str) -> Self {
+        self.args
+            .splice(0..0, ["-c".into(), format!("{key}={value}").into()]);
+        self
+    }
+
     pub fn arg(mut self, arg: impl AsRef<OsStr>) -> Self {
         self.args.push(arg.as_ref().to_os_string());
         self

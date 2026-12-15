@@ -6229,6 +6229,25 @@ impl Dispatcher {
         depth: Option<u32>,
         cx: &mut dyn Host,
     ) {
+        Self::clone_with_preferences(
+            url,
+            path,
+            default_branch,
+            crate::gh_repositories::ClonePreferences {
+                depth,
+                use_gh: false,
+            },
+            cx,
+        );
+    }
+
+    pub fn clone_with_preferences(
+        url: String,
+        path: PathBuf,
+        default_branch: Option<String>,
+        options: crate::gh_repositories::ClonePreferences,
+        cx: &mut dyn Host,
+    ) {
         // Corvene `1123-confirm-sensitive-clone`: GHD refuses these outright
         if Self::state(cx)
             .read(cx)
@@ -6242,12 +6261,12 @@ impl Dispatcher {
                     url,
                     path,
                     default_branch,
-                    depth,
+                    options,
                 },
                 cx,
             );
         }
-        Self::clone_repository_checked(url, path, default_branch, depth, false, cx);
+        Self::clone_repository_checked(url, path, default_branch, options, false, cx);
     }
 
     /// Corvene `1123-confirm-sensitive-clone`: the clone the user confirmed
@@ -6256,17 +6275,17 @@ impl Dispatcher {
         url: String,
         path: PathBuf,
         default_branch: Option<String>,
-        depth: Option<u32>,
+        options: crate::gh_repositories::ClonePreferences,
         cx: &mut dyn Host,
     ) {
-        Self::clone_repository_checked(url, path, default_branch, depth, true, cx);
+        Self::clone_repository_checked(url, path, default_branch, options, true, cx);
     }
 
     fn clone_repository_checked(
         url: String,
         path: PathBuf,
         default_branch: Option<String>,
-        depth: Option<u32>,
+        options: crate::gh_repositories::ClonePreferences,
         allow_sensitive_path: bool,
         cx: &mut dyn Host,
     ) {
@@ -6284,13 +6303,13 @@ impl Dispatcher {
             url: url.clone(),
             path: path.clone(),
             default_branch: default_branch.clone(),
-            depth,
+            options,
         };
         Self::start_clone(
             url,
             path,
             default_branch,
-            depth,
+            options,
             None,
             allow_sensitive_path,
             move |outcome, cx| match outcome {
@@ -6367,7 +6386,7 @@ impl Dispatcher {
     pub fn clone_repositories(
         items: Vec<(String, PathBuf)>,
         prefer_ssh: bool,
-        depth: Option<u32>,
+        options: crate::gh_repositories::ClonePreferences,
         cx: &mut dyn Host,
     ) {
         if Self::state(cx).read(cx).git.is_none() {
@@ -6383,7 +6402,7 @@ impl Dispatcher {
             std::rc::Rc::new(items),
             0,
             prefer_ssh,
-            depth,
+            options,
             Vec::new(),
             cx,
         );
@@ -6393,7 +6412,7 @@ impl Dispatcher {
         items: std::rc::Rc<Vec<(String, PathBuf)>>,
         ix: usize,
         prefer_ssh: bool,
-        depth: Option<u32>,
+        options: crate::gh_repositories::ClonePreferences,
         mut failures: Vec<String>,
         cx: &mut dyn Host,
     ) {
@@ -6409,20 +6428,22 @@ impl Dispatcher {
         };
         let total = items.len();
         let name = corvene_git::repository_name_from_url(&input).unwrap_or_else(|| input.clone());
-        Self::resolve_clone_info(
+        Self::resolve_clone_target(
             input,
             prefer_ssh,
+            options.use_gh,
             move |resolved, cx| {
                 let info = match resolved {
                     Ok(info) => info,
                     Err(message) => {
                         Self::take_pending_alias(&path, cx);
+                        Self::take_pending_account(&path, cx);
                         failures.push(format!("{name}: {message}"));
                         return Self::clone_queue_step(
                             items,
                             ix + 1,
                             prefer_ssh,
-                            depth,
+                            options,
                             failures,
                             cx,
                         );
@@ -6440,7 +6461,7 @@ impl Dispatcher {
                     info.url,
                     path,
                     info.default_branch,
-                    depth,
+                    options,
                     Some((ix + 1, total)),
                     false,
                     move |outcome, cx| {
@@ -6472,7 +6493,7 @@ impl Dispatcher {
                                 failures.push(format!("{name}: {err}"))
                             }
                         }
-                        Self::clone_queue_step(items, ix + 1, prefer_ssh, depth, failures, cx);
+                        Self::clone_queue_step(items, ix + 1, prefer_ssh, options, failures, cx);
                     },
                     cx,
                 );
@@ -6489,7 +6510,7 @@ impl Dispatcher {
         url: String,
         path: PathBuf,
         default_branch: Option<String>,
-        depth: Option<u32>,
+        options: crate::gh_repositories::ClonePreferences,
         queue: Option<(usize, usize)>,
         allow_sensitive_path: bool,
         then: impl FnOnce(CloneOutcome, &mut dyn Host) + 'static,
@@ -6519,13 +6540,23 @@ impl Dispatcher {
         // (and the stalled-transfer timeout of `network-stall-timeout`);
         // `527-multiple-accounts`: the account the clone was picked from
         Self::arm_credential_helper(&url, cx);
-        let askpass = match Self::pending_account(&path, cx) {
-            Some(login) => Self::askpass_env_preferring(&url, &login, cx),
-            None => Self::askpass_env(cx),
+        let use_gh = options.use_gh && state.read(cx).gh_host(&url).is_some();
+        let askpass = if use_gh {
+            Self::askpass_env(cx).map(|env| {
+                env.with_gh(
+                    crate::remote::host_of(&url),
+                    crate::gh_repositories::program(),
+                )
+            })
+        } else {
+            match Self::pending_account(&path, cx) {
+                Some(login) => Self::askpass_env_preferring(&url, &login, cx),
+                None => Self::askpass_env(cx),
+            }
         };
         let options = corvene_git::CloneOptions {
             default_branch,
-            depth,
+            depth: options.depth,
             askpass,
             // `281-clone-updating-files-step`
             updating_files_step: state
@@ -6600,14 +6631,20 @@ impl Dispatcher {
                         .read(cx)
                         .flags
                         .bool(crate::flags::ids::CLONE_KEEPS_REPO_ON_SUBMODULE_FAILURE);
+                let added = move |id, cx: &mut dyn Host| {
+                    if use_gh {
+                        Self::set_repository_gh(id, true, cx);
+                    }
+                    Self::resume_open_in_desktop(id, cx);
+                };
                 let outcome = match result {
                     Err(err) if keep => {
-                        Self::add_repository_then(path, cx, Self::resume_open_in_desktop);
+                        Self::add_repository_then(path, cx, added);
                         CloneOutcome::SubmodulesFailed(err)
                     }
                     // an `openRepo` URL waiting for this clone continues
                     Ok(()) => {
-                        Self::add_repository_then(path, cx, Self::resume_open_in_desktop);
+                        Self::add_repository_then(path, cx, added);
                         CloneOutcome::Added
                     }
                     // git removed what it created

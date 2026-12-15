@@ -218,6 +218,7 @@ mod tests {
             program: scratch.join("askpass.sh"),
             logins: String::new(),
             gh_cli: false,
+            gh_helper: None,
             no_ui: true,
         };
 

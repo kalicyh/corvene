@@ -330,6 +330,12 @@ impl Dispatcher {
         let host = host_of(remote_url);
         let (helper, login) = {
             let s = Self::state(cx).read(cx);
+            if s.repository(id).is_some_and(|r| r.use_gh)
+                && let Some(host) = s.gh_host(remote_url)
+            {
+                return Self::askpass_env(cx)
+                    .map(|env| env.with_gh(host, crate::gh_repositories::program()));
+            }
             let login = s
                 .repository(id)
                 .and_then(|r| r.account.clone())
@@ -1234,7 +1240,7 @@ impl Dispatcher {
     fn sync_all_repositories(pull: bool, cx: &mut dyn Host) {
         // one Fetch / Pull All at a time
         static RUNNING: AtomicBool = AtomicBool::new(false);
-        let (git, repos, busy, use_helper, github_hosts, selected) = {
+        let (git, repos, busy, use_helper, github_hosts, gh_hosts, selected) = {
             let s = Self::state(cx).read(cx);
             let Some(git) = s.git.clone() else { return };
             let use_helper = s.settings.use_external_credential_helper;
@@ -1259,6 +1265,7 @@ impl Dispatcher {
                         Self::fetch_options(s, r.id),
                         // `1102-repository-credential-helper`
                         Self::uses_credential_helper(s, r.id),
+                        s.flags.bool(crate::flags::ids::GH_REPOSITORY_AUTH) && r.use_gh,
                         // `527-multiple-accounts`
                         r.account.clone().filter(|_| s.multiple_accounts()),
                     )
@@ -1267,12 +1274,20 @@ impl Dispatcher {
             let github_hosts: Vec<String> = std::iter::once("github.com".to_string())
                 .chain(s.accounts.iter().map(|a| a.host()))
                 .collect();
+            // Use the same Enterprise hosts as single-repository Git operations.
+            // The external credential helper still depends on signed-in accounts.
+            let gh_hosts: std::collections::HashSet<_> = github_hosts
+                .iter()
+                .cloned()
+                .chain(s.repository_github_hosts())
+                .collect();
             (
                 git,
                 repos,
                 busy,
                 use_helper,
                 github_hosts,
+                gh_hosts,
                 s.visible_repositories(),
             )
         };
@@ -1301,7 +1316,7 @@ impl Dispatcher {
                 let mut summary = PullAllSummary::default();
                 // `288-dead-remote-indicator`: (id, fetch error or `None`)
                 let mut outcomes = Vec::new();
-                for (id, name, path, options, own_helper, login) in repos {
+                for (id, name, path, options, own_helper, use_gh, login) in repos {
                     let Ok(info) = corvene_git::open_repository(&path) else {
                         continue;
                     };
@@ -1320,7 +1335,15 @@ impl Dispatcher {
                         own_helper || (use_helper && !github_hosts.contains(&host)),
                     );
                     let own_askpass = askpass.as_ref().and_then(|a| {
-                        if own_helper {
+                        if use_gh
+                            && gh_hosts.contains(&host)
+                            && crate::gh_repositories::supports_gh_url(&remote.url, &host)
+                        {
+                            Some(
+                                a.clone()
+                                    .with_gh(host.clone(), crate::gh_repositories::program()),
+                            )
+                        } else if own_helper {
                             Some(without_accounts_of(a, &accounts, &host))
                         } else {
                             login
@@ -3262,6 +3285,7 @@ fn without_accounts_of(askpass: &AskpassEnv, accounts: &[String], host: &str) ->
         program: askpass.program.clone(),
         logins: logins.join(";"),
         gh_cli: askpass.gh_cli,
+        gh_helper: askpass.gh_helper.clone(),
         no_ui: askpass.no_ui,
     }
 }
@@ -3295,6 +3319,7 @@ fn with_account_of(
         program: askpass.program.clone(),
         logins: logins.join(";"),
         gh_cli: askpass.gh_cli,
+        gh_helper: askpass.gh_helper.clone(),
         no_ui: askpass.no_ui,
     }
 }
@@ -3360,6 +3385,7 @@ mod tests {
             program: "/x".into(),
             logins: "github.com=octocat;ghe.corp=me;github.com=saved".into(),
             gh_cli: false,
+            gh_helper: None,
             no_ui: false,
         };
         let accounts = ["github.com=octocat".to_string(), "ghe.corp=me".to_string()];
@@ -3373,6 +3399,7 @@ mod tests {
             program: "/x".into(),
             logins: "github.com=me;ghe.corp=work".into(),
             gh_cli: false,
+            gh_helper: None,
             no_ui: false,
         };
         let accounts = [

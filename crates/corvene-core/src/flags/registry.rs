@@ -3176,6 +3176,19 @@ registry! {
         code: &["crates/corvene-core/src/gh_repositories.rs", "crates/corvene-core/src/remote.rs", "crates/corvene-platform/src/gh_cli.rs"],
     },
 
+    GH_REPOSITORY_AUTH = 358 "gh-repository-auth" {
+        title: "Use GitHub CLI per repository",
+        summary: "Choose Use GitHub CLI (gh) when cloning or in a repository’s menu to use gh for Git \
+                  operations in that repository.",
+        ghd_behaviour: "Git operations use the app account or the configured Git credential helper.",
+        nature: Nature::Feature,
+        kind: Kind::Bool,
+        corvene: ON, ghd: OFF, familiar: OFF, max: ON,
+        restart: false, visible: true, availability: available,
+        upstream: &[],
+        code: &["crates/corvene-core/src/remote.rs", "crates/corvene-ui/src/dialogs/clone_repository.rs", "crates/corvene-git/src/remote_ops.rs"],
+    },
+
     // ---- 400 Window & menus ----
 
     /// Help › Show Release Notes.

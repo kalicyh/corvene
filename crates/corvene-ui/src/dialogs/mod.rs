@@ -713,14 +713,14 @@ impl DialogHost {
                 url,
                 path,
                 default_branch,
-                depth,
+                options,
             } => cx
                 .new(|_| {
                     confirm_sensitive_clone::ConfirmSensitiveCloneDialog::new(
                         url.clone(),
                         path.clone(),
                         default_branch.clone(),
-                        *depth,
+                        *options,
                     )
                 })
                 .into(),

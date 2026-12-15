@@ -2093,7 +2093,7 @@ fn open_dev_popup(popup: &str, cx: &mut App) {
                     .join(".config")
                     .join("nvim"),
                 default_branch: None,
-                depth: None,
+                options: Default::default(),
             },
             cx,
         ),
