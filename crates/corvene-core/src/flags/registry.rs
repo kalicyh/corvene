@@ -3163,6 +3163,19 @@ registry! {
         code: &["crates/corvene-core/src/stacked_prs.rs", "crates/corvene-ui/src/dialogs/create_stacked_pull_requests.rs", "crates/corvene-github/src/api.rs"],
     },
 
+    GH_CLONE_LIST = 357 "gh-clone-list" {
+        title: "Include GitHub CLI repositories",
+        summary: "Combine repositories visible to the active gh account on this host with the \
+                  signed-in account’s clone list. The accounts can have different access.",
+        ghd_behaviour: "Only repositories visible to the selected account are listed.",
+        nature: Nature::Feature,
+        kind: Kind::Bool,
+        corvene: OFF, ghd: OFF, familiar: OFF, max: OFF,
+        restart: false, visible: true, availability: available,
+        upstream: &[],
+        code: &["crates/corvene-core/src/gh_repositories.rs", "crates/corvene-core/src/remote.rs", "crates/corvene-platform/src/gh_cli.rs"],
+    },
+
     // ---- 400 Window & menus ----
 
     /// Help › Show Release Notes.

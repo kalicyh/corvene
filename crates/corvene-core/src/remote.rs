@@ -3096,6 +3096,7 @@ impl Dispatcher {
 
     /// Clone dialog: fetch the account's repositories (`ApiRepositoriesStore.loadRepositories`).
     pub fn load_api_repositories(account: Account, cx: &mut dyn Host) {
+        Self::load_gh_list(account.clone(), cx);
         // per account (`Account::key`): an endpoint can have several
         // (`527-multiple-accounts`)
         let key = account.key();
@@ -3118,7 +3119,7 @@ impl Dispatcher {
                             .get(&format!("api-repositories:{}", account.endpoint)),
                     })
             {
-                s.api_repositories.insert(key.clone(), cached);
+                s.set_api_repositories(key.clone(), cached);
             }
             s.api_repositories_loading.insert(key.clone());
             cx.notify();
@@ -3155,7 +3156,7 @@ impl Dispatcher {
                             {
                                 warn!(%err, "could not cache the repository list");
                             }
-                            s.api_repositories.insert(key.clone(), repos);
+                            s.set_api_repositories(key.clone(), repos);
                         }
                         Err(err) => warn!(%err, "could not load repositories"),
                     }

@@ -795,6 +795,7 @@ impl PreferencesDialog {
                     })
                     .into_any_element()
             })
+            .child(self.github_cli_section(cx))
             .children(
                 corvene_core::HostKind::OTHERS
                     .into_iter()

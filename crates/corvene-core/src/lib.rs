@@ -55,6 +55,7 @@ pub mod fork_checkout;
 pub mod forks;
 pub mod front_door;
 pub mod gh_cli_account;
+pub mod gh_repositories;
 pub mod ghd_import;
 pub mod git_config_import;
 pub mod git_store;

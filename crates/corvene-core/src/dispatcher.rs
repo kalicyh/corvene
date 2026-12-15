@@ -252,6 +252,7 @@ impl Dispatcher {
             enterprise_oauth_apps,
             avatars: std::collections::HashMap::new(),
             markdown_images: std::collections::HashMap::new(),
+            gh_repositories: Default::default(),
             api_repositories: std::collections::HashMap::new(),
             api_repositories_loading: std::collections::HashSet::new(),
             pull_requests: std::collections::HashMap::new(),
@@ -8545,6 +8546,7 @@ impl Dispatcher {
     /// Repositories that used it keep its login, so they use it again
     /// after signing back in, and the endpoint's first account meanwhile.
     pub fn sign_out_account(endpoint: String, login: String, cx: &mut dyn Host) {
+        Self::clear_gh_lists(cx);
         if let Some(account) = Self::state(cx)
             .read(cx)
             .account_with_login(&endpoint, &login)

@@ -131,4 +131,14 @@ impl PreferencesDialog {
             })
             .child(self.flag_control(ids::SUGGEST_VERSION_TAG, cx))
     }
+
+    pub(super) fn github_cli_section(&self, cx: &Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .mt(SPACING())
+            .child(section_heading("GitHub CLI", cx))
+            .child(self.flag_control(ids::GH_CLI_ACCOUNT, cx))
+            .child(self.flag_control(ids::GH_CLONE_LIST, cx))
+    }
 }

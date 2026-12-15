@@ -564,6 +564,14 @@ fn row_menu(repo: &GitHubRepository, position: Point<Pixels>, window: &mut Windo
     crate::native_menu::show_context_menu(items, position, window, cx);
 }
 
+pub fn cli_list_notice(account: &Account, cx: &App) -> Option<Stateful<Div>> {
+    let state = corvene_core::AppState::global(cx).read(cx);
+    state.gh_list_failed(&account.key()).then(|| {
+        div().id("gh-list-notice").role(Role::Alert).text_size(FONT_SIZE_SM()).text_color(cx.ghd().text_secondary)
+            .child(crate::tr("Could not load GitHub CLI repositories. Check that gh is installed and signed in, then refresh."))
+    })
+}
+
 /// `renderPostFilter`: the refresh button beside the filter box, dimmed
 /// and inert while the list loads.
 pub fn refresh_button(

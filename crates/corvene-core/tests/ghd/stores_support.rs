@@ -92,6 +92,7 @@ pub fn app_state() -> TestAppState {
         proxy: Default::default(),
         enterprise_oauth_apps: HashMap::new(),
         avatars: HashMap::new(),
+        gh_repositories: Default::default(),
         api_repositories: HashMap::new(),
         api_repositories_loading: HashSet::new(),
         issues: HashMap::new(),

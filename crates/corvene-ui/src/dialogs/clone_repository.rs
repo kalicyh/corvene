@@ -379,8 +379,8 @@ impl CloneRepositoryDialog {
         };
         let loaded = {
             let s = self.state.read(cx);
-            s.api_repositories.contains_key(&account.key())
-                || s.api_repositories_loading.contains(&account.key())
+            (s.api_repositories.contains_key(&account.key()) && !s.needs_gh_list(&account.key()))
+                || s.clone_list_loading(&account.key())
         };
         if !loaded {
             Dispatcher::load_api_repositories(account, cx);
@@ -767,7 +767,7 @@ impl CloneRepositoryDialog {
             return;
         };
         let query = self.filter.read(cx).value().to_string();
-        let rows = match self.state.read(cx).api_repositories.get(&account.key()) {
+        let rows = match self.state.read(cx).clone_list(&account.key()) {
             Some(repos) => group_rows(
                 &crate::cloneable_repositories::visible_repositories(repos, &account, cx),
                 &account.login,
@@ -1023,9 +1023,9 @@ impl CloneRepositoryDialog {
         };
         let (loading, loaded, rows) = {
             let s = self.state.read(cx);
-            let repos = s.api_repositories.get(&account.key());
+            let repos = s.clone_list(&account.key());
             (
-                s.api_repositories_loading.contains(&account.key()),
+                s.clone_list_loading(&account.key()),
                 repos.is_some(),
                 repos
                     .map(|r| {
@@ -1044,8 +1044,7 @@ impl CloneRepositoryDialog {
         let owner_picker = self
             .state
             .read(cx)
-            .api_repositories
-            .get(&account.key())
+            .clone_list(&account.key())
             .and_then(|repos| {
                 crate::cloneable_repositories::owner_picker("clone-owner", &account, repos, cx)
             });
@@ -1162,6 +1161,7 @@ impl CloneRepositoryDialog {
                     .children(owner_picker)
                     .child(refresh_button("clone-refresh", &account, loading, cx)),
             )
+            .children(crate::cloneable_repositories::cli_list_notice(&account, cx))
             .child(
                 div()
                     .h(LIST_HEIGHT())

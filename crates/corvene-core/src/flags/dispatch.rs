@@ -244,6 +244,11 @@ impl Dispatcher {
         if now.bool(ids::FRONT_DOOR_CREDENTIALS) != previous.bool(ids::FRONT_DOOR_CREDENTIALS) {
             Self::sync_front_door_credentials(cx);
         }
+        if now.bool(ids::GH_CLONE_LIST) != previous.bool(ids::GH_CLONE_LIST)
+            || now.bool(ids::GH_CLI_ACCOUNT) != previous.bool(ids::GH_CLI_ACCOUNT)
+        {
+            Self::clear_gh_lists(cx);
+        }
         if now.bool(ids::GH_CLI_ACCOUNT) != previous.bool(ids::GH_CLI_ACCOUNT) {
             Self::sync_gh_cli_account(cx);
         }
