@@ -490,9 +490,9 @@ pub fn is_auth_required(err: &ureq::Error) -> bool {
 // ureq
 // ---------------------------------------------------------------------------
 
-/// The public profile and its picture must both accept private CAs trusted
-/// by macOS. Keep other requests on their existing TLS policy.
-pub fn avatar_tls_config() -> ureq::tls::TlsConfig {
+/// Use macOS trust settings for self-hosted services and their avatars.
+/// Other platforms keep the default verifier.
+pub fn system_tls_config() -> ureq::tls::TlsConfig {
     let tls = ureq::tls::TlsConfig::builder();
     #[cfg(target_os = "macos")]
     let tls = tls.root_certs(ureq::tls::RootCerts::PlatformVerifier);

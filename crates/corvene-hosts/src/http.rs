@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use corvene_models::HostEndpoint;
+use corvene_models::{HostEndpoint, HostKind};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tracing::debug;
@@ -173,8 +173,14 @@ pub struct Http {
 
 impl Http {
     pub fn new(endpoint: HostEndpoint, auth: Auth) -> Self {
+        // Gitea profiles, authenticated REST calls and OAuth share the same server.
+        let tls = match endpoint.kind {
+            HostKind::Gitea => corvene_platform::proxy::system_tls_config(),
+            _ => ureq::tls::TlsConfig::default(),
+        };
         let agent = corvene_platform::proxy::agent(
             ureq::Agent::config_builder()
+                .tls_config(tls)
                 // the system proxy, PAC scripts and saved proxy credentials
                 // (`corvene_platform::proxy`)
                 .middleware(corvene_platform::proxy::per_request)
@@ -215,23 +221,11 @@ impl Http {
 
     /// `GET path` → the decoded body and the response headers.
     pub fn get<T: DeserializeOwned>(&self, path: &str) -> Result<(T, Headers)> {
-        self.get_with_tls(path, None)
-    }
-
-    pub(crate) fn get_with_tls<T: DeserializeOwned>(
-        &self,
-        path: &str,
-        tls: Option<ureq::tls::TlsConfig>,
-    ) -> Result<(T, Headers)> {
         let url = self.endpoint.api(path);
         debug!(%url, "GET");
         let request = self
             .authorized(self.agent.get(&url))
             .header("Accept", "application/json");
-        let request = match tls {
-            Some(tls) => request.config().tls_config(tls).build(),
-            None => request,
-        };
         let mut response = request.call()?;
         if !response.status().is_success() {
             return Err(self.error(&url, response));
@@ -353,6 +347,31 @@ impl Http {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gitea_uses_the_same_verifier_for_profiles_sign_in_and_oauth() {
+        use ureq::tls::RootCerts;
+
+        let host = HostEndpoint::parse(HostKind::Gitea, "https://git.example.test", false).unwrap();
+        for auth in [
+            Auth::Anonymous,
+            Auth::Token("test".into()),
+            Auth::Bearer("test".into()),
+        ] {
+            let http = Http::new(host.clone(), auth);
+            let tls = http.agent.config().tls_config();
+            assert!(!tls.disable_verification());
+            #[cfg(target_os = "macos")]
+            assert!(matches!(tls.root_certs(), RootCerts::PlatformVerifier));
+            #[cfg(not(target_os = "macos"))]
+            assert!(matches!(tls.root_certs(), RootCerts::WebPki));
+        }
+        let other = Http::new(HostEndpoint::public(HostKind::GitLab), Auth::Anonymous);
+        assert!(matches!(
+            other.agent.config().tls_config().root_certs(),
+            RootCerts::WebPki
+        ));
+    }
 
     #[test]
     fn base64_matches_rfc_4648() {

@@ -39,10 +39,7 @@ impl Gitea {
 
     /// Public profile for an identity from a Git remote include.
     pub fn profile_avatar(&self, login: &str) -> Result<Option<String>> {
-        let (user, _): (ApiUser, _) = self.http.get_with_tls(
-            &format!("users/{}", encode(login)),
-            Some(corvene_platform::proxy::avatar_tls_config()),
-        )?;
+        let (user, _): (ApiUser, _) = self.http.get(&format!("users/{}", encode(login)))?;
         Ok(user.avatar_url.filter(|url| url.starts_with("https://")))
     }
 

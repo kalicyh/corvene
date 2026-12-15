@@ -133,7 +133,7 @@ pub fn download(url: &str) -> Result<Vec<u8>> {
 }
 
 pub fn download_avatar(url: &str) -> Result<Vec<u8>> {
-    download_with_tls(url, corvene_platform::proxy::avatar_tls_config())
+    download_with_tls(url, corvene_platform::proxy::system_tls_config())
 }
 
 fn download_with_tls(url: &str, tls: ureq::tls::TlsConfig) -> Result<Vec<u8>> {
