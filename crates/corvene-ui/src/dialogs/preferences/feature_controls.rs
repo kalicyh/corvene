@@ -129,5 +129,6 @@ impl PreferencesDialog {
             .when(self.flag_enabled(ids::CUSTOM_REPOSITORY_GROUPS, cx), |d| {
                 d.child(self.flag_control(ids::MANAGE_REPOSITORY_GROUPS, cx))
             })
+            .child(self.flag_control(ids::SUGGEST_VERSION_TAG, cx))
     }
 }

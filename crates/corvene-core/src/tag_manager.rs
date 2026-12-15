@@ -44,6 +44,36 @@ impl TagsViewState {
     }
 }
 
+/// The highest local three-part release determines both the prefix and the next patch.
+/// Ignore release candidates, build suffixes and tags from other naming schemes.
+pub fn next_version_tag<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<String> {
+    let mut latest = None;
+    for name in names {
+        let (prefix, version) = match name.strip_prefix('v') {
+            Some(version) => ("v", version),
+            None => ("", name),
+        };
+        let mut parts = version.split('.');
+        let mut number = || {
+            let part = parts.next()?;
+            part.bytes()
+                .all(|b| b.is_ascii_digit())
+                .then(|| part.parse::<u64>().ok())
+                .flatten()
+        };
+        if let (Some(major), Some(minor), Some(patch)) = (number(), number(), number())
+            && parts.next().is_none()
+        {
+            let version = (major, minor, patch);
+            if latest.is_none_or(|(previous, _)| version > previous) {
+                latest = Some((version, prefix));
+            }
+        }
+    }
+    let ((major, minor, patch), prefix) = latest?;
+    Some(format!("{prefix}{major}.{minor}.{}", patch.checked_add(1)?))
+}
+
 /// The tags `query` matches (name, annotation or commit summary, ignoring
 /// case), as indexes into `tags`.
 pub fn filter_tags(tags: &[TagInfo], query: &str) -> Vec<usize> {
@@ -281,6 +311,25 @@ mod tests {
             message: message.into(),
             summary: summary.into(),
         }
+    }
+
+    #[test]
+    fn suggests_patch_of_highest_local_release() {
+        assert_eq!(next_version_tag([]), None);
+        assert_eq!(
+            next_version_tag(["nightly", "V1.0.0", "v1.0", "1.0.+1", "1.0.0.0"]),
+            None
+        );
+        assert_eq!(next_version_tag(["1.3.2"]).as_deref(), Some("1.3.3"));
+        assert_eq!(
+            next_version_tag(["v1.10.3", "v1.9.9", "v2.0.0-rc.2", "2.0.0+4"]).as_deref(),
+            Some("v1.10.4")
+        );
+        assert_eq!(
+            next_version_tag(["v1.10.3", "2.0.0"]).as_deref(),
+            Some("2.0.1")
+        );
+        assert_eq!(next_version_tag(["v1.2.18446744073709551615"]), None);
     }
 
     #[test]

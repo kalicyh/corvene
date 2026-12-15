@@ -320,6 +320,8 @@ pub struct CreateTagDialog {
     repo: u64,
     sha: String,
     name: Entity<InputState>,
+    suggestion: Option<String>,
+    local_tags: Vec<String>,
     /// Flag `823`: the annotated tag's message.
     message: Entity<TextareaState>,
 }
@@ -335,6 +337,31 @@ impl CreateTagDialog {
         let handle = name.read(cx).focus_handle(cx);
         window.focus(&handle, cx);
         let message = cx.new(|cx| TextareaState::new(window, cx).rows(4));
+        let state = AppState::global(cx);
+        let s = state.read(cx);
+        if s.flags.bool(corvene_core::flags::ids::SUGGEST_VERSION_TAG)
+            && let Some(info) = s.repo_states.get(&repo).and_then(|r| r.info.as_ref())
+        {
+            let workdir = info.workdir.clone();
+            cx.spawn(async move |this, cx| {
+                let (tags, suggestion) = cx
+                    .background_spawn(async move {
+                        let tags = corvene_git::tag_names(&workdir).unwrap_or_default();
+                        let suggestion = corvene_core::tag_manager::next_version_tag(
+                            tags.iter().map(String::as_str),
+                        );
+                        (tags, suggestion)
+                    })
+                    .await;
+                this.update(cx, |d, cx| {
+                    d.local_tags = tags;
+                    d.suggestion = suggestion;
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+        }
         // ⏎ in Name submits the form, as GHD's `<form onSubmit>`; `824`: ⌘⏎
         // submits from the Message field too
         let cmd_enter = |cx: &App| {
@@ -366,6 +393,8 @@ impl CreateTagDialog {
             sha,
             name,
             message,
+            suggestion: None,
+            local_tags: Vec::new(),
         }
     }
 
@@ -373,9 +402,19 @@ impl CreateTagDialog {
     fn name_and_error(&self, cx: &App) -> (String, Option<String>) {
         // GHD `RefNameTextBox` hands on `sanitizedRefName` of the input
         let name = crate::dialogs::branch_dialogs::sanitize_ref_name(&self.name.read(cx).value());
-        let error = (name.len() > MAX_TAG_NAME_LENGTH).then(|| {
-            format!("The tag name cannot be longer than {MAX_TAG_NAME_LENGTH} characters")
-        });
+        let error = if name.len() > MAX_TAG_NAME_LENGTH {
+            Some(crate::tr_format!(
+                "The tag name cannot be longer than {MAX_TAG_NAME_LENGTH} characters",
+                "标签名称不能超过 {MAX_TAG_NAME_LENGTH} 个字符"
+            ))
+        } else if self.local_tags.contains(&name) {
+            Some(crate::tr_format!(
+                "A tag named {name} already exists.",
+                "名为 {name} 的标签已存在。"
+            ))
+        } else {
+            None
+        };
         (name, error)
     }
 
@@ -444,6 +483,60 @@ impl Render for CreateTagDialog {
                 "created",
                 cx,
             ))
+            .when_some(self.suggestion.clone(), |d, tag| {
+                let input = self.name.clone();
+                d.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(SPACING())
+                        .child(
+                            div()
+                                .text_color(t.text_secondary)
+                                .child(crate::tr("Suggested version")),
+                        )
+                        .child(
+                            crate::widgets::link_button("suggested-version-tag", tag.clone(), cx)
+                                .on_click(move |_, window, cx| {
+                                    input.update(cx, |input, cx| {
+                                        input.set_value(tag.clone(), window, cx)
+                                    });
+                                    window.focus(&input.read(cx).focus_handle(cx), cx);
+                                }),
+                        ),
+                )
+            })
+            .when(!self.local_tags.is_empty(), |d| {
+                let recent = |query: &str| {
+                    self.local_tags
+                        .iter()
+                        .rev()
+                        .filter(|tag| tag.contains(query))
+                        .take(3)
+                        .collect::<Vec<_>>()
+                };
+                let mut tags = recent(&name);
+                if tags.is_empty() {
+                    tags = recent("");
+                }
+                d.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap(SPACING_HALF())
+                        .child(
+                            div()
+                                .text_color(t.text_secondary)
+                                .child(crate::tr("Previous tags")),
+                        )
+                        .children(
+                            tags.into_iter()
+                                .rev()
+                                .map(|tag| crate::widgets::code_ref(tag.clone(), cx)),
+                        ),
+                )
+            })
             .when(with_message, |d| {
                 d.child(
                     div()

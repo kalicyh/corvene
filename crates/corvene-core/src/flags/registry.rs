@@ -8715,6 +8715,19 @@ registry! {
         code: &["crates/corvene-core/src/merge_folds.rs", "crates/corvene-ui/src/history.rs"],
     },
 
+    SUGGEST_VERSION_TAG = 1228 "suggest-version-tag" {
+        title: "Suggest the next version tag",
+        summary: "Create a Tag offers the next patch version based on the highest local x.y.z or \
+                  vx.y.z tag. Select it to fill in the name.",
+        ghd_behaviour: "The tag name is entered by hand.",
+        nature: Nature::Feature,
+        kind: Kind::Bool,
+        corvene: ON, ghd: OFF, familiar: OFF, max: ON,
+        restart: false, visible: true, availability: available,
+        upstream: &[],
+        code: &["crates/corvene-core/src/tag_manager.rs", "crates/corvene-ui/src/dialogs/history_dialogs.rs"],
+    },
+
     // ---- 1300 Changes & diffs (overflow) ----
 
     /// A Conventional Commits type menu next to the commit summary.
