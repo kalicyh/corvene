@@ -127,10 +127,19 @@ impl OAuthApp {
 
 pub const USER_AGENT: &str = concat!("Corvene/", env!("CARGO_PKG_VERSION"));
 
-/// Plain GET of a small binary resource (avatars); 5 s per phase, no auth.
+/// Plain GET of a small binary resource, no auth.
 pub fn download(url: &str) -> Result<Vec<u8>> {
+    download_with_tls(url, ureq::tls::TlsConfig::default())
+}
+
+pub fn download_avatar(url: &str) -> Result<Vec<u8>> {
+    download_with_tls(url, corvene_platform::proxy::avatar_tls_config())
+}
+
+fn download_with_tls(url: &str, tls: ureq::tls::TlsConfig) -> Result<Vec<u8>> {
     let agent = corvene_platform::proxy::agent(
         ureq::Agent::config_builder()
+            .tls_config(tls)
             // the system proxy, PAC scripts and saved proxy credentials
             // (`corvene_platform::proxy`)
             .middleware(corvene_platform::proxy::per_request)

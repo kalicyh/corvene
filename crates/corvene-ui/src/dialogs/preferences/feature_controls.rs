@@ -418,18 +418,23 @@ impl PreferencesDialog {
         self.picture_error = None;
         cx.notify();
         cx.spawn(async move |this, cx| {
-            let url = cx
+            let picture = cx
                 .background_executor()
                 .spawn(async move { corvene_core::avatars::gitea_picture(&host, &login) })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.picture_pending = None;
-                if let Some(url) = url {
-                    Dispatcher::request_avatar_url(&url, cx);
-                    this.draft.identity_avatars.insert(key, url);
-                } else {
-                    this.picture_error =
-                        Some(crate::tr("Could not load the Gitea profile picture.").to_owned());
+                match picture {
+                    Ok((url, path)) => {
+                        Dispatcher::preview_identity_picture(&key, &url, path, cx);
+                        this.draft.identity_avatars.insert(key, url);
+                    }
+                    Err(err) => {
+                        this.picture_error = Some(format!(
+                            "{} {err}",
+                            crate::tr("Could not load the Gitea profile picture.")
+                        ));
+                    }
                 }
                 cx.notify();
             });

@@ -215,11 +215,23 @@ impl Http {
 
     /// `GET path` → the decoded body and the response headers.
     pub fn get<T: DeserializeOwned>(&self, path: &str) -> Result<(T, Headers)> {
+        self.get_with_tls(path, None)
+    }
+
+    pub(crate) fn get_with_tls<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        tls: Option<ureq::tls::TlsConfig>,
+    ) -> Result<(T, Headers)> {
         let url = self.endpoint.api(path);
         debug!(%url, "GET");
         let request = self
             .authorized(self.agent.get(&url))
             .header("Accept", "application/json");
+        let request = match tls {
+            Some(tls) => request.config().tls_config(tls).build(),
+            None => request,
+        };
         let mut response = request.call()?;
         if !response.status().is_success() {
             return Err(self.error(&url, response));

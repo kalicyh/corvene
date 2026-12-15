@@ -110,15 +110,26 @@ pub fn local_picture(url: &str) -> Option<PathBuf> {
 }
 
 /// Fetch the public Gitea profile using the existing host client and no app credentials.
-pub fn gitea_picture(host: &str, login: &str) -> Option<String> {
+fn gitea_picture_url(host: &str, login: &str) -> Result<String, String> {
     if !host.starts_with("gitea.") || login.is_empty() {
-        return None;
+        return Err(crate::i18n::tr("Missing Gitea host or username.").to_owned());
     }
-    let endpoint = HostEndpoint::parse(HostKind::Gitea, host, false).ok()?;
+    let endpoint = HostEndpoint::parse(HostKind::Gitea, host, false).map_err(|e| e.to_string())?;
     corvene_hosts::gitea::Gitea::new(endpoint, "")
         .profile_avatar(login)
-        .ok()
-        .flatten()
+        .map_err(|err| match err.status() {
+            Some(status) => format!("{host} (HTTP {status}) {err}"),
+            None => format!("{host} · {err}"),
+        })?
+        .ok_or_else(|| crate::i18n::tr("The Gitea profile has no HTTPS avatar URL.").to_owned())
+}
+
+/// A manual selection should only replace the previous picture once both
+/// the profile and its actual image have loaded.
+pub fn gitea_picture(host: &str, login: &str) -> Result<(String, PathBuf), String> {
+    let url = gitea_picture_url(host, login)?;
+    let path = fetch_image(&url)?;
+    Ok((url, path))
 }
 
 impl AppState {
@@ -232,7 +243,10 @@ impl Dispatcher {
                     move || {
                         jobs.into_iter()
                             .map(|(key, host, login, cache_key)| {
-                                (key, cache_key, gitea_picture(&host, &login))
+                                let url = gitea_picture_url(&host, &login)
+                                    .inspect_err(|err| debug!(%err, "Gitea profile lookup failed"))
+                                    .ok();
+                                (key, cache_key, url)
                             })
                             .collect::<Vec<_>>()
                     },
@@ -281,7 +295,10 @@ impl Dispatcher {
                 }
                 let selected = urls.get(email);
                 if entry.custom || selected.is_some() {
-                    return entry.custom && selected.is_some() && entry.source.as_ref() == selected;
+                    return entry.custom
+                        && selected.is_some()
+                        && entry.source.as_ref() == selected
+                        && (entry.loading || entry.path.is_some());
                 }
                 true
             });
@@ -372,26 +389,30 @@ fn cache_file(url: &str) -> PathBuf {
         .join(format!("{hash:016x}"))
 }
 
+fn fetch_image(url: &str) -> Result<PathBuf, String> {
+    let file = cache_file(url);
+    if file.is_file() && imagesize::size(&file).is_ok() {
+        return Ok(file);
+    }
+    let bytes = corvene_github::download_avatar(url).map_err(|err| err.to_string())?;
+    // Some hosts return a sign-in page with HTTP 200.
+    imagesize::blob_size(&bytes)
+        .map_err(|_| crate::i18n::tr("The server did not return an image."))?;
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).map_err(|err| err.to_string())?;
+    }
+    std::fs::write(&file, bytes).map_err(|err| err.to_string())?;
+    Ok(file)
+}
+
 /// Download the first candidate that answers; cached files win.
 fn fetch(candidates: Vec<String>) -> Option<PathBuf> {
     for url in candidates {
         if url.starts_with("file://") {
             return local_picture(&url).filter(|path| path.is_file());
         }
-        let file = cache_file(&url);
-        if file.is_file() {
-            return Some(file);
-        }
-        match corvene_github::download(&url) {
-            Ok(bytes) if !bytes.is_empty() => {
-                if let Some(dir) = file.parent() {
-                    let _ = std::fs::create_dir_all(dir);
-                }
-                if std::fs::write(&file, bytes).is_ok() {
-                    return Some(file);
-                }
-            }
-            Ok(_) => {}
+        match fetch_image(&url) {
+            Ok(file) => return Some(file),
             Err(err) => debug!(%url, %err, "avatar download failed"),
         }
     }
@@ -399,6 +420,27 @@ fn fetch(candidates: Vec<String>) -> Option<PathBuf> {
 }
 
 impl Dispatcher {
+    pub fn preview_identity_picture(email: &str, url: &str, path: PathBuf, cx: &mut dyn Host) {
+        Self::state(cx).update(cx, |s, cx| {
+            let entry = AvatarEntry {
+                path: Some(path),
+                source: Some(url.to_owned()),
+                ..Default::default()
+            };
+            s.avatars.insert(format!("url:{url}"), entry.clone());
+            if s.flags.bool(ids::GIT_IDENTITY_AVATARS) && s.identity_avatar(email) == Some(url) {
+                s.avatars.insert(
+                    email.to_owned(),
+                    AvatarEntry {
+                        custom: true,
+                        ..entry
+                    },
+                );
+            }
+            cx.notify();
+        });
+    }
+
     fn request_avatar(key: String, candidates: Vec<String>, cx: &mut dyn Host) {
         let source = candidates.first().cloned();
         let started = Self::state(cx).update(cx, |s, cx| {

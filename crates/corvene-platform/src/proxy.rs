@@ -490,6 +490,15 @@ pub fn is_auth_required(err: &ureq::Error) -> bool {
 // ureq
 // ---------------------------------------------------------------------------
 
+/// The public profile and its picture must both accept private CAs trusted
+/// by macOS. Keep other requests on their existing TLS policy.
+pub fn avatar_tls_config() -> ureq::tls::TlsConfig {
+    let tls = ureq::tls::TlsConfig::builder();
+    #[cfg(target_os = "macos")]
+    let tls = tls.root_certs(ureq::tls::RootCerts::PlatformVerifier);
+    tls.build()
+}
+
 /// An agent for `config`, which must carry [`per_request`] as middleware:
 /// the CONNECT step sends the saved proxy credentials.
 pub fn agent(config: ureq::config::Config) -> ureq::Agent {
