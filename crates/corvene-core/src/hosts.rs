@@ -664,6 +664,7 @@ impl Dispatcher {
             );
         }
         info!(login = %account.login, host = %account.keychain_host(), "signed in to a host");
+        let gitea = account.kind() == HostKind::Gitea;
         Self::state(cx).update(cx, |s, cx| {
             let store = s.store.clone();
             let accounts = &mut s.hosts.accounts;
@@ -679,6 +680,10 @@ impl Dispatcher {
         });
         Self::close_popups_where(|p| matches!(p, Popup::SignInHost { .. }), cx);
         Self::request_host_avatars(cx);
+        if gitea {
+            // Matching Git identities can use the returned avatar without a public lookup.
+            Self::load_identity_rules(cx);
+        }
         // repositories on that host get their pull requests now
         if let Some(id) = Self::state(cx).read(cx).selected {
             Self::hosted_repository_changed(id, cx);
@@ -717,6 +722,9 @@ impl Dispatcher {
                 }
             }
             info!(login = %account.login, %host, "signed out of a host");
+            if account.kind() == HostKind::Gitea {
+                Self::load_identity_rules(cx);
+            }
         }
     }
 
