@@ -3701,6 +3701,19 @@ registry! {
         code: &["crates/corvene-platform/src/desktop_entry.rs", "crates/corvene-core/src/dispatcher.rs"],
     },
 
+    FAVORITES_SIDEBAR = 435 "favorites-sidebar" {
+        title: "Favorites sidebar",
+        summary: "Keep favorite repositories in a separate view of the left sidebar. Add a favorite \
+                  from the repository menu or switch views from the View menu.",
+        ghd_behaviour: "All repositories appear in the repository list.",
+        nature: Nature::Feature,
+        kind: Kind::Bool,
+        corvene: ON, ghd: OFF, familiar: OFF, max: ON,
+        restart: false, visible: true, availability: available,
+        upstream: &[],
+        code: &["crates/corvene-ui/src/workspace.rs", "crates/corvene-ui/src/repository_list.rs"],
+    },
+
     // ---- 500 Settings & updates ----
 
     /// Settings › Advanced › Save crash reports locally.
@@ -8212,6 +8225,32 @@ registry! {
         restart: false, visible: true, availability: available,
         upstream: &[Upstream::issue(23002)],
         code: &["crates/corvene-core/src/dispatcher.rs", "crates/corvene-ui/src/dialogs/confirm_sensitive_clone.rs"],
+    },
+
+    REPOSITORY_GROUP_FAVORITES = 1124 "repository-group-favorites" {
+        title: "Favorite repository groups",
+        summary: "Add a whole group to Favorites with Shift-click. Its membership updates \
+                  automatically. The group menu can also add just the current repositories.",
+        ghd_behaviour: "Groups cannot be added to Favorites.",
+        nature: Nature::Feature,
+        kind: Kind::Bool,
+        corvene: ON, ghd: OFF, familiar: OFF, max: ON,
+        restart: false, visible: true, availability: available,
+        upstream: &[],
+        code: &["crates/corvene-ui/src/repository_list.rs", "crates/corvene-core/src/repository_groups.rs"],
+    },
+
+    MANAGE_REPOSITORY_GROUPS = 1125 "manage-repository-groups" {
+        title: "Manage repository groups",
+        summary: "Create empty groups, rename or delete a group, or turn a section into a custom group \
+                  with Command-click or Ctrl-click. Requires custom repository groups.",
+        ghd_behaviour: "Repository groups are based on owners and hosts.",
+        nature: Nature::Feature,
+        kind: Kind::Bool,
+        corvene: ON, ghd: OFF, familiar: OFF, max: ON,
+        restart: false, visible: true, availability: available,
+        upstream: &[],
+        code: &["crates/corvene-ui/src/dialogs/move_repository_to_group.rs", "crates/corvene-core/src/repository_groups.rs"],
     },
 
     // ---- 1200 History & branches (overflow) ----

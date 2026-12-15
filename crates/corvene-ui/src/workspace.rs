@@ -80,6 +80,7 @@ pub struct Workspace {
     browse_files: Entity<crate::browse_files::BrowseFilesView>,
     /// `431-repository-sidebar`: the pinned list and its column's split.
     pinned_repositories: Entity<RepositoryFoldout>,
+    favorites: Entity<RepositoryFoldout>,
     repository_column: Entity<ResizableState>,
     /// The compact (phone) layout, see `theme::compact`: the sidebar above
     /// the content instead of beside it, this tall.
@@ -297,6 +298,7 @@ impl Workspace {
         )
         .detach();
         let pinned_repositories = cx.new(|cx| RepositoryFoldout::new(state.clone(), window, cx));
+        let favorites = cx.new(|cx| RepositoryFoldout::favorites(state.clone(), window, cx));
         let changes = cx.new(|cx| ChangesSidebar::new(state.clone(), window, cx));
         let history = cx.new(|cx| HistorySidebar::new(state.clone(), window, cx));
         let selected_commit = cx.new(|cx| SelectedCommitView::new(state.clone(), cx));
@@ -347,6 +349,7 @@ impl Workspace {
             sidebar_width: sidebar_width.max(sidebar_min),
             browse_files,
             pinned_repositories,
+            favorites,
             repository_column,
             resizable,
             compact: false,
@@ -1291,8 +1294,11 @@ impl Workspace {
         } else {
             view
         };
-        if !s.flags.bool(corvene_core::flags::ids::REPOSITORY_SIDEBAR)
-            || !s.settings.repository_sidebar
+        let favorites = s.flags.bool(corvene_core::flags::ids::FAVORITES_SIDEBAR)
+            && s.settings.favorites_sidebar;
+        if !(favorites
+            || (s.flags.bool(corvene_core::flags::ids::REPOSITORY_SIDEBAR)
+                && s.settings.repository_sidebar))
         {
             return view;
         }
@@ -1314,7 +1320,11 @@ impl Workspace {
                             .border_r_1()
                             .border_color(t.box_border)
                             .bg(t.background)
-                            .child(self.pinned_repositories.clone()),
+                            .child(if favorites {
+                                self.favorites.clone()
+                            } else {
+                                self.pinned_repositories.clone()
+                            }),
                     ),
             )
             .child(resizable_panel().child(view));

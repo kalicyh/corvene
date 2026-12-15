@@ -217,6 +217,7 @@ pub struct MenuExtras {
     pub browse_files: bool,
     /// `431-repository-sidebar`: the sidebar is showing.
     pub repository_sidebar: Option<bool>,
+    pub favorites_sidebar: Option<bool>,
     /// `432-history-file-list`: where the list is.
     pub history_file_list: Option<corvene_core::HistoryFileList>,
     /// Flags that add key bindings and their View menu items
@@ -267,6 +268,7 @@ impl MenuExtras {
             file_list_tree: flags.bool(ids::FILE_LIST_TREE).then_some(false),
             browse_files: flags.bool(ids::BROWSE_FILES),
             repository_sidebar: flags.bool(ids::REPOSITORY_SIDEBAR).then_some(false),
+            favorites_sidebar: flags.bool(ids::FAVORITES_SIDEBAR).then_some(false),
             history_file_list: flags
                 .bool(ids::HISTORY_FILE_LIST)
                 .then_some(corvene_core::HistoryFileList::Beside),
@@ -317,8 +319,12 @@ impl MenuLabelsEvent {
         if extras.file_list_tree.is_some() {
             extras.file_list_tree = Some(s.settings.file_list_tree);
         }
+        if extras.favorites_sidebar.is_some() {
+            extras.favorites_sidebar = Some(s.settings.favorites_sidebar);
+        }
         if extras.repository_sidebar.is_some() {
-            extras.repository_sidebar = Some(s.settings.repository_sidebar);
+            extras.repository_sidebar =
+                Some(s.settings.repository_sidebar && extras.favorites_sidebar != Some(true));
         }
         if extras.history_file_list.is_some() {
             extras.history_file_list = Some(s.settings.history_file_list);
@@ -737,6 +743,16 @@ pub fn build_default_menu_template(labels: &MenuLabelsEvent) -> Vec<MenuItemCons
         ));
     }
     // Corvene (`431-repository-sidebar`)
+    if let Some(showing) = extras.favorites_sidebar {
+        view.push(item(
+            if showing {
+                l("Hide Favorites Sidebar", "Hide favorites sidebar")
+            } else {
+                l("Show Favorites Sidebar", "Show favorites sidebar")
+            },
+            ToggleFavoritesSidebar,
+        ));
+    }
     if let Some(showing) = extras.repository_sidebar {
         view.push(item(
             if showing {
@@ -1579,6 +1595,7 @@ mod tests {
                     file_list_tree: Some(bits & 2 != 0),
                     browse_files: false,
                     repository_sidebar: None,
+                    favorites_sidebar: None,
                     history_file_list: None,
                     keymap: KeymapFlags {
                         navigation_shortcuts: true,

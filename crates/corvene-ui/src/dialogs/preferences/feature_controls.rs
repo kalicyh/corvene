@@ -11,6 +11,10 @@ impl PreferencesDialog {
             .unwrap_or_else(|| self.state.read(cx).flags.value(id))
     }
 
+    fn flag_enabled(&self, id: FlagId, cx: &App) -> bool {
+        self.flag_value(id, cx).as_bool().unwrap_or(false)
+    }
+
     fn flag_lock_note(&self, id: FlagId, cx: &App) -> Option<String> {
         let state = self.state.read(cx);
         state.flags.is_env_locked(id).then(|| {
@@ -20,6 +24,49 @@ impl PreferencesDialog {
                 "当前会话由 {source} 指定。"
             )
         })
+    }
+
+    pub(super) fn flag_control(&self, id: FlagId, cx: &Context<Self>) -> Div {
+        let def = flags::def(id);
+        let lock_note = self.flag_lock_note(id, cx);
+        let weak = cx.weak_entity();
+        let description = lock_note
+            .as_deref()
+            .unwrap_or_else(|| crate::tr(def.summary));
+        div()
+            .flex()
+            .flex_col()
+            .mb(SPACING())
+            .gap(SPACING_HALF())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(SPACING())
+                    .child(div().flex_1().child(crate::tr(def.title)))
+                    .child(
+                        crate::widgets::switch(
+                            ("prefs-flag", id.0 as usize),
+                            self.flag_enabled(id, cx),
+                            lock_note.is_some(),
+                            move |on, _, cx| {
+                                let _ = weak.update(cx, |this, cx| {
+                                    this.flag_edits.insert(id, Value::Bool(on));
+                                    cx.notify();
+                                });
+                            },
+                            cx,
+                        )
+                        .aria_label(crate::tr(def.title))
+                        .aria_description(description.to_owned()),
+                    ),
+            )
+            .child(
+                div()
+                    .text_size(FONT_SIZE_SM())
+                    .text_color(cx.ghd().text_secondary)
+                    .child(description.to_owned()),
+            )
     }
 
     pub(super) fn language_field(&self, cx: &Context<Self>) -> Div {
@@ -66,6 +113,21 @@ impl PreferencesDialog {
             ))
             .when_some(lock_note, |d, note| {
                 d.child(settings_description(cx).child(note))
+            })
+    }
+
+    pub(super) fn repository_features(&self, cx: &Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .child(section_heading(crate::tr("Repositories"), cx))
+            .child(self.flag_control(ids::FAVORITES_SIDEBAR, cx))
+            .when(self.flag_enabled(ids::FAVORITES_SIDEBAR, cx), |d| {
+                d.child(self.flag_control(ids::REPOSITORY_GROUP_FAVORITES, cx))
+            })
+            .child(self.flag_control(ids::CUSTOM_REPOSITORY_GROUPS, cx))
+            .when(self.flag_enabled(ids::CUSTOM_REPOSITORY_GROUPS, cx), |d| {
+                d.child(self.flag_control(ids::MANAGE_REPOSITORY_GROUPS, cx))
             })
     }
 }

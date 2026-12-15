@@ -191,6 +191,7 @@ pub fn popup(s: &AppState) -> Option<PopupVm> {
         | Popup::Acknowledgements
         | Popup::ImportFromGitHubDesktop
         | Popup::CreateSshKey
+        | Popup::EditRepositoryGroup(_)
         | Popup::CommandPalette
         | Popup::EditLine { .. }
         | Popup::ConfirmDiscardFileEdit { .. }

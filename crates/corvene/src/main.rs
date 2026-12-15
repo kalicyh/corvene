@@ -711,7 +711,21 @@ pub(crate) fn main() {
         });
         // `431-repository-sidebar`
         on_menu_action(cx, |_: &ToggleRepositorySidebar, cx| {
-            Dispatcher::update_settings(cx, |s| s.repository_sidebar = !s.repository_sidebar);
+            let favorites = corvene_core::AppState::global(cx)
+                .read(cx)
+                .flags
+                .bool(corvene_core::flags::ids::FAVORITES_SIDEBAR);
+            Dispatcher::update_settings(cx, |s| {
+                if favorites && s.favorites_sidebar {
+                    s.favorites_sidebar = false;
+                    s.repository_sidebar = true;
+                } else {
+                    s.repository_sidebar = !s.repository_sidebar;
+                }
+            });
+        });
+        on_menu_action(cx, |_: &ToggleFavoritesSidebar, cx| {
+            Dispatcher::update_settings(cx, |s| s.favorites_sidebar = !s.favorites_sidebar);
         });
         // `432-history-file-list`
         on_menu_action(cx, |_: &HistoryFileListBeside, cx| {

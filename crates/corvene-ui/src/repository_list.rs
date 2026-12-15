@@ -16,7 +16,10 @@
 //! tooltip (GHD `ui/repositories-list/repository-list-item.tsx` only marks
 //! missing folders).
 
-use std::collections::HashMap;
+use crate::keyboard_nav::ControlFocus;
+use corvene_core::flags::ids;
+use corvene_core::repository_groups::{self, GroupEdit};
+use std::collections::{HashMap, HashSet};
 
 use corvene_core::{AheadBehind, AppState, Dispatcher, Popup, RepoIndicator, Repository};
 use gpui_kit::component::input::InputState;
@@ -37,6 +40,7 @@ pub struct RepositoryFoldout {
     state: Entity<AppState>,
     filter: Entity<InputState>,
     add_menu_open: bool,
+    favorites: bool,
     /// Corvene (`207-repository-status-filter`): only repositories with
     /// uncommitted changes / commits to push or pull.
     only_changed: bool,
@@ -56,11 +60,8 @@ struct Group {
     title: SharedString,
     /// GHD's `recent` group.
     recent: bool,
-    /// Corvene (`266-collapsible-repository-groups`): the name the collapsed
-    /// set stores, `None` when the header has no chevron (flag off, a
-    /// filtered list, the flat result list).
+    /// Shared key for collapse state and dynamic favorites.
     key: Option<String>,
-    /// Hidden rows: `repos` is empty and the header shows a right chevron.
     collapsed: bool,
     /// Each repository with the char positions of its name the filter
     /// matched (`HighlightText`) and whether it needs its owner prefix
@@ -363,6 +364,10 @@ pub fn repository_list_item_tooltip(repository: &Repository) -> RepositoryListIt
 }
 
 impl Group {
+    fn rows(&self) -> &[(Repository, Vec<usize>, bool)] {
+        if self.collapsed { &[] } else { &self.repos }
+    }
+
     /// A group that is not GHD's Recent one.
     fn new(
         title: impl Into<SharedString>,
@@ -379,7 +384,238 @@ impl Group {
     }
 }
 
+/// Project the ordinary groups onto the sidebar. Membership of starred
+/// sections is evaluated on each refresh, before applying collapse state.
+fn favorite_sections(groups: Vec<Group>, starred: impl Fn(&str) -> bool) -> Vec<Group> {
+    let (mut sections, rest): (Vec<_>, Vec<_>) = groups
+        .into_iter()
+        .partition(|g| g.key.as_deref().is_some_and(&starred));
+    sections.retain(|g| !g.repos.is_empty());
+    let mut shown = HashSet::new();
+    for group in &mut sections {
+        group
+            .repos
+            .sort_by_cached_key(|(r, _, _)| r.name().to_lowercase());
+        shown.extend(group.repos.iter().map(|(r, _, _)| r.id));
+    }
+    let mut ungrouped = Vec::new();
+    for mut group in rest {
+        if group.recent {
+            continue;
+        }
+        group
+            .repos
+            .retain(|(repo, _, _)| repo.favorite && shown.insert(repo.id));
+        if group.repos.is_empty() {
+            continue;
+        }
+        if group
+            .key
+            .as_deref()
+            .is_some_and(|k| k.starts_with("group:"))
+        {
+            sections.push(group);
+        } else {
+            ungrouped.extend(group.repos);
+        }
+    }
+    if !ungrouped.is_empty() {
+        ungrouped.sort_by_cached_key(|(r, _, _)| r.name().to_lowercase());
+        sections.push(Group::new(
+            crate::tr("Ungrouped"),
+            Some(":favorites".into()),
+            ungrouped,
+        ));
+    }
+    sections
+}
+
 impl RepositoryFoldout {
+    fn group_header(&self, group: &Group, ix: usize, cx: &Context<Self>) -> impl IntoElement {
+        use crate::context_menu::MenuItem;
+        let t = cx.ghd();
+        let state = self.state.read(cx);
+        let key = group.key.clone().unwrap_or_default();
+        let collapsible =
+            group.key.is_some() && state.flags.bool(ids::COLLAPSIBLE_REPOSITORY_GROUPS);
+        let favorite_allowed = repository_groups::group_favorites(state)
+            && !matches!(key.as_str(), "" | ":favorites" | ":pinned" | ":all");
+        let favorite = favorite_allowed && state.settings.favorite_repository_groups.contains(&key);
+        let manage = group.key.is_some() && repository_groups::managed(state);
+        let title = group.title.clone();
+        // The sidebar can show just the individually starred members of a
+        // group. Run bulk actions only on complete, unfiltered sections.
+        let bulk = !self.favorites && !group.repos.is_empty();
+        let count = group.repos.len();
+        let members: std::rc::Rc<[u64]> = group.repos.iter().map(|(repo, _, _)| repo.id).collect();
+        let mut items = Vec::new();
+        if favorite_allowed {
+            let key = key.clone();
+            items.push(MenuItem::new(
+                if favorite {
+                    crate::tr("Remove Group from Favorites")
+                } else {
+                    crate::tr("Add Group to Favorites")
+                },
+                move |_, cx| Dispatcher::set_group_favorite(key.clone(), !favorite, cx),
+            ));
+            if bulk {
+                let ids = members.clone();
+                items.push(MenuItem::new(
+                    crate::tr("Add Current Repositories to Favorites"),
+                    move |_, cx| Dispatcher::set_repositories_favorite(&ids, true, cx),
+                ));
+            }
+        }
+        if manage && bulk {
+            let (ids, title) = (members.clone(), title.clone());
+            items.push(MenuItem::new(
+                crate::tr("Create Group from Section"),
+                move |_, cx| Dispatcher::create_group_from_section(&ids, &title, cx),
+            ));
+        }
+        if manage && key.starts_with("group:") {
+            for (label, edit) in [
+                (
+                    crate::tr("Rename Group…"),
+                    GroupEdit::Rename(title.to_string()),
+                ),
+                (
+                    crate::tr("Delete Group…"),
+                    GroupEdit::Delete(title.to_string()),
+                ),
+            ] {
+                items.push(MenuItem::new(label, move |_, cx| {
+                    Dispatcher::close_foldout(cx);
+                    Dispatcher::show_popup(Popup::EditRepositoryGroup(edit.clone()), cx);
+                }));
+            }
+        }
+        let has_menu = !items.is_empty();
+        let shortcut = {
+            let title = title.clone();
+            let key = key.clone();
+            move |m: Modifiers, cx: &mut App| {
+                if m.shift && favorite_allowed {
+                    Dispatcher::set_group_favorite(key.clone(), true, cx);
+                } else if (m.secondary() || m.control) && manage && bulk {
+                    Dispatcher::create_group_from_section(&members, &title, cx);
+                } else {
+                    return false;
+                }
+                true
+            }
+        };
+        div()
+            .id(("repo-group-header", ix))
+            .h(ROW_HEIGHT())
+            .pt(SPACING_HALF())
+            .px(SPACING())
+            .flex()
+            .items_center()
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_size(FONT_SIZE())
+            .when(has_menu, |d| {
+                let items = items.clone();
+                let shortcut = shortcut.clone();
+                d.on_mouse_down(MouseButton::Right, move |ev, window, cx| {
+                    cx.stop_propagation();
+                    if !shortcut(ev.modifiers, cx) {
+                        crate::native_menu::show_context_menu(
+                            items.clone(),
+                            ev.position,
+                            window,
+                            cx,
+                        );
+                    }
+                })
+            })
+            .child(
+                div()
+                    .id(("repo-group-title", ix))
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .when(collapsible, |d| {
+                        d.child(
+                            octicon(
+                                if group.collapsed {
+                                    Octicon::ChevronRight
+                                } else {
+                                    Octicon::ChevronDown
+                                },
+                                t.text_secondary,
+                            )
+                            .size(zpx(12.))
+                            .mr(SPACING_HALF()),
+                        )
+                    })
+                    .when(favorite, |d| d.child(div().mr(SPACING_HALF()).child("★")))
+                    .child(div().flex_1().truncate().child(title.clone()))
+                    .when(self.favorites || manage, |d| {
+                        d.child(
+                            div()
+                                .text_color(t.text_secondary)
+                                .ml(SPACING_HALF())
+                                .child(count.to_string()),
+                        )
+                    })
+                    .when(collapsible || has_menu, |d| {
+                        let items = items.clone();
+                        d.cursor_pointer()
+                            .role(Role::Button)
+                            .aria_label(title.clone())
+                            .control_focus(cx)
+                            .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
+                                if shortcut(ev.modifiers(), cx) {
+                                    return;
+                                }
+                                if collapsible {
+                                    this.toggle_group(key.clone(), cx);
+                                } else {
+                                    crate::native_menu::show_context_menu(
+                                        items.clone(),
+                                        ev.position(),
+                                        window,
+                                        cx,
+                                    );
+                                }
+                            }))
+                    }),
+            )
+            .when(has_menu, |d| {
+                d.child(
+                    div()
+                        .id(("repo-group-menu", ix))
+                        .size(zpx(20.))
+                        .flex_none()
+                        .ml(SPACING_HALF())
+                        .flex()
+                        .justify_center()
+                        .items_center()
+                        .role(Role::Button)
+                        .aria_label(crate::tr_format!(
+                            "Group actions for {title}",
+                            "{title} 的分组操作"
+                        ))
+                        .control_focus(cx)
+                        .cursor_pointer()
+                        .ghd_tooltip(crate::tr("Group actions"))
+                        .child(octicon(Octicon::KebabHorizontal, t.text_secondary))
+                        .on_click(move |ev, window, cx| {
+                            cx.stop_propagation();
+                            crate::native_menu::show_context_menu(
+                                items.clone(),
+                                ev.position(),
+                                window,
+                                cx,
+                            );
+                        }),
+                )
+            })
+    }
+
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let filter = cx.new(|cx| crate::widgets::localized_input(window, cx, "Filter"));
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
@@ -393,6 +629,7 @@ impl RepositoryFoldout {
             state,
             filter,
             add_menu_open: false,
+            favorites: false,
             only_changed: false,
             only_ahead_behind: false,
             only_forks: false,
@@ -400,6 +637,13 @@ impl RepositoryFoldout {
             highlighted: None,
             menu_anchor: crate::context_menu::RowMenuAnchor::new(&scroll),
             scroll,
+        }
+    }
+
+    pub fn favorites(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self {
+            favorites: true,
+            ..Self::new(state, window, cx)
         }
     }
 
@@ -424,7 +668,7 @@ impl RepositoryFoldout {
     /// from the filter starts at the last), wrapping at the ends.
     fn move_highlight(&mut self, delta: isize, cx: &mut Context<Self>) {
         let groups = self.groups(cx);
-        let count: usize = groups.iter().map(|g| g.repos.len()).sum();
+        let count: usize = groups.iter().map(|g| g.rows().len()).sum();
         if count == 0 {
             return;
         }
@@ -438,7 +682,7 @@ impl RepositoryFoldout {
                 .then(|| {
                     groups
                         .iter()
-                        .flat_map(|g| &g.repos)
+                        .flat_map(Group::rows)
                         .position(|(r, _, _)| r.id == selected)
                 })
                 .flatten()
@@ -456,10 +700,10 @@ impl RepositoryFoldout {
             if !group.title.is_empty() {
                 headers += 1;
             }
-            if ix < before + group.repos.len() {
+            if ix < before + group.rows().len() {
                 break;
             }
-            before += group.repos.len();
+            before += group.rows().len();
         }
         let top = ROW_HEIGHT() * (headers + ix) as f32;
         let bottom = top + ROW_HEIGHT();
@@ -480,6 +724,7 @@ impl RepositoryFoldout {
         let row = self
             .groups(cx)
             .into_iter()
+            .filter(|g| !g.collapsed)
             .flat_map(|g| g.repos)
             .nth(ix)
             .map(|(r, _, _)| r);
@@ -531,7 +776,7 @@ impl RepositoryFoldout {
             && state
                 .flags
                 .bool(corvene_core::flags::ids::COLLAPSIBLE_REPOSITORY_GROUPS);
-        let key = |k: String| collapsible.then_some(k);
+        let key = |k: String| (!filtering || self.favorites).then_some(k);
 
         // Corvene (`209-recent-repositories-count`; GHD remembers 3); the
         // Recent group is left out while a status or fork filter is on
@@ -556,7 +801,8 @@ impl RepositoryFoldout {
         let mut groups: Vec<Group> = Vec::new();
         // Corvene (`267-pinned-repositories`): the pinned repositories, by
         // name, above Recent (they stay in their owner groups too)
-        if !filtering
+        if !self.favorites
+            && !filtering
             && state
                 .flags
                 .bool(corvene_core::flags::ids::PINNED_REPOSITORIES)
@@ -577,7 +823,8 @@ impl RepositoryFoldout {
         }
         // Corvene (`268-ungrouped-repository-list`): without a typed filter,
         // one alphabetical group instead of the owner, host and Other groups
-        let ungrouped = query.is_empty()
+        let ungrouped = !self.favorites
+            && query.is_empty()
             && state
                 .flags
                 .bool(corvene_core::flags::ids::UNGROUPED_REPOSITORY_LIST);
@@ -671,7 +918,18 @@ impl RepositoryFoldout {
                 leading = groups.len();
             }
         }
-        for (ix, (_, (name, mut hits))) in custom.into_iter().enumerate() {
+        let ordered = if repository_groups::managed(state) {
+            repository_groups::custom_groups(state)
+                .into_iter()
+                .filter_map(|name| {
+                    let hits = custom.remove(&name.to_lowercase()).map(|(_, hits)| hits);
+                    (!filtering || hits.is_some()).then(|| (name, hits.unwrap_or_default()))
+                })
+                .collect::<Vec<_>>()
+        } else {
+            custom.into_values().collect()
+        };
+        for (ix, (name, mut hits)) in ordered.into_iter().enumerate() {
             if query.is_empty() {
                 hits.sort_by_cached_key(|(_, r, _)| r.name().to_lowercase());
             } else {
@@ -704,11 +962,27 @@ impl RepositoryFoldout {
             for (r, _, disambiguate) in &mut all {
                 *disambiguate = names.get(&r.name()).copied().unwrap_or(0) > 1;
             }
-            groups.push(Group::new("Repositories", key(":all".into()), all));
+            groups.push(Group::new(
+                crate::tr("Repositories"),
+                key(":all".into()),
+                all,
+            ));
+        }
+        if self.favorites {
+            groups = favorite_sections(groups, |key| {
+                repository_groups::group_favorites(state)
+                    && state.settings.favorite_repository_groups.contains(key)
+            });
+            if filtering {
+                for group in &mut groups {
+                    group.key = None;
+                }
+            }
         }
         // Corvene (`212-flat-repository-results`): while a query is typed,
         // one list without group headers, best match first
-        if !query.is_empty()
+        if !self.favorites
+            && !query.is_empty()
             && state
                 .flags
                 .bool(corvene_core::flags::ids::FLAT_REPOSITORY_RESULTS)
@@ -731,7 +1005,6 @@ impl RepositoryFoldout {
             for group in &mut groups {
                 if group.key.as_ref().is_some_and(|k| collapsed.contains(k)) {
                     group.collapsed = true;
-                    group.repos.clear();
                 }
             }
         }
@@ -828,7 +1101,11 @@ impl RepositoryFoldout {
             (folder, branch) => folder.or(branch),
         };
         // GHD `RepositoryListItem` aria label: name, changes, ahead/behind
+        let favorite = repo.favorite && self.state.read(cx).flags.bool(ids::FAVORITES_SIDEBAR);
         let mut label = repo.name();
+        if favorite {
+            label.push_str(crate::tr(", favorite"));
+        }
         if has_changes {
             label.push_str(crate::tr(", uncommitted changes"));
         }
@@ -954,6 +1231,9 @@ impl RepositoryFoldout {
                 }
             })
             .child(octicon(icon, t.text).mr(SPACING_HALF()))
+            .when(favorite && !self.favorites, |d| {
+                d.child(div().text_color(menu_color).mr(SPACING_HALF()).child("★"))
+            })
             .child(
                 div()
                     .flex_1()
@@ -1246,6 +1526,17 @@ fn repository_menu_items(repo: &Repository, cx: &App) -> Vec<crate::context_menu
             move |_, cx| Dispatcher::change_repository_alias(id, None, cx),
         ));
     }
+    if state.flags.bool(ids::FAVORITES_SIDEBAR) {
+        let favorite = repo.favorite;
+        items.push(MenuItem::new(
+            if favorite {
+                crate::tr("Remove from Favorites")
+            } else {
+                crate::tr("Add to Favorites")
+            },
+            move |_, cx| Dispatcher::set_repositories_favorite(&[id], !favorite, cx),
+        ));
+    }
     // Corvene (`267-pinned-repositories`)
     if state
         .flags
@@ -1266,13 +1557,45 @@ fn repository_menu_items(repo: &Repository, cx: &App) -> Vec<crate::context_menu
         .flags
         .bool(corvene_core::flags::ids::CUSTOM_REPOSITORY_GROUPS)
     {
-        items.push(MenuItem::new(
-            mac_or("Move to Group…", "Move to group…"),
-            move |_, cx| {
-                Dispatcher::close_foldout(cx);
-                Dispatcher::show_popup(Popup::MoveRepositoryToGroup { repo: id }, cx)
-            },
-        ));
+        if repository_groups::managed(state) {
+            let label = if repo.group.is_some() {
+                mac_or("Move to Group", "Move to group")
+            } else {
+                mac_or("Add to Group", "Add to group")
+            };
+            let current = repo.group.as_ref().map(|g| g.to_lowercase());
+            let mut groups: Vec<_> = repository_groups::custom_groups(state)
+                .into_iter()
+                .map(|name| {
+                    let selected = current.as_ref().is_some_and(|g| *g == name.to_lowercase());
+                    MenuItem::checkbox(name.clone(), selected, move |_, cx| {
+                        Dispatcher::set_repository_group(id, Some(name.clone()), cx);
+                    })
+                })
+                .collect();
+            if !groups.is_empty() {
+                groups.push(MenuItem::separator());
+            }
+            groups.push(MenuItem::new(
+                mac_or("New Group…", "New group…"),
+                move |_, cx| {
+                    Dispatcher::close_foldout(cx);
+                    Dispatcher::show_popup(
+                        Popup::EditRepositoryGroup(GroupEdit::Create { repo: Some(id) }),
+                        cx,
+                    );
+                },
+            ));
+            items.push(MenuItem::submenu(label, groups));
+        } else {
+            items.push(MenuItem::new(
+                mac_or("Move to Group…", "Move to group…"),
+                move |_, cx| {
+                    Dispatcher::close_foldout(cx);
+                    Dispatcher::show_popup(Popup::MoveRepositoryToGroup { repo: id }, cx)
+                },
+            ));
+        }
         if repo.group.is_some() {
             items.push(MenuItem::new(
                 mac_or("Remove from Group", "Remove from group"),
@@ -1450,9 +1773,12 @@ fn repository_menu_items(repo: &Repository, cx: &App) -> Vec<crate::context_menu
 }
 
 /// The Add button's items (`onNewRepositoryButtonClick`).
-fn add_menu_items(clone_filter: Option<String>) -> Vec<crate::context_menu::MenuItem> {
+fn add_menu_items(
+    clone_filter: Option<String>,
+    state: &AppState,
+) -> Vec<crate::context_menu::MenuItem> {
     use crate::context_menu::{MenuItem, mac_or};
-    vec![
+    let mut items = vec![
         MenuItem::new(
             mac_or("Clone Repository…", "Clone repository…"),
             move |_, cx| {
@@ -1474,7 +1800,33 @@ fn add_menu_items(clone_filter: Option<String>) -> Vec<crate::context_menu::Menu
                 Dispatcher::prompt_add_repository(cx);
             },
         ),
-    ]
+    ];
+    if repository_groups::managed(state) {
+        items.push(MenuItem::new(
+            crate::tr("New Repository Group…"),
+            |_, cx| {
+                Dispatcher::close_foldout(cx);
+                Dispatcher::show_popup(
+                    Popup::EditRepositoryGroup(GroupEdit::Create { repo: None }),
+                    cx,
+                );
+            },
+        ));
+    }
+    if state.flags.bool(ids::FAVORITES_SIDEBAR) {
+        let showing = state.settings.favorites_sidebar;
+        items.push(MenuItem::new(
+            if showing {
+                crate::tr("Hide Favorites Sidebar")
+            } else {
+                crate::tr("Show Favorites Sidebar")
+            },
+            move |_, cx| {
+                Dispatcher::update_settings(cx, |s| s.favorites_sidebar = !showing);
+            },
+        ));
+    }
+    items
 }
 
 impl Render for RepositoryFoldout {
@@ -1505,7 +1857,11 @@ impl Render for RepositoryFoldout {
             .bool(corvene_core::flags::ids::DUPLICATE_NAMES_SHOW_PATH);
 
         div()
-            .id("repository-list")
+            .id(if self.favorites {
+                "favorites-list"
+            } else {
+                "repository-list"
+            })
             .relative()
             .size_full()
             .flex()
@@ -1520,6 +1876,27 @@ impl Render for RepositoryFoldout {
                     }
                 }),
             )
+            .when(self.favorites, |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .px(SPACING())
+                        .pt(SPACING_HALF())
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(crate::tr("Favorites")),
+                        )
+                        .child(
+                            crate::widgets::link_button("hide-favorites", crate::tr("Hide"), cx)
+                                .on_click(|_, _, cx| {
+                                    Dispatcher::update_settings(cx, |s| s.favorites_sidebar = false)
+                                }),
+                        ),
+                )
+            })
             .child(
                 // `.filter-field-row`: [🔍 Filter][Add ▾]
                 div()
@@ -1582,7 +1959,7 @@ impl Render for RepositoryFoldout {
                                 // contextual menu at the pointer
                                 let clone_filter = this.clone_filter(cx);
                                 crate::native_menu::show_context_menu(
-                                    add_menu_items(clone_filter),
+                                    add_menu_items(clone_filter, this.state.read(cx)),
                                     ev.position(),
                                     window,
                                     cx,
@@ -1595,13 +1972,17 @@ impl Render for RepositoryFoldout {
                     .id("repository-list-scroll")
                     // a `List` node owning the repository rows
                     .role(Role::List)
-                    .aria_label("Repositories")
+                    .aria_label(if self.favorites {
+                        crate::tr("Favorites")
+                    } else {
+                        crate::tr("Repositories")
+                    })
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
                     .flex()
                     .flex_col()
-                    .when(!has_repos, |d| {
+                    .when(!has_repos && groups.is_empty(), |d| {
                         d.child(
                             div()
                                 .p(SPACING())
@@ -1616,14 +1997,25 @@ impl Render for RepositoryFoldout {
                                 .w_full()
                                 .text_center()
                                 .text_color(t.text_secondary)
-                                .child("Sorry, I can't find that repository"),
+                                .child(
+                                    if self.favorites
+                                        && self.filter.read(cx).value().trim().is_empty()
+                                        && !filtering
+                                    {
+                                        crate::tr(
+                                            "Use the repository or group menu to add favorites.",
+                                        )
+                                    } else {
+                                        crate::tr("Sorry, I can't find that repository")
+                                    },
+                                ),
                         )
                     })
                     .children(groups.into_iter().enumerate().map(|(group_ix, group)| {
                         let first = row_ix;
-                        row_ix += group.repos.len();
+                        row_ix += group.rows().len();
                         let mut details = if show_paths {
-                            duplicate_name_paths(group.repos.iter().map(|(r, _, _)| r))
+                            duplicate_name_paths(group.rows().iter().map(|(r, _, _)| r))
                         } else {
                             HashMap::new()
                         };
@@ -1637,41 +2029,9 @@ impl Render for RepositoryFoldout {
                             // a flat result list (`212-flat-repository-results`)
                             // has no header
                             .when(!group.title.is_empty(), |d| {
-                                d.child(
-                                    // `.filter-list-group-header`
-                                    div()
-                                        .id(("repo-group-header", group_ix))
-                                        .h(ROW_HEIGHT())
-                                        .pt(SPACING())
-                                        .px(SPACING())
-                                        .flex()
-                                        .items_center()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .text_size(FONT_SIZE())
-                                        .truncate()
-                                        // Corvene (`266-collapsible-repository-groups`)
-                                        .when_some(group.key.clone(), |d, key| {
-                                            d.cursor_pointer()
-                                                .child(
-                                                    octicon(
-                                                        if group.collapsed {
-                                                            Octicon::ChevronRight
-                                                        } else {
-                                                            Octicon::ChevronDown
-                                                        },
-                                                        t.text_secondary,
-                                                    )
-                                                    .size(zpx(12.))
-                                                    .mr(SPACING_HALF()),
-                                                )
-                                                .on_click(cx.listener(move |this, _, _, cx| {
-                                                    this.toggle_group(key.clone(), cx)
-                                                }))
-                                        })
-                                        .child(group.title.clone()),
-                                )
+                                d.child(self.group_header(&group, group_ix, cx))
                             })
-                            .children(group.repos.iter().enumerate().map(
+                            .children(group.rows().iter().enumerate().map(
                                 |(ix, (repo, matched, needs_disambiguation))| {
                                     // `291-recent-worktrees`: a repository
                                     // listed once per worktree names it
@@ -1882,7 +2242,16 @@ pub fn list_order(state: &AppState) -> Vec<u64> {
             group_of(id).map(|g| (g, name, id))
         })
         .collect();
-    grouped.sort();
+    if repository_groups::managed(state) {
+        let positions: HashMap<_, _> = repository_groups::custom_groups(state)
+            .into_iter()
+            .enumerate()
+            .map(|(ix, group)| (group.to_lowercase(), ix))
+            .collect();
+        grouped.sort_by_key(|(g, name, id)| (positions.get(g).copied(), name.clone(), *id));
+    } else {
+        grouped.sort();
+    }
     grouped
         .into_iter()
         .map(|(_, _, id)| id)
@@ -1916,7 +2285,37 @@ fn commit_grammar(n: u32, count: &dyn Fn(u32) -> String) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{duplicate_name_paths, step_repository};
+    use super::{Group, duplicate_name_paths, favorite_sections, step_repository};
+
+    #[test]
+    fn group_favorites_track_members_and_keep_individual_stars() {
+        let mut single = repo(1, "first");
+        single.favorite = true;
+        let groups = || {
+            vec![
+                Group::new(
+                    "First",
+                    Some("owner:first".into()),
+                    vec![
+                        (single.clone(), vec![], false),
+                        (repo(2, "new"), vec![], false),
+                    ],
+                ),
+                Group::new(
+                    "Other",
+                    Some(":other".into()),
+                    vec![(repo(3, "not-starred"), vec![], false)],
+                ),
+            ]
+        };
+        let all = favorite_sections(groups(), |k| k == "owner:first");
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].rows().len(), 2);
+        let just_one = favorite_sections(groups(), |_| false);
+        assert_eq!(just_one.len(), 1);
+        assert_eq!(just_one[0].key.as_deref(), Some(":favorites"));
+        assert_eq!(just_one[0].rows()[0].0.id, 1);
+    }
 
     fn repo(id: u64, path: &str) -> corvene_core::Repository {
         corvene_core::Repository::new(id, path)

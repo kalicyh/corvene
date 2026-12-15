@@ -1934,6 +1934,7 @@ impl PreferencesDialog {
             .child(self.language_field(cx))
             .child(section_heading(crate::tr("Theme"), cx))
             .child(swatches)
+            .child(self.repository_features(cx))
             .child(self.formatting_section(cx))
             // the absolute-dates checkbox's 10 px margin spaces the section;
             // GHD 3.6.7 `renderMiscellaneous` (was "Diff" with "Tab Size")

@@ -569,6 +569,16 @@ impl DialogHost {
                     )
                 })
                 .into(),
+            Popup::EditRepositoryGroup(edit) => cx
+                .new(|cx| {
+                    move_repository_to_group::EditRepositoryGroupDialog::new(
+                        state,
+                        edit.clone(),
+                        window,
+                        cx,
+                    )
+                })
+                .into(),
             Popup::MoveRepositoryToGroup { repo } => cx
                 .new(|cx| {
                     move_repository_to_group::MoveRepositoryToGroupDialog::new(

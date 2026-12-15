@@ -287,6 +287,11 @@ pub struct Settings {
     /// as a column at the window's left edge.
     #[serde(default)]
     pub repository_sidebar: bool,
+    pub favorites_sidebar: bool,
+    /// Stable section keys, including owner, host, Recent and custom groups.
+    pub favorite_repository_groups: BTreeSet<String>,
+    /// Creation order, including empty groups. Older stores only have memberships.
+    pub repository_groups: Vec<String>,
     /// Its width, in unzoomed points.
     #[serde(default = "default_repository_sidebar_width")]
     pub repository_sidebar_width: f32,
@@ -783,6 +788,9 @@ impl Default for Settings {
             signing_diff_view: InspectDiffView::Read,
             file_list_tree: false,
             repository_sidebar: false,
+            favorites_sidebar: false,
+            favorite_repository_groups: BTreeSet::new(),
+            repository_groups: Vec::new(),
             repository_sidebar_width: default_repository_sidebar_width(),
             history_file_list: HistoryFileList::default(),
             file_icon_theme: default_file_icon_theme(),

@@ -114,6 +114,7 @@ gpui_kit::actions!(
         BrowseFiles,
         // View › Show Repository Sidebar (`431-repository-sidebar`)
         ToggleRepositorySidebar,
+        ToggleFavoritesSidebar,
         // View › History File List (`432-history-file-list`)
         HistoryFileListBeside,
         HistoryFileListAbove,

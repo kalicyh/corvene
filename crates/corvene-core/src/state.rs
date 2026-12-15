@@ -593,6 +593,7 @@ pub enum Popup {
     MoveRepositoryToGroup {
         repo: u64,
     },
+    EditRepositoryGroup(crate::repository_groups::GroupEdit),
     /// Worktrees (GHD 3.6 `enableWorktreeSupport`).
     AddWorktree {
         repo: u64,

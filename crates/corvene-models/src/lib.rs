@@ -55,6 +55,9 @@ pub struct Repository {
     /// list's Pinned group.
     #[serde(default)]
     pub pinned: bool,
+    /// Favorites are independent of the pinned section of the full list.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub favorite: bool,
     /// Corvene (flag `518-per-repo-editor`): the external editor (friendly
     /// name) this repository opens in; `None` = the one in Settings.
     #[serde(default)]
@@ -139,6 +142,7 @@ impl Repository {
             is_tutorial_repository: false,
             tags_to_push: Vec::new(),
             pinned: false,
+            favorite: false,
             editor: None,
             custom_editor: None,
             pinned_branches: Vec::new(),
