@@ -20,7 +20,7 @@ pub struct ImportReport {
 }
 
 impl Dispatcher {
-    /// Commit the whole edit before publishing
+    /// Commit the whole edit, including the preset library, before publishing
     /// a new snapshot. A failed save leaves the previous selection intact.
     fn try_update_flags(
         cx: &mut dyn Host,
@@ -47,6 +47,48 @@ impl Dispatcher {
             error!(?err, "could not save flags");
             Self::show_error(crate::i18n::tr("Could not save settings"), err, cx);
         }
+    }
+
+    /// Saving the current values makes them the new reset target. Importing
+    /// adds a choice, leaving the active settings untouched until selected.
+    pub fn save_flag_preset(
+        name: &str,
+        imported: Option<super::SavedPreset>,
+        cx: &mut dyn Host,
+    ) -> Result<(), String> {
+        let locked = Self::state(cx).read(cx).flags.preset_from_env();
+        Self::try_update_flags(cx, |o| {
+            // A temporary base preset must not select a new default on restart.
+            let snapshot = imported.or_else(|| locked.then(|| o.snapshot()));
+            o.save_named(name, snapshot)
+        })
+    }
+
+    pub fn apply_saved_preset(name: &str, cx: &mut dyn Host) -> Result<(), String> {
+        if Self::state(cx).read(cx).flags.preset_from_env() {
+            return Err(crate::i18n::tr("The preset is locked for this session.").to_owned());
+        }
+        Self::try_update_flags(cx, |o| o.select_named(name))
+    }
+
+    pub fn update_active_preset(cx: &mut dyn Host) -> Result<(), String> {
+        let name = Self::state(cx)
+            .read(cx)
+            .flags
+            .saved_preset_name()
+            .map(str::to_owned)
+            .ok_or_else(|| crate::i18n::tr("Preset not found.").to_owned())?;
+        Self::try_update_flags(cx, |o| {
+            o.saved_presets.insert(name, o.snapshot());
+            Ok(())
+        })
+    }
+
+    pub fn delete_flag_preset(name: &str, cx: &mut dyn Host) -> Result<(), String> {
+        Self::try_update_flags(cx, |o| {
+            o.remove_named(name);
+            Ok(())
+        })
     }
 
     pub fn set_flag(id: FlagId, value: Value, cx: &mut dyn Host) -> Result<(), String> {
@@ -77,9 +119,16 @@ impl Dispatcher {
     /// Back to the preset's value.
     pub fn reset_flag(id: FlagId, cx: &mut dyn Host) {
         let slug = def(id).slug;
-        Self::update_flags(cx, |o| {
-            o.overrides.remove(slug);
-        });
+        Self::reset_flags_matching(cx, |key| key == slug);
+    }
+
+    fn reset_flags_matching(cx: &mut dyn Host, matches: impl Fn(&str) -> bool) {
+        let named = Self::state(cx)
+            .read(cx)
+            .flags
+            .saved_preset_name()
+            .map(str::to_owned);
+        Self::update_flags(cx, |o| o.reset_matching(named.as_deref(), matches));
     }
 
     /// Switch the base layer; the overrides go with it (picking "GitHub
@@ -87,6 +136,7 @@ impl Dispatcher {
     pub fn apply_preset(preset: Preset, cx: &mut dyn Host) {
         info!(preset = preset.slug(), "flags preset applied");
         Self::update_flags(cx, |o| {
+            o.active_preset = None;
             o.preset = preset;
             o.overrides.clear();
         });
@@ -95,21 +145,23 @@ impl Dispatcher {
     /// Back to the preset's values for every flag of `category` (the Flags
     /// dialog's group header).
     pub fn reset_category_flags(category: super::Category, cx: &mut dyn Host) {
-        Self::update_flags(cx, |o| {
-            o.overrides
-                .retain(|slug, _| super::by_slug(slug).is_none_or(|d| d.category() != category));
+        Self::reset_flags_matching(cx, |slug| {
+            super::by_slug(slug).is_some_and(|d| d.category() == category)
         });
     }
 
     /// Drop every override, keep the preset.
     pub fn reset_all_flags(cx: &mut dyn Host) {
-        Self::update_flags(cx, |o| o.overrides.clear());
+        Self::reset_flags_matching(cx, |_| true);
     }
 
     /// The stored layer as pretty JSON (the dialog's "Copy as JSON").
     pub fn export_flags_json(cx: &dyn Host) -> String {
-        serde_json::to_string_pretty(&Self::state(cx).read(cx).flag_overrides)
-            .unwrap_or_else(|_| "{}".to_string())
+        Self::state(cx)
+            .read(cx)
+            .flag_overrides
+            .current_file()
+            .json()
     }
 
     /// The stored layer as a `CORVENE_FLAGS` spec.
@@ -120,23 +172,11 @@ impl Dispatcher {
     /// Replace the stored layer with `text` (the dialog's "Paste JSON"):
     /// unknown slugs are dropped and reported, an invalid value aborts.
     pub fn import_flags_json(text: &str, cx: &mut dyn Host) -> Result<ImportReport, String> {
-        let mut parsed: FlagOverrides =
-            serde_json::from_str(text.trim()).map_err(|err| format!("Not a flags JSON: {err}"))?;
-        let mut report = ImportReport::default();
-        let mut keep = std::collections::BTreeMap::new();
-        for (slug, value) in std::mem::take(&mut parsed.overrides) {
-            match super::by_slug(&slug) {
-                Some(def) => {
-                    def.kind
-                        .validate(&value)
-                        .map_err(|err| format!("{}: {err}", def.ident()))?;
-                    keep.insert(slug, value);
-                }
-                None => report.unknown.push(slug),
-            }
-        }
-        parsed.overrides = keep;
-        Self::update_flags(cx, |o| *o = parsed);
+        let (file, report) = super::PresetFile::parse(text)?;
+        Self::try_update_flags(cx, |o| {
+            o.use_snapshot(None, file.values);
+            Ok(())
+        })?;
         Ok(report)
     }
 

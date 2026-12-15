@@ -26,6 +26,8 @@
 //! number or text field. A
 //! category header with modified flags offers "Reset to preset" for them.
 
+mod saved_presets;
+
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -42,6 +44,7 @@ use crate::autocompletion::highlighted;
 use crate::context_menu::MenuItem;
 use crate::dialog::window_title;
 use crate::icons::{Octicon, octicon};
+use crate::keyboard_nav::ControlFocus;
 use crate::scrollbar::{ScrollbarExt, gutter, scrollbar};
 use crate::theme::sizes::*;
 use crate::theme::{ActiveGhdTheme, mono_font};
@@ -92,10 +95,13 @@ impl StateFilter {
 }
 
 /// What the confirmation sheet asks about.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Confirm {
     ResetAll,
     Preset(Preset),
+    Saved(String),
+    Delete(String),
+    Update(String),
 }
 
 /// Where the search matched, as char positions for `highlighted`.
@@ -209,6 +215,8 @@ pub struct FlagsDialog {
     /// Routes ⌘F / Esc through the dialog while nothing inside has focus.
     focus_handle: FocusHandle,
     search: Entity<InputState>,
+    preset_name: Entity<InputState>,
+    incoming_preset: Option<flags::SavedPreset>,
     /// One input per Number / Text flag, created up front (never in render).
     inputs: HashMap<u16, Entity<InputState>>,
     /// The value each input was last written from; a core value that differs
@@ -265,6 +273,24 @@ impl FlagsDialog {
         })
         .detach();
 
+        let preset_name = cx.new(|cx| crate::widgets::localized_input(window, cx, "Preset name"));
+        cx.observe(&preset_name, |_, _, cx| cx.notify()).detach();
+        cx.subscribe_in(
+            &preset_name,
+            window,
+            |this, _, ev: &InputEvent, window, cx| {
+                if let InputEvent::PressEnter {
+                    secondary: false,
+                    shift: false,
+                } = ev
+                    && this.confirm.is_none()
+                    && this.nav == Nav::Presets
+                {
+                    this.save_preset(window, cx);
+                }
+            },
+        )
+        .detach();
         let (editable, overrides): (Vec<(&'static FlagDef, Value)>, FlagOverrides) = {
             let s = state.read(cx);
             (
@@ -309,6 +335,8 @@ impl FlagsDialog {
             state,
             focus_handle,
             search,
+            preset_name,
+            incoming_preset: None,
             inputs,
             synced,
             errors,
@@ -597,10 +625,15 @@ impl FlagsDialog {
     /// Pick `preset`, asking first when flags are modified (picking a preset
     /// clears the overrides).
     fn request_preset(&mut self, preset: Preset, window: &mut Window, cx: &mut Context<Self>) {
-        let custom = self.state.read(cx).flags.modified_count() > 0;
-        if custom {
+        let flags = &self.state.read(cx).flags;
+        if flags.preset_from_env() {
+            return;
+        }
+        self.import_note = None;
+        self.import_error = None;
+        if flags.is_custom() {
             self.open_confirm(Confirm::Preset(preset), window, cx);
-        } else if self.state.read(cx).flags.preset() != preset {
+        } else if flags.preset() != preset || flags.saved_preset_name().is_some() {
             Dispatcher::apply_preset(preset, cx);
         }
     }
@@ -613,11 +646,27 @@ impl FlagsDialog {
     }
 
     fn run_confirm(&mut self, cx: &mut Context<Self>) {
-        match self.confirm.take() {
-            Some(Confirm::ResetAll) => Dispatcher::reset_all_flags(cx),
-            Some(Confirm::Preset(preset)) => Dispatcher::apply_preset(preset, cx),
-            None => {}
-        }
+        self.import_note = None;
+        self.import_error = match self.confirm.take() {
+            Some(Confirm::ResetAll) => {
+                Dispatcher::reset_all_flags(cx);
+                None
+            }
+            Some(Confirm::Preset(preset)) => {
+                Dispatcher::apply_preset(preset, cx);
+                None
+            }
+            Some(Confirm::Saved(name)) => Dispatcher::apply_saved_preset(&name, cx).err(),
+            Some(Confirm::Update(name)) => {
+                if self.state.read(cx).flags.saved_preset_name() == Some(&name) {
+                    Dispatcher::update_active_preset(cx).err()
+                } else {
+                    Some(crate::tr("Preset not found.").to_owned())
+                }
+            }
+            Some(Confirm::Delete(name)) => Dispatcher::delete_flag_preset(&name, cx).err(),
+            None => None,
+        };
         cx.notify();
     }
 
@@ -688,6 +737,8 @@ impl FlagsDialog {
                     .into_any_element(),
                 NavTrailing::Text(text) => div()
                     .flex_none()
+                    .max_w(zpx(100.))
+                    .truncate()
                     .text_size(FONT_SIZE_SM())
                     .text_color(secondary)
                     .child(text)
@@ -858,14 +909,15 @@ impl FlagsDialog {
     fn flag_row(&self, def: &'static FlagDef, hit: &Hit, window: &Window, cx: &App) -> AnyElement {
         let t = cx.ghd();
         let id = def.id;
-        let (value, overridden, env_locked, available, preset) = {
+        let (value, overridden, env_locked, available, preset_title, preset_value) = {
             let flags = &self.state.read(cx).flags;
             (
                 flags.value(id).clone(),
                 flags.is_overridden(id),
                 flags.is_env_locked(id),
                 flags.is_available(id),
-                flags.preset(),
+                flags.preset_title(),
+                flags.preset_value(def),
             )
         };
         let disabled = env_locked || !available;
@@ -931,8 +983,8 @@ impl FlagsDialog {
                 crate::tr_format!(
                     "Modified ({} preset: {})",
                     "已修改（{} 预设为 {}）",
-                    preset.title(),
-                    crate::tr(&def.label_for(preset.value_of(def)))
+                    preset_title,
+                    crate::tr(&def.label_for(preset_value))
                 ),
                 Some(Octicon::Pencil),
                 t.accent.opacity(0.18),
@@ -1125,7 +1177,7 @@ impl FlagsDialog {
                     .ghd_tooltip(crate::tr_format!(
                         "Back to the {} preset's value",
                         "恢复为 {} 预设的值",
-                        preset.title()
+                        preset_title
                     ))
                     .text_size(FONT_SIZE_SM())
                     .on_click(move |_, _, cx| Dispatcher::reset_flag(id, cx)),
@@ -1279,7 +1331,7 @@ impl FlagsDialog {
 
     /// The Presets page: every preset with its details and numbers; a click
     /// picks it.
-    fn presets_page(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn presets_page(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.ghd().clone();
         let (current, custom, modified, values): (Preset, bool, usize, Vec<Value>) = {
             let flags = &self.state.read(cx).flags;
@@ -1343,9 +1395,11 @@ impl FlagsDialog {
                     )),
             );
         }
+        page = page.child(self.preset_library(window, cx));
+        let saved_active = self.state.read(cx).flags.saved_preset_name().is_some();
         let weak = cx.weak_entity();
         for (ix, preset) in Preset::ALL.into_iter().enumerate() {
-            let selected = preset == current;
+            let selected = !saved_active && preset == current;
             let on = REGISTRY
                 .iter()
                 .filter(|def| def.is_on(preset.value_of(def)))
@@ -1410,12 +1464,13 @@ impl FlagsDialog {
                     })
                     .when(selected, |d| d.bg(t.accent.opacity(0.08)))
                     .when(enabled, |d| {
-                        d.cursor_pointer().hover(move |s| s.bg(hover)).on_click(
-                            move |_, window, cx| {
+                        d.control_focus(cx)
+                            .cursor_pointer()
+                            .hover(move |s| s.bg(hover))
+                            .on_click(move |_, window, cx| {
                                 weak.update(cx, |this, cx| this.request_preset(preset, window, cx))
                                     .ok();
-                            },
-                        )
+                            })
                     })
                     .child(radio(("flags-preset-radio", ix), selected, cx).mt(zpx(3.)))
                     .child(
@@ -1492,10 +1547,10 @@ impl FlagsDialog {
     /// layout: Cancel is the primary button).
     fn confirm_sheet(&self, confirm: Confirm, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.ghd().clone();
-        let (preset, modified_names) = {
+        let (preset_title, mut modified_names) = {
             let flags = &self.state.read(cx).flags;
             (
-                flags.preset(),
+                flags.preset_title().to_owned(),
                 REGISTRY
                     .iter()
                     .filter(|def| flags.is_overridden(def.id))
@@ -1503,7 +1558,22 @@ impl FlagsDialog {
                     .collect::<Vec<_>>(),
             )
         };
+        if matches!(confirm, Confirm::Delete(_)) {
+            modified_names.clear();
+        }
         let n = modified_names.len();
+        let switch = |name: &str| {
+            (
+                crate::tr_format!("Switch to the {} preset?", "切换到 {} 预设？", name),
+                crate::tr_format!(
+                    "Every flag takes the {} preset's value, and your changes to {} are discarded.",
+                    "所有开关都将采用 {} 预设的值，你对 {} 的更改将被丢弃。",
+                    name,
+                    flag_count(n)
+                ),
+                crate::tr("Switch Preset").into(),
+            )
+        };
         let (title, body, action): (String, String, String) = match confirm {
             Confirm::ResetAll => (
                 crate::tr("Reset all flags?").into(),
@@ -1511,20 +1581,22 @@ impl FlagsDialog {
                     "{} you changed will go back to the {} preset's values.",
                     "你修改的 {} 将恢复为 {} 预设的值。",
                     flag_count(n),
-                    preset.title()
+                    preset_title
                 ),
                 crate::tr("Reset All").into(),
             ),
-            Confirm::Preset(to) => (
-                format!("Switch to the {} preset?", to.title()),
-                format!(
-                    "Every flag takes the {} preset's value, and your changes to {} are \
-                     discarded.",
-                    to.title(),
-                    flag_count(n)
-                ),
-                format!("Use {}", to.title()),
+            Confirm::Delete(name) => (
+                crate::tr_format!("Delete preset “{name}”?", "删除预设“{name}”？"),
+                crate::tr("Your current flags and exported files will be kept.").into(),
+                crate::tr("Delete").into(),
             ),
+            Confirm::Update(name) => (
+                crate::tr_format!("Update preset “{name}”?", "更新预设“{name}”？"),
+                crate::tr("Replace the saved preset with your current flag values.").into(),
+                crate::tr("Save Changes").into(),
+            ),
+            Confirm::Preset(preset) => switch(preset.title()),
+            Confirm::Saved(name) => switch(&name),
         };
         const SHOWN: usize = 6;
         let bullet = |text: String| {
@@ -1592,7 +1664,8 @@ impl FlagsDialog {
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
                         div()
-                            .h(zpx(50.))
+                            .min_h(zpx(50.))
+                            .py(SPACING())
                             .px(SPACING_DOUBLE())
                             .flex()
                             .items_center()
@@ -1630,10 +1703,17 @@ impl FlagsDialog {
                             .justify_end()
                             .gap(SPACING_HALF())
                             .children(crate::dialog::ok_cancel_order(vec![
-                                primary_button("flags-confirm-cancel", "Cancel", false, cx)
-                                    .min_w(zpx(120.))
-                                    .on_click(cancel),
-                                button("flags-confirm-ok", action, cx)
+                                primary_button(
+                                    "flags-confirm-cancel",
+                                    crate::tr("Cancel"),
+                                    false,
+                                    cx,
+                                )
+                                .a11y_button(crate::tr("Cancel"))
+                                .min_w(zpx(120.))
+                                .on_click(cancel),
+                                button("flags-confirm-ok", action.clone(), cx)
+                                    .a11y_button(action)
                                     .min_w(zpx(120.))
                                     .on_click(run),
                             ])),
@@ -1712,6 +1792,13 @@ impl Render for FlagsDialog {
         let query = self.search.read(cx).value().to_string();
         // "Custom" and Reset all cover hidden bug fixes too; the counts do not
         let custom = all_modified > 0;
+        let active_name = self
+            .state
+            .read(cx)
+            .flags
+            .saved_preset_name()
+            .map(str::to_owned);
+        let preset_title = active_name.as_deref().unwrap_or_else(|| preset.title());
         let hidden_modified = all_modified - modified;
 
         // ---- header ----
@@ -1772,7 +1859,20 @@ impl Render for FlagsDialog {
             .child(octicon(Octicon::KebabHorizontal, t.secondary_button_text))
             .on_click(move |ev: &ClickEvent, window, cx| {
                 let weak = weak.clone();
+                let save = weak.clone();
+                let export = weak.clone();
+                let import = weak.clone();
                 let items = vec![
+                    MenuItem::new(crate::tr("Save as Preset…"), move |window, cx| {
+                        let _ = save.update(cx, |this, cx| this.start_preset(None, window, cx));
+                    }),
+                    MenuItem::new(crate::tr("Export Current Preset…"), move |_, cx| {
+                        let _ = export.update(cx, |this, cx| this.export_preset(None, cx));
+                    }),
+                    MenuItem::new(crate::tr("Import Preset…"), move |window, cx| {
+                        let _ = import.update(cx, |this, cx| this.import_preset(window, cx));
+                    }),
+                    MenuItem::separator(),
                     MenuItem::new(crate::tr("Copy as JSON"), |_, cx| {
                         let json = Dispatcher::export_flags_json(cx);
                         cx.write_to_clipboard(ClipboardItem::new_string(json));
@@ -1906,9 +2006,9 @@ impl Render for FlagsDialog {
                 crate::tr("Presets"),
                 Octicon::Stack,
                 NavTrailing::Text(if custom {
-                    format!("{}*", preset.title()).into()
+                    format!("{preset_title}*").into()
                 } else {
-                    preset.title().into()
+                    preset_title.to_owned().into()
                 }),
                 cx,
             ))
@@ -1938,7 +2038,7 @@ impl Render for FlagsDialog {
 
         // ---- list ----
         let content: AnyElement = if self.nav == Nav::Presets {
-            self.presets_page(cx)
+            self.presets_page(window, cx)
         } else {
             let (items, hidden_matches) = self.visible_rows(&query, cx);
             let empty = items.is_empty();
@@ -2054,20 +2154,41 @@ impl Render for FlagsDialog {
         });
 
         // ---- footer: the preset ----
-        let preset_labels: Vec<SharedString> =
-            Preset::ALL.iter().map(|p| p.title().into()).collect();
-        let preset_ix = Preset::ALL.iter().position(|p| *p == preset);
-        let preset_shown: SharedString = if custom {
-            format!("{} (modified)", preset.title()).into()
+        let saved_names: Vec<_> = self
+            .state
+            .read(cx)
+            .flag_overrides
+            .saved_presets
+            .keys()
+            .cloned()
+            .collect();
+        let preset_labels: Vec<SharedString> = Preset::ALL
+            .iter()
+            .map(|p| p.title().into())
+            .chain(saved_names.iter().cloned().map(SharedString::from))
+            .collect();
+        let preset_ix = if let Some(name) = &active_name {
+            saved_names
+                .iter()
+                .position(|n| n == name)
+                .map(|i| i + Preset::ALL.len())
         } else {
-            preset.title().into()
+            Preset::ALL.iter().position(|p| *p == preset)
+        };
+        let preset_shown: SharedString = if custom {
+            crate::tr_format!("{} (modified)", "{}（已修改）", preset_title).into()
+        } else {
+            preset_title.to_owned().into()
         };
         let weak = cx.weak_entity();
         let on_preset: SelectHandler = Rc::new(move |ix, window, cx| {
-            if let Some(preset) = Preset::ALL.get(ix).copied() {
-                weak.update(cx, |this, cx| this.request_preset(preset, window, cx))
-                    .ok();
-            }
+            let _ = weak.update(cx, |this, cx| {
+                if let Some(preset) = Preset::ALL.get(ix).copied() {
+                    this.request_preset(preset, window, cx);
+                } else if let Some(name) = saved_names.get(ix - Preset::ALL.len()) {
+                    this.request_named(name.clone(), window, cx);
+                }
+            });
         });
         let compact_footer = crate::theme::compact(window);
         let footer = div()
@@ -2095,15 +2216,19 @@ impl Render for FlagsDialog {
                             d.flex_none().w(zpx(180.))
                         }
                     })
-                    .child(select_button(
-                        "flags-preset",
-                        preset_shown,
-                        preset_labels,
-                        preset_ix,
-                        preset_from_env,
-                        on_preset,
-                        cx,
-                    )),
+                    .child(
+                        select_button(
+                            "flags-preset",
+                            preset_shown.clone(),
+                            preset_labels,
+                            preset_ix,
+                            preset_from_env,
+                            on_preset,
+                            cx,
+                        )
+                        .a11y_button(crate::tr_format!("Preset: {}", "预设 {}", preset_shown))
+                        .when(active_name.is_some(), |d| d.ghd_tooltip(preset_shown)),
+                    ),
             )
             .when(!compact_footer, |d| {
                 d.child(
@@ -2122,7 +2247,15 @@ impl Render for FlagsDialog {
                                 self.state.read(cx).flag_lock_source(None)
                             )
                         } else {
-                            preset.description().to_string()
+                            if active_name.is_some() {
+                                crate::tr_format!(
+                                    "Saved preset based on {}",
+                                    "自定义预设，基于 {}",
+                                    preset.title()
+                                )
+                            } else {
+                                crate::tr(preset.description()).to_string()
+                            }
                         })
                         .when(self.nav != Nav::Presets, |d| {
                             d.cursor_pointer()
@@ -2144,24 +2277,36 @@ impl Render for FlagsDialog {
         let banner = self
             .import_error
             .clone()
-            .map(|message| dialog_error_banner(message, cx).into_any_element())
+            .map(|message| {
+                // This toolbar has no dialog-body padding for the shared
+                // banner's negative margins to cancel.
+                dialog_error_banner(message.clone(), cx)
+                    .m_0()
+                    .flex_none()
+                    .id("flags-error")
+                    .role(Role::Alert)
+                    .aria_label(message)
+                    .into_any_element()
+            })
             .or_else(|| {
                 self.import_note.clone().map(|note| {
                     div()
+                        .id("flags-feedback")
+                        .a11y_live(note.clone())
                         .flex_none()
                         .px(SPACING_DOUBLE())
                         .py(SPACING_HALF())
                         .border_b_1()
                         .border_color(t.box_border)
-                        .bg(t.banner_warning_background)
-                        .text_color(t.banner_warning_text)
+                        .bg(t.box_alt_background)
+                        .text_color(t.text)
                         .text_size(FONT_SIZE_SM())
                         .child(note)
                         .into_any_element()
                 })
             });
 
-        let confirm = self.confirm.map(|c| self.confirm_sheet(c, cx));
+        let confirm = self.confirm.clone().map(|c| self.confirm_sheet(c, cx));
 
         deferred(
             anchored().position(crate::theme::page_origin()).child(

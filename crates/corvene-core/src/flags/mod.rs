@@ -37,11 +37,13 @@ pub mod doc;
 pub mod env;
 pub mod presets;
 pub mod registry;
+mod saved;
 
 pub use dispatch::ImportReport;
 pub use env::EnvFlags;
 pub use presets::Preset;
 pub use registry::{REGISTRY, RETIRED, by_slug, def, find, ids, lookup};
+pub use saved::{PresetFile, SavedPreset};
 
 /// A flag's number: the hundreds digit is its category block.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -493,6 +495,12 @@ impl FlagDef {
 pub struct FlagOverrides {
     pub preset: Preset,
     pub overrides: BTreeMap<String, Value>,
+    // Keep the active values flat for older releases, settings export and
+    // CORVENE_FLAGS. The named snapshot is the baseline for Reset.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub saved_presets: BTreeMap<String, SavedPreset>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active_preset: Option<String>,
 }
 
 /// Where a resolved value came from.
@@ -511,6 +519,7 @@ pub struct Flags {
     sources: BTreeMap<FlagId, Source>,
     preset: Preset,
     preset_from_env: bool,
+    named: Option<(String, SavedPreset)>,
 }
 
 static OFF: Value = Value::Bool(false);
@@ -546,6 +555,11 @@ impl Flags {
     /// (locking); a flag this build cannot honour resolves to its GHD value.
     pub fn resolve(stored: &FlagOverrides, env: &EnvFlags) -> Flags {
         let preset = env.preset.unwrap_or(stored.preset);
+        let named = stored.active_preset.as_ref().and_then(|name| {
+            let profile = stored.saved_presets.get(name)?;
+            (env.preset.is_none() && profile.preset == preset)
+                .then(|| (name.clone(), profile.clone()))
+        });
         let mut values = BTreeMap::new();
         let mut sources = BTreeMap::new();
         for def in REGISTRY {
@@ -561,6 +575,13 @@ impl Flags {
                         warn!(flag = %def.ident(), %err, "ignoring invalid flag override")
                     }
                 }
+            }
+            if let Some((_, saved)) = &named {
+                source = if &value == saved.value_for(def) {
+                    Source::Preset
+                } else {
+                    Source::Override
+                };
             }
             if let Some(from_env) = env.values.get(&def.id) {
                 value = from_env.clone();
@@ -578,6 +599,7 @@ impl Flags {
             sources,
             preset,
             preset_from_env: env.preset.is_some(),
+            named,
         }
     }
 
@@ -605,6 +627,22 @@ impl Flags {
     /// The base preset (from `CORVENE_FLAGS` when it names one).
     pub fn preset(&self) -> Preset {
         self.preset
+    }
+
+    pub fn saved_preset_name(&self) -> Option<&str> {
+        self.named.as_ref().map(|(name, _)| name.as_str())
+    }
+
+    pub fn preset_title(&self) -> &str {
+        self.saved_preset_name()
+            .unwrap_or_else(|| self.preset.title())
+    }
+
+    pub fn preset_value<'a>(&'a self, def: &'a FlagDef) -> &'a Value {
+        self.named.as_ref().map_or_else(
+            || def.value_for(self.preset),
+            |(_, saved)| saved.value_for(def),
+        )
     }
 
     pub fn preset_from_env(&self) -> bool {

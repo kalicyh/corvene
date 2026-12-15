@@ -1,6 +1,5 @@
-//! The built-in presets: the base layer every flag resolves from before the
-//! user's overrides. "Custom" is not a preset, it is derived from having
-//! overrides.
+//! The built-in presets. Both the current configuration and each named
+//! snapshot use one of these as their base for new or unmodified flags.
 
 use serde::{Deserialize, Serialize};
 

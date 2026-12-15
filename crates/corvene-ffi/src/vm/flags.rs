@@ -93,12 +93,7 @@ pub fn flags(s: &AppState) -> FlagsVm {
                 }
                 Kind::Bool | Kind::Text { .. } => (Vec::new(), None, None, None),
             };
-            let preset_value = match preset {
-                Preset::GitHubDesktop => &def.ghd,
-                Preset::Familiar => &def.familiar,
-                Preset::Corvene => &def.corvene,
-                Preset::Max => &def.max,
-            };
+            let preset_value = flags.preset_value(def);
             FlagVm {
                 ident: def.ident(),
                 slug: def.slug.to_string(),
