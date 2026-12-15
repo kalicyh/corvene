@@ -3543,6 +3543,29 @@ fn commit_row(
         .w_full()
         .h(commit_row_height(cx))
         .flex_none()
+        .when(
+            list_focused
+                && is_selected
+                && selection.last() == Some(&commit.sha)
+                && crate::widgets::accessible_list_tooltips(cx),
+            |d| {
+                let mut text = format!(
+                    "{}\n{} <{}>\n{} · {}",
+                    commit.summary,
+                    commit.author.name,
+                    commit.author.email,
+                    crate::format::format_date_time(commit.author.date()),
+                    commit.short_sha()
+                );
+                if let Some(status) = &unpushed {
+                    text.push_str(&format!("\n{status}"));
+                }
+                d.child(crate::widgets::RowFocusTooltip {
+                    focus: list_focus.clone(),
+                    text,
+                })
+            },
+        )
         .bg(bg)
         // `.has-highlighted-commits .list-item:not(.highlighted) { opacity: 30% }`
         .when(dimmed, |d| d.opacity(0.3))

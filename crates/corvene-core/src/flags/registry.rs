@@ -4607,6 +4607,19 @@ registry! {
         code: &["crates/corvene-ui/src/dialogs/command_palette.rs", "crates/corvene-ui/src/app_menu.rs"],
     },
 
+    ACCESSIBLE_LIST_TOOLTIPS = 625 "accessible-list-tooltips" {
+        title: "Show details when list rows are focused",
+        summary: "Show details such as the author and date of a commit when hovering or navigating \
+                  with the keyboard.",
+        ghd_behaviour: "List details are available on hover only.",
+        nature: Nature::Feature,
+        kind: Kind::Bool,
+        corvene: OFF, ghd: OFF, familiar: OFF, max: OFF,
+        restart: false, visible: true, availability: available,
+        upstream: &[],
+        code: &["crates/corvene-ui/src/widgets.rs", "crates/corvene-ui/src/dialogs/preferences.rs"],
+    },
+
     // ---- 700 Changes & diffs ----
 
     /// Changes list: lines added / deleted per file and in total.

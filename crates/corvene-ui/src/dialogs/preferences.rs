@@ -3253,6 +3253,7 @@ impl PreferencesDialog {
             .flex()
             .flex_col()
             .child(section_heading(crate::tr("Accessibility"), cx))
+            .child(self.flag_control(corvene_core::flags::ids::ACCESSIBLE_LIST_TOOLTIPS, cx))
             .child(checkbox_row(
                 "prefs-underline-links",
                 underline,

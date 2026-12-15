@@ -1545,6 +1545,34 @@ impl BranchFoldout {
                 },
                 current,
             )
+            .when(crate::widgets::accessible_list_tooltips(cx), |d| {
+                let mut text = branch.name.clone();
+                if let Some(author) = &branch.tip_author {
+                    text.push_str(&format!("\n{author}"));
+                }
+                if let Some(date) = &date {
+                    text.push_str(&format!("\n{date}"));
+                }
+                if let Some(upstream) = &branch.upstream {
+                    text.push_str(&format!("\n{upstream}"));
+                }
+                if let Some((sync, _)) = &sync_state {
+                    text.push_str(&format!("\n{sync}"));
+                }
+                if stashed {
+                    text.push_str(crate::tr("\nStashed changes"));
+                }
+                d.ghd_tooltip(text.clone()).when(selected && focused, |d| {
+                    d.relative().child(crate::widgets::RowFocusTooltip {
+                        focus: if keyboard {
+                            self.filter.read(cx).focus_handle(cx)
+                        } else {
+                            self.list_focus.clone()
+                        },
+                        text,
+                    })
+                })
+            })
             // `.branches-list-item`: 30 px rows
             .h(zpx(30.))
             .w_full()

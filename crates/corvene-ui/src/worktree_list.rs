@@ -324,9 +324,22 @@ impl WorktreeFoldout {
                 ),
                 current,
             )
-            .when(show_path, |d| {
-                d.ghd_tooltip(format!("{name}\n{}", path.display()))
-            })
+            .when(
+                show_path || crate::widgets::accessible_list_tooltips(cx),
+                |d| {
+                    let text = if crate::widgets::accessible_list_tooltips(cx) {
+                        format!("{name}\n{description}\n{}", path.display())
+                    } else {
+                        format!("{name}\n{}", path.display())
+                    };
+                    d.ghd_tooltip(text.clone()).when(highlighted, |d| {
+                        d.relative().child(crate::widgets::RowFocusTooltip {
+                            focus: self.filter.read(cx).focus_handle(cx),
+                            text,
+                        })
+                    })
+                },
+            )
             .h(WORKTREE_ROW_HEIGHT())
             .w_full()
             .flex()

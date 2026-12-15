@@ -397,3 +397,95 @@ fn apply_edits(o: &mut FlagOverrides, preset: Preset, edits: Vec<(FlagId, Value)
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::flags::EnvFlags;
+
+    #[test]
+    fn optional_features_round_trip_independently_of_each_preset() {
+        let enabled = [
+            ids::FAVORITES_SIDEBAR,
+            ids::REPOSITORY_GROUP_FAVORITES,
+            ids::MANAGE_REPOSITORY_GROUPS,
+            ids::GH_REPOSITORY_AUTH,
+            ids::GIT_IDENTITY_RULES,
+            ids::GIT_IDENTITY_AVATARS,
+            ids::SUGGEST_VERSION_TAG,
+        ];
+        for preset in Preset::ALL {
+            let mut stored = FlagOverrides {
+                preset,
+                ..Default::default()
+            };
+            let env = EnvFlags::default();
+            let flags = Flags::resolve(&stored, &env);
+            let corvene = matches!(preset, Preset::Corvene | Preset::Max);
+            assert_eq!(
+                flags.text(ids::APP_LANGUAGE),
+                if corvene { "system" } else { "en" }
+            );
+            for id in enabled {
+                assert_eq!(flags.bool(id), corvene, "{}", def(id).ident());
+            }
+            for id in [ids::GH_CLONE_LIST, ids::ACCESSIBLE_LIST_TOOLTIPS] {
+                assert!(!flags.bool(id));
+            }
+            let edits = enabled
+                .into_iter()
+                .chain([ids::GH_CLONE_LIST, ids::ACCESSIBLE_LIST_TOOLTIPS])
+                .map(|id| (id, Value::Bool(!flags.bool(id))))
+                .chain([(ids::APP_LANGUAGE, Value::text("zh-CN"))]);
+            let changes = checked_edits(&flags, edits).unwrap();
+            apply_edits(&mut stored, preset, changes.clone());
+            let saved = serde_json::to_string(&stored).unwrap();
+            let loaded = Flags::resolve(&serde_json::from_str(&saved).unwrap(), &env);
+            for (id, value) in changes {
+                assert_eq!(loaded.value(id), &value, "{}", def(id).ident());
+            }
+            assert_eq!(
+                flags.bool(ids::GH_CLI_ACCOUNT),
+                loaded.bool(ids::GH_CLI_ACCOUNT)
+            );
+            assert_eq!(
+                flags.bool(ids::PINNED_REPOSITORIES),
+                loaded.bool(ids::PINNED_REPOSITORIES)
+            );
+            assert!(loaded.restart_pending(&flags).is_empty());
+        }
+    }
+
+    #[test]
+    fn settings_edits_follow_the_effective_preset_and_keep_locked_flags() {
+        let mut stored = FlagOverrides::default();
+        let mut env = EnvFlags {
+            preset: Some(Preset::GitHubDesktop),
+            ..Default::default()
+        };
+        env.values.insert(ids::GH_CLONE_LIST, Value::Bool(false));
+        let initial = Flags::resolve(&stored, &env);
+        let edits = [
+            (ids::FAVORITES_SIDEBAR, Value::Bool(true)),
+            (ids::APP_LANGUAGE, Value::text("zh-CN")),
+        ];
+        let mixed = edits
+            .clone()
+            .into_iter()
+            .chain([(ids::GH_CLONE_LIST, Value::Bool(true))]);
+        assert!(checked_edits(&initial, mixed).is_err());
+        assert!(checked_edits(&initial, [(ids::APP_LANGUAGE, Value::text("unknown"))]).is_err());
+        let checked = checked_edits(&initial, edits).unwrap();
+        apply_edits(&mut stored, initial.preset(), checked);
+        let changed = Flags::resolve(&stored, &env);
+        assert!(changed.bool(ids::FAVORITES_SIDEBAR));
+        assert_eq!(changed.text(ids::APP_LANGUAGE), "zh-CN");
+        assert!(!changed.bool(ids::GH_CLONE_LIST));
+        apply_edits(
+            &mut stored,
+            changed.preset(),
+            vec![(ids::FAVORITES_SIDEBAR, Value::Bool(false))],
+        );
+        assert!(!Flags::resolve(&stored, &env).is_overridden(ids::FAVORITES_SIDEBAR));
+    }
+}

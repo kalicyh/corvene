@@ -2037,6 +2037,110 @@ pub trait IconButtonA11y: StatefulInteractiveElement + Sized {
 
 impl<E: StatefulInteractiveElement> IconButtonA11y for E {}
 
+pub fn accessible_list_tooltips(cx: &App) -> bool {
+    corvene_core::AppState::try_global(cx).is_some_and(|state| {
+        state
+            .read(cx)
+            .flags
+            .bool(corvene_core::flags::ids::ACCESSIBLE_LIST_TOOLTIPS)
+    })
+}
+
+/// The filter or virtual list owns real keyboard focus. Only the active
+/// row mounts this child; GPUI drops its timer and dismissal state when it
+/// disappears. Mouse hover keeps using the normal row tooltip.
+#[derive(IntoElement)]
+pub struct RowFocusTooltip {
+    pub focus: FocusHandle,
+    pub text: String,
+}
+
+struct RowTipState {
+    ready: bool,
+    _escape: Subscription,
+    _timer: Task<()>,
+}
+
+impl RenderOnce for RowFocusTooltip {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let layer = div().absolute().size_full();
+        if !window.last_input_was_keyboard()
+            || !self.focus.is_focused(window)
+            || !accessible_list_tooltips(cx)
+        {
+            return layer.into_any_element();
+        }
+        let state = window.use_keyed_state(
+            "focused-row-tip",
+            cx,
+            |window, cx: &mut Context<RowTipState>| {
+                let timer = cx.spawn(async move |this, cx| {
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_secs(1))
+                        .await;
+                    let _ = this.update(cx, |s, cx| {
+                        s.ready = true;
+                        cx.notify();
+                    });
+                });
+                let id = window.window_handle().window_id();
+                let weak = cx.weak_entity();
+                let escape = cx.intercept_keystrokes(move |event, window, cx| {
+                    if event.keystroke.key == "escape" && window.window_handle().window_id() == id {
+                        let _ = weak.update(cx, |s, cx| {
+                            if s.ready {
+                                s.ready = false;
+                                cx.stop_propagation();
+                                cx.notify();
+                            }
+                        });
+                    }
+                });
+                RowTipState {
+                    ready: false,
+                    _escape: escape,
+                    _timer: timer,
+                }
+            },
+        );
+        if !state.read(cx).ready {
+            return layer.into_any_element();
+        }
+        let text = SharedString::from(self.text);
+        layer
+            .id("focused-row-description")
+            .a11y_live(text.clone())
+            .child(
+                canvas(
+                    move |bounds, window, cx| {
+                        if !window.content_mask().bounds.contains(&bounds.center()) {
+                            return;
+                        }
+                        let view = cx.new(|_| TextTooltip {
+                            text,
+                            bold: None,
+                            anchor: Some((bounds, TooltipDirection::SouthEast)),
+                            fixed_width: false,
+                            titled: false,
+                        });
+                        let focus = self.focus;
+                        window.set_tooltip(AnyTooltip {
+                            view: view.into(),
+                            mouse_position: bounds.origin,
+                            check_visible_and_update: Rc::new(move |_, window, _| {
+                                focus.is_focused(window) && window.last_input_was_keyboard()
+                            }),
+                        });
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full(),
+            )
+            .into_any_element()
+    }
+}
+
 /// VoiceOver for list rows and banners (GHD `List` rows are `role="option"`
 /// with `aria-selected`; `AriaLiveContainer` for banners).
 pub trait ListRowA11y: StatefulInteractiveElement + Sized {

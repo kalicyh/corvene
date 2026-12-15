@@ -1156,6 +1156,27 @@ impl RepositoryFoldout {
         } else {
             t.text_secondary
         };
+        let tooltip = repository_list_item_tooltip(repo);
+        let bold = 0..tooltip.full_name.len();
+        let mut text = tooltip.full_name;
+        if let Some(alias) = &tooltip.alias {
+            text.push_str(&format!(" ({alias})"));
+        }
+        text.push('\n');
+        text.push_str(&tooltip.path);
+        // Corvene (`273-fork-parent-in-tooltip`)
+        if let Some(parent) = crate::toolbar::fork_parent(repo, self.state.read(cx)) {
+            text.push_str(&crate::tr_format!(
+                "\nFork of {parent}",
+                "\n复刻自 {parent}"
+            ));
+        }
+        if remote_not_found {
+            text.push_str(crate::tr(
+                "\nThe remote repository was not found: it may have been deleted or \
+                         renamed, or you no longer have access to it.",
+            ));
+        }
         div()
             .id(row_id)
             .group("repository-row")
@@ -1185,30 +1206,17 @@ impl RepositoryFoldout {
                 !(selected && crate::widgets::selection_keeps_colour_on_hover(cx)),
                 move |d| d.hover(move |s| s.bg(hover_bg)),
             )
-            // `renderTooltip`: the GitHub full name (or name) in bold, the
-            // alias in parentheses, then the path
-            .tooltip({
-                let tooltip = repository_list_item_tooltip(repo);
-                let bold = 0..tooltip.full_name.len();
-                let mut text = tooltip.full_name;
-                if let Some(alias) = &tooltip.alias {
-                    text.push_str(&format!(" ({alias})"));
-                }
-                text.push('\n');
-                text.push_str(&tooltip.path);
-                // Corvene (`273-fork-parent-in-tooltip`)
-                if let Some(parent) = crate::toolbar::fork_parent(repo, self.state.read(cx)) {
-                    text.push_str(&format!("\nFork of {parent}"));
-                }
-                if remote_not_found {
-                    text.push_str(
-                        "\nThe remote repository was not found: it may have been deleted or \
-                         renamed, or you no longer have access to it.",
-                    );
-                }
-                crate::widgets::rich_tooltip(text, bold)
-            })
+            .tooltip(crate::widgets::rich_tooltip(text.clone(), bold))
             .tooltip_show_delay(crate::widgets::TOOLTIP_DELAY)
+            .when(
+                highlighted && crate::widgets::accessible_list_tooltips(cx),
+                |d| {
+                    d.relative().child(crate::widgets::RowFocusTooltip {
+                        focus: self.filter.read(cx).focus_handle(cx),
+                        text,
+                    })
+                },
+            )
             .on_click({
                 let row = repo.clone();
                 move |_, _, cx| select_row(&row, cx)
