@@ -3174,6 +3174,10 @@ impl Dispatcher {
                             } else {
                                 rs.commits_exhausted = batch.len() < corvene_git::COMMIT_BATCH_SIZE;
                                 rs.commits = batch;
+                                // A fetch can change decorations without moving HEAD.
+                                if let Some(folds) = &mut rs.merge_folds {
+                                    folds.rebuild(&rs.commits);
+                                }
                             }
                             // the filter's selection is not in the plain list
                             let missing = !rs.compare.is_comparing()
@@ -4215,38 +4219,24 @@ impl Dispatcher {
     /// GHD `_createTag`: the new tag joins `tagsToPush`.
     /// `message` is empty unless flag `823` shows the Message field.
     pub fn create_tag(id: u64, name: String, sha: String, message: String, cx: &mut dyn Host) {
-        let Some((git, workdir)) = Self::repo_context(id, cx) else {
-            return;
-        };
-        let tag = name.clone();
-        let task = cx
-            .background_executor()
-            .spawn(async move { corvene_git::create_tag(git, &workdir, &name, &sha, &message) });
-        cx.spawn(async move |cx: &mut AsyncCtx| {
-            let result = task.await;
-            cx.update(|cx| {
-                match result {
-                    Ok(()) => Self::update_tags_to_push(id, cx, |tags| {
-                        if !tags.contains(&tag) {
-                            tags.push(tag);
-                        }
-                    }),
-                    Err(err) => Self::show_error(crate::i18n::tr("Could not create tag"), &err, cx),
-                }
-                Self::refresh_repository(id, cx);
-            });
-        })
-        .detach();
+        let (tag, target) = (name.clone(), sha.clone());
+        Self::run_history_op_then(
+            id,
+            crate::i18n::tr("Could not create tag"),
+            move |git, workdir| corvene_git::create_tag(git, &workdir, &name, &sha, &message),
+            move |cx| Self::local_tag_changed(id, tag, Some(&target), cx),
+            cx,
+        );
     }
 
     /// GHD `_deleteTag` (only unpushed tags are offered): it leaves `tagsToPush`.
     pub fn delete_tag(id: u64, name: String, cx: &mut dyn Host) {
         let tag = name.clone();
-        Self::update_tags_to_push(id, cx, |tags| tags.retain(|t| *t != tag));
-        Self::run_history_op(
+        Self::run_history_op_then(
             id,
             crate::i18n::tr("Could not delete tag"),
             move |git, workdir| corvene_git::delete_tag(git, &workdir, &name),
+            move |cx| Self::local_tag_changed(id, tag, None, cx),
             cx,
         );
     }

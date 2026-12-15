@@ -218,7 +218,7 @@ fn remote_action(state: &AppState, id: u64, branch: &Branch) -> Option<Suggested
         let mut kinds = Vec::new();
         let mut counts = Vec::new();
         if ab.ahead > 0 {
-            kinds.push("commits");
+            kinds.push(crate::tr("commits"));
             counts.push(if ab.ahead == 1 {
                 crate::tr("1 local commit").to_string()
             } else {
@@ -230,9 +230,9 @@ fn remote_action(state: &AppState, id: u64, branch: &Branch) -> Option<Suggested
             });
         }
         if tags > 0 {
-            kinds.push("tags");
+            kinds.push(crate::tr("tags"));
             counts.push(if tags == 1 {
-                "1 tag".to_string()
+                crate::tr("1 tag").to_string()
             } else {
                 crate::tr_format!(
                     "{} tags",
@@ -247,22 +247,22 @@ fn remote_action(state: &AppState, id: u64, branch: &Branch) -> Option<Suggested
             title: crate::tr_format!(
                 "Push {} to the {remote} remote",
                 "将{0}推送到 {remote} 远端",
-                kinds.join(" and ")
+                kinds.join(crate::tr(" and "))
             )
             .into(),
             description: Some(
                 crate::tr_format!(
                     "You have {} waiting to be pushed to {host}.",
                     "你有 {0} 等待推送到 {host}。",
-                    counts.join(" and ")
+                    counts.join(crate::tr(" and "))
                 )
                 .into(),
             ),
-            hint: crate::tr(
-                "Always available in the toolbar when there are local commits waiting to be \
-                   pushed or",
-            )
-            .into(),
+            hint: if tags > 0 {
+                crate::tr("Push pending tags from the toolbar or press")
+            } else {
+                crate::tr("Always available in the toolbar when there are local commits waiting to be pushed or")
+            }.into(),
             keys: &["⌘", "P"],
             button_label: crate::tr_format!("Push {remote}", "推送 {remote}").into(),
             primary: true,

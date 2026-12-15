@@ -55,6 +55,12 @@ pub struct MergeFolds {
     pub commits: Vec<Commit>,
 }
 
+impl MergeFolds {
+    pub(crate) fn rebuild(&mut self, commits: &[Commit]) {
+        *self = build(commits, self.marks.expanded.clone());
+    }
+}
+
 /// Each merge on the first-parent line of `commits` (tip first) with the
 /// commits only its other parents reach.
 fn group(commits: &[Commit]) -> (HashMap<String, Vec<String>>, HashMap<String, String>) {
@@ -205,6 +211,28 @@ mod tests {
 
     fn shas(folds: &MergeFolds) -> Vec<&str> {
         folds.commits.iter().map(|c| c.sha.as_str()).collect()
+    }
+
+    #[test]
+    fn tags_refresh_at_the_same_tip_without_losing_expanded_rows() {
+        let mut rs = crate::state::RepositoryState::default();
+        rs.commits = log();
+        rs.merge_folds = Some(build(&rs.commits, HashSet::from(["m2".into()])));
+        rs.history_filter.commits = vec![rs.commits[2].clone()];
+        rs.selected_commits = vec!["b2".into()];
+        for name in ["v1", "v2", "v2"] {
+            rs.update_loaded_tag(name, Some("b2"));
+        }
+        assert_eq!(rs.visible_commits()[2].tags, ["v2", "v1"]);
+        assert_eq!(rs.history_filter.commits[0].tags, ["v2", "v1"]);
+        rs.update_loaded_tag("v1", None);
+        assert_eq!(rs.visible_commits()[2].tags, ["v2"]);
+        assert_eq!(rs.commits[2].tags, ["v2"]);
+        assert_eq!(rs.selected_commits, ["b2"]);
+        rs.commits[2].tags.clear();
+        rs.merge_folds.as_mut().unwrap().rebuild(&rs.commits);
+        assert_eq!(rs.visible_commits()[2].sha, "b2");
+        assert!(rs.visible_commits()[2].tags.is_empty());
     }
 
     #[test]

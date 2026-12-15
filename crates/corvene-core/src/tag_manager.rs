@@ -98,6 +98,40 @@ pub fn tags_of<'a>(s: &AppState, rs: &'a RepositoryState) -> Option<&'a TagsView
     rs.tags_view.as_ref()
 }
 
+impl RepositoryState {
+    /// Refreshing HEAD only reads the first page. Keep older pages, search
+    /// results and the folded projection in sync without moving the selection.
+    pub(crate) fn update_loaded_tag(&mut self, tag: &str, target: Option<&str>) {
+        let update = |commits: &mut [Commit]| {
+            for commit in commits {
+                if target == Some(commit.sha.as_str()) {
+                    if !commit.tags.iter().any(|t| t == tag) {
+                        commit.tags.push(tag.to_owned());
+                        commit.tags.sort_unstable_by(|a, b| b.cmp(a));
+                    }
+                } else {
+                    commit.tags.retain(|t| t != tag);
+                }
+            }
+        };
+        update(&mut self.commits);
+        update(&mut self.history_filter.commits);
+        update(&mut self.compare.commits);
+        if let Some(folds) = &mut self.merge_folds {
+            update(&mut folds.commits);
+        }
+        if let Some(all) = &mut self.all_branches {
+            update(&mut all.commits);
+        }
+        if let Some(view) = &mut self.tags_view {
+            update(&mut view.commits);
+        }
+        if let Some(reflog) = &mut self.reflog {
+            update(&mut reflog.commits);
+        }
+    }
+}
+
 impl Dispatcher {
     /// Branch › Tags…: History lists the tags.
     pub fn show_tags(id: u64, cx: &mut dyn Host) {
@@ -248,11 +282,30 @@ impl Dispatcher {
         }
     }
 
-    /// A tag was pushed or deleted elsewhere than in `tagsToPush`'s paths:
-    /// read the repository again (the open list reloads with History) and
-    /// the branch list's tags (`899`).
+    /// Called only after Git confirmed the change. The history operation
+    /// already requested a repository refresh.
+    pub(crate) fn local_tag_changed(id: u64, tag: String, target: Option<&str>, cx: &mut dyn Host) {
+        Self::state(cx).update(cx, |s, cx| {
+            if let Some(rs) = s.repo_states.get_mut(&id) {
+                rs.update_loaded_tag(&tag, target);
+                cx.notify();
+            }
+        });
+        Self::update_tags_to_push(id, cx, |tags| {
+            tags.retain(|t| *t != tag);
+            if target.is_some() {
+                tags.push(tag);
+            }
+        });
+        Self::refresh_branch_list_tags(id, cx);
+    }
+
     pub(crate) fn tags_changed(id: u64, cx: &mut dyn Host) {
         Self::refresh_repository(id, cx);
+        Self::refresh_branch_list_tags(id, cx);
+    }
+
+    fn refresh_branch_list_tags(id: u64, cx: &mut dyn Host) {
         if Self::state(cx)
             .read(cx)
             .repo_states

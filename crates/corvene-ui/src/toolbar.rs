@@ -687,26 +687,34 @@ pub fn toolbar_models(
                 ..base
             },
             Some(Tip::Valid { .. }) => {
+                use corvene_core::remote::TrackingAction;
                 let ab = ab.unwrap_or_default();
+                let pending = repo.map_or(0, |r| r.tags_to_push.len());
+                let force = force_push == corvene_core::ForcePushState::Recommended
+                    && push_target.is_none();
+                let pending_note = (pending > 0).then(|| {
+                    SharedString::from(crate::tr_format!(
+                        "{pending} tag{} to push",
+                        "{pending} 个标签{}待推送",
+                        crate::plural_suffix(pending > 1)
+                    ))
+                });
                 // `1222-push-target-guard`: where a push of this branch goes
                 let target = mismatch.as_ref().filter(|_| push_target.is_none());
                 let push_description: SharedString = match target {
                     Some(m) => crate::tr_format!("To {}", "到 {}", m.upstream).into(),
-                    None => last_fetched.clone(),
+                    None => pending_note.clone().unwrap_or_else(|| last_fetched.clone()),
                 };
-                if ab.ahead == 0 && ab.behind == 0 {
-                    ToolbarButtonModel {
+                match TrackingAction::for_branch(ab, pending, force) {
+                    TrackingAction::Fetch => ToolbarButtonModel {
                         icon: Octicon::SyncClockwise,
                         description: last_fetched,
                         title: crate::tr_format!("Fetch {remote_name}", "获取 {remote_name}")
                             .into(),
                         tooltip: target.map(mismatch_tooltip),
                         ..base
-                    }
-                } else if force_push == corvene_core::ForcePushState::Recommended
-                    && push_target.is_none()
-                {
-                    ToolbarButtonModel {
+                    },
+                    TrackingAction::ForcePush => ToolbarButtonModel {
                         icon: Octicon::ArrowUp,
                         tooltip: target.map(mismatch_tooltip),
                         description: push_description,
@@ -718,12 +726,11 @@ pub fn toolbar_models(
                         badge: Some(ab),
                         arrow: true,
                         ..base
-                    }
-                } else if ab.behind > 0 {
-                    ToolbarButtonModel {
+                    },
+                    TrackingAction::Pull => ToolbarButtonModel {
                         tooltip: incoming_tooltip(ab.behind, repo_state, state),
                         icon: Octicon::ArrowDown,
-                        description: last_fetched,
+                        description: pending_note.unwrap_or(last_fetched),
                         title: if pull_with_rebase {
                             crate::tr_format!(
                                 "Pull {remote_name} with rebase",
@@ -736,26 +743,29 @@ pub fn toolbar_models(
                         badge: Some(ab),
                         arrow: true,
                         ..base
-                    }
-                } else {
-                    // Corvene (`1101-push-size-tooltip`)
-                    let push_size = repo.and_then(|r| Dispatcher::push_size_for(state, r.id));
-                    ToolbarButtonModel {
-                        icon: Octicon::ArrowUp,
-                        description: push_description,
-                        title: crate::tr_format!(
-                            "Push {push_remote_name}",
-                            "推送 {push_remote_name}"
-                        )
-                        .into(),
-                        badge: Some(ab),
-                        arrow: true,
-                        load_push_size: push_size.is_some() && target.is_none(),
-                        tooltip: match target {
-                            Some(m) => Some(mismatch_tooltip(m)),
-                            None => push_size.map(push_size_tooltip),
-                        },
-                        ..base
+                    },
+                    TrackingAction::Push => {
+                        // Corvene (`1101-push-size-tooltip`)
+                        let push_size = repo
+                            .filter(|_| ab.ahead > 0)
+                            .and_then(|r| Dispatcher::push_size_for(state, r.id));
+                        ToolbarButtonModel {
+                            icon: Octicon::ArrowUp,
+                            description: push_description,
+                            title: crate::tr_format!(
+                                "Push {push_remote_name}",
+                                "推送 {push_remote_name}"
+                            )
+                            .into(),
+                            badge: (ab.ahead > 0).then_some(ab),
+                            arrow: true,
+                            load_push_size: push_size.is_some() && target.is_none(),
+                            tooltip: match target {
+                                Some(m) => Some(mismatch_tooltip(m)),
+                                None => push_size.map(push_size_tooltip),
+                            },
+                            ..base
+                        }
                     }
                 }
             }

@@ -221,6 +221,53 @@ pub enum ForcePushState {
     Recommended,
 }
 
+/// Shared by the toolbar and its main click for a branch with an upstream.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrackingAction {
+    Fetch,
+    Pull,
+    Push,
+    ForcePush,
+}
+
+impl TrackingAction {
+    pub fn for_branch(ab: AheadBehind, pending_tags: usize, force: bool) -> Self {
+        if ab.ahead == 0 && ab.behind == 0 && pending_tags == 0 {
+            Self::Fetch
+        } else if force {
+            Self::ForcePush
+        } else if ab.behind > 0 {
+            Self::Pull
+        } else {
+            Self::Push
+        }
+    }
+}
+
+/// A non-atomic push may have published some tags before another ref was
+/// rejected. On failure only remove tags explicitly acknowledged by Git.
+fn confirmed_tags(
+    mut sent: Vec<String>,
+    result: &Result<(), corvene_git::GitError>,
+) -> Vec<String> {
+    match result {
+        Ok(()) => sent,
+        Err(corvene_git::GitError::Failed { stderr, .. }) if !sent.is_empty() => {
+            let accepted: std::collections::HashSet<_> = stderr
+                .lines()
+                .filter_map(|line| {
+                    let line = line.trim().strip_prefix("* [new tag]")?.trim();
+                    let (src, dst) = line.split_once(" -> ")?;
+                    (src == dst).then_some(dst)
+                })
+                .collect();
+            sent.retain(|name| accepted.contains(name.as_str()));
+            sent
+        }
+        Err(_) => Vec::new(),
+    }
+}
+
 pub(crate) const BACKGROUND_FETCH_INTERVAL: Duration = Duration::from_secs(60 * 60);
 const BACKGROUND_FETCH_MINIMUM: Duration = Duration::from_secs(5 * 60);
 /// `298-background-fetch-skips-unchanged`: a real background fetch runs at
@@ -1986,13 +2033,16 @@ impl Dispatcher {
         let remote_url = remote.url.clone();
         // GHD `pushRepo(…, gitStore.tagsToPush)`: unpushed tags ride along
         // (not on a partial push: they may point past its commit)
-        let tags: Vec<String> = Self::state(cx)
+        let pushed_tags: Vec<String> = Self::state(cx)
             .read(cx)
             .repository(id)
             .filter(|_| up_to.is_none())
             .map(|r| r.tags_to_push.clone())
             .unwrap_or_default();
-        let pushed_tags = !tags.is_empty();
+        let tags: Vec<_> = pushed_tags
+            .iter()
+            .map(|tag| format!("refs/tags/{tag}"))
+            .collect();
         // GHD's plain fetch after a push, plus `249` / `250`
         let fetch_options = corvene_git::FetchOptions {
             prune_tags: false,
@@ -2086,9 +2136,11 @@ impl Dispatcher {
                             .remove(&force_push_branch);
                     });
                 }
-                // `clearTagsToPush` once the push went through
-                if pushed && pushed_tags {
-                    Self::update_tags_to_push(id, cx, Vec::clear);
+                let pushed_tags = confirmed_tags(pushed_tags, &result);
+                if !pushed_tags.is_empty() {
+                    Self::update_tags_to_push(id, cx, |tags| {
+                        tags.retain(|tag| !pushed_tags.contains(tag))
+                    });
                 }
                 // `345-issues`: a branch made from an issue is linked to it
                 // on GitHub once it is there
@@ -2396,17 +2448,18 @@ impl Dispatcher {
         if upstream.is_none() {
             return Self::push(id, false, None, cx);
         }
-        match ab {
-            Some(ab) if ab.ahead == 0 && ab.behind == 0 => Self::fetch(id, false, cx),
-            // a rewritten branch is force-pushed to its upstream, not to
-            // another push remote (`1109-remote-manager`)
-            _ if Self::force_push_state(id, cx) == ForcePushState::Recommended
-                && Self::push_target_in(Self::state(cx).read(cx), id).is_none() =>
-            {
-                Self::confirm_or_force_push(id, cx)
-            }
-            Some(ab) if ab.behind > 0 => Self::pull(id, cx),
-            _ => Self::push(id, false, None, cx),
+        let state = Self::state(cx).read(cx);
+        let tags = state
+            .repository(id)
+            .map_or(0, |repo| repo.tags_to_push.len());
+        // Only a rewritten branch pushed to its own upstream can recommend force.
+        let force = Self::force_push_state_in(state, id) == ForcePushState::Recommended
+            && Self::push_target_in(state, id).is_none();
+        match TrackingAction::for_branch(ab.unwrap_or_default(), tags, force) {
+            TrackingAction::Fetch => Self::fetch(id, false, cx),
+            TrackingAction::ForcePush => Self::confirm_or_force_push(id, cx),
+            TrackingAction::Pull => Self::pull(id, cx),
+            TrackingAction::Push => Self::push(id, false, None, cx),
         }
     }
 
@@ -3347,6 +3400,37 @@ fn pushed_after_fetch(pushed_at: Option<SystemTime>, last_fetched: SystemTime) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_partially_rejected_push_only_clears_confirmed_tags() {
+        let tags = vec!["v1".to_owned(), "v2".to_owned()];
+        let failed = Err(corvene_git::GitError::Failed {
+            args: "push".into(),
+            code: Some(1),
+            stderr: " * [new tag]         v1 -> v1\n ! [remote rejected] v2 -> v2 (denied)\n"
+                .into(),
+        });
+        assert_eq!(confirmed_tags(tags.clone(), &failed), ["v1"]);
+        assert_eq!(confirmed_tags(tags.clone(), &Ok(())), tags);
+    }
+
+    #[test]
+    fn tags_to_push_do_not_change_the_commit_count_or_override_pull() {
+        use TrackingAction::*;
+        let synced = AheadBehind::default();
+        let behind = AheadBehind {
+            ahead: 0,
+            behind: 1,
+        };
+        let diverged = AheadBehind {
+            ahead: 2,
+            behind: 1,
+        };
+        assert_eq!(TrackingAction::for_branch(synced, 0, false), Fetch);
+        assert_eq!(TrackingAction::for_branch(synced, 1, false), Push);
+        assert_eq!(TrackingAction::for_branch(behind, 2, false), Pull);
+        assert_eq!(TrackingAction::for_branch(diverged, 2, true), ForcePush);
+    }
 
     #[test]
     fn known_pushes_after_the_last_fetch() {

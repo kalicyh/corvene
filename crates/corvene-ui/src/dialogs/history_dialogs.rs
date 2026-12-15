@@ -25,7 +25,7 @@ use crate::dialog::{
 use crate::scrollbar::ScrollbarExt;
 use crate::theme::ActiveGhdTheme;
 use crate::theme::sizes::*;
-use crate::widgets::{checkbox, text_box};
+use crate::widgets::{GhdTooltip, checkbox, text_box};
 
 /// `WarningBeforeReset`
 pub struct ResetToCommitDialog {
@@ -343,10 +343,16 @@ impl CreateTagDialog {
             && let Some(info) = s.repo_states.get(&repo).and_then(|r| r.info.as_ref())
         {
             let workdir = info.workdir.clone();
+            let git = s.git.clone();
             cx.spawn(async move |this, cx| {
                 let (tags, suggestion) = cx
                     .background_spawn(async move {
-                        let tags = corvene_git::tag_names(&workdir).unwrap_or_default();
+                        let tags: Vec<String> = git
+                            .and_then(|git| corvene_git::list_tags(git, &workdir).ok())
+                            .map(|tags| tags.into_iter().map(|tag| tag.name).collect())
+                            .unwrap_or_else(|| {
+                                corvene_git::tag_names(&workdir).unwrap_or_default()
+                            });
                         let suggestion = corvene_core::tag_manager::next_version_tag(
                             tags.iter().map(String::as_str),
                         );
@@ -449,7 +455,7 @@ impl Render for CreateTagDialog {
         let (name, error) = self.name_and_error(cx);
         let disabled = error.is_some() || name.is_empty();
         let this = cx.weak_entity();
-        let (with_message, read_only_repo) = {
+        let (with_message, read_only_repo, summary) = {
             let s = AppState::global(cx).read(cx);
             (
                 s.flags.bool(corvene_core::flags::ids::TAG_MESSAGE),
@@ -461,6 +467,10 @@ impl Render for CreateTagDialog {
                                 .bool(corvene_core::flags::ids::TAG_PUSH_PERMISSION_NOTE)
                     })
                     .map(|gh| gh.full_name()),
+                s.repo_states
+                    .get(&self.repo)
+                    .and_then(|rs| rs.find_commit(&self.sha))
+                    .map(|c| c.summary.clone()),
             )
         };
         let t = cx.ghd();
@@ -468,6 +478,33 @@ impl Render for CreateTagDialog {
             .flex()
             .flex_col()
             .gap(SPACING_HALF())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(SPACING_HALF())
+                    .mb(SPACING_HALF())
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_color(t.text_secondary)
+                            .child(crate::tr("Target commit")),
+                    )
+                    .child(
+                        crate::widgets::code_ref(self.sha.chars().take(7).collect::<String>(), cx)
+                            .flex_none(),
+                    )
+                    .when_some(summary, |d, summary| {
+                        d.child(
+                            div()
+                                .id("tag-target")
+                                .min_w_0()
+                                .truncate()
+                                .ghd_tooltip(summary.clone())
+                                .child(summary),
+                        )
+                    }),
+            )
             .when_some(error, |d, message| {
                 d.child(
                     div()
@@ -510,7 +547,6 @@ impl Render for CreateTagDialog {
                 let recent = |query: &str| {
                     self.local_tags
                         .iter()
-                        .rev()
                         .filter(|tag| tag.contains(query))
                         .take(3)
                         .collect::<Vec<_>>()
@@ -530,11 +566,11 @@ impl Render for CreateTagDialog {
                                 .text_color(t.text_secondary)
                                 .child(crate::tr("Previous tags")),
                         )
-                        .children(
-                            tags.into_iter()
-                                .rev()
-                                .map(|tag| crate::widgets::code_ref(tag.clone(), cx)),
-                        ),
+                        .children(tags.into_iter().map(|tag| {
+                            crate::widgets::code_ref(tag.clone(), cx)
+                                .max_w_full()
+                                .truncate()
+                        })),
                 )
             })
             .when(with_message, |d| {

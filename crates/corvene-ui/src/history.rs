@@ -3067,6 +3067,116 @@ fn commit_row_contents_with(
         commit_attribution(&users.iter().collect::<Vec<_>>()).text,
         relative(commit.author.date())
     );
+    // A branch and a release tag share the right column on two-line rows.
+    // This keeps the unpushed arrow in view even in a narrow sidebar.
+    let stack_refs = !compact && !branches.is_empty() && !commit.tags.is_empty();
+    // `890`: the first branch as an outlined pill, "+N" for more
+    let branch_pill = (!branches.is_empty()).then(|| {
+        let more = branches.len() - 1;
+        div()
+            .id(SharedString::from(format!("branches-{}", commit.sha)))
+            .ghd_tooltip(
+                branches_tooltip
+                    .cloned()
+                    .unwrap_or_else(|| branches.join("\n").into()),
+            )
+            .when(!stack_refs, |d| d.ml(SPACING()))
+            .h(zpx(16.))
+            .max_w(gpui_kit::relative(if stack_refs { 1.0 } else { 0.5 }))
+            .min_w_0()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(zpx(2.))
+            .px(SPACING_HALF())
+            .rounded(BORDER_RADIUS())
+            .border_1()
+            .border_color(badge_bg)
+            .text_color(secondary)
+            .text_size(FONT_SIZE_SM())
+            .line_height(zpx(14.))
+            .child(
+                octicon(Octicon::GitBranch, secondary)
+                    .size(zpx(10.))
+                    .flex_none(),
+            )
+            .child(div().min_w_0().truncate().child(branches[0].clone()))
+            .when(more > 0, |d| {
+                d.child(div().flex_none().child(format!("+{more}")))
+            })
+    });
+    // `.commit-indicators .tag-indicator`: the first tag as a 16 px pill
+    // (5 px padding, 6 px radius, no icon); more tags peek out behind it
+    // as a 10 px tab (`.tag-indicator-more`), 5 px past the pill and cut
+    // off by the pill's 1 px `box-shadow` in the background colour. The
+    // tab is absolute: a negative margin pushed the whole pill past the
+    // row's end, where the list clipped it
+    let tag_pill = commit.tags.first().map(|first| {
+        let tag = (commit.tags.len() > 1)
+            .then(|| {
+                let state = AppState::try_global(cx)?.read(cx);
+                state
+                    .selected_repository()?
+                    .tags_to_push
+                    .iter()
+                    .rev()
+                    .find(|t| commit.tags.contains(t))
+            })
+            .flatten()
+            .unwrap_or(first);
+        let more = commit.tags.len() > 1;
+        let pill = div()
+            .relative()
+            .when(!stack_refs, |d| d.ml(SPACING()))
+            .h(zpx(16.))
+            .max_w(gpui_kit::relative(if stack_refs { 1.0 } else { 0.5 }))
+            .min_w_0()
+            .when(more, |d| d.pr(SPACING_HALF()))
+            .flex()
+            .flex_row()
+            .text_color(badge_text)
+            .text_size(FONT_SIZE())
+            .line_height(zpx(16.))
+            .when(more, |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .right_0()
+                        .w(SPACING())
+                        .h(zpx(16.))
+                        .rounded_r(BORDER_RADIUS())
+                        .bg(badge_bg),
+                )
+            })
+            .child(
+                div()
+                    .min_w_0()
+                    .px(SPACING_HALF())
+                    .h(zpx(16.))
+                    .rounded(BORDER_RADIUS())
+                    .bg(badge_bg)
+                    .when(more, |d| {
+                        d.shadow(vec![BoxShadow {
+                            color: t.background,
+                            offset: point(zpx(1.), zpx(0.)),
+                            blur_radius: zpx(0.),
+                            spread_radius: zpx(0.),
+                            inset: false,
+                        }])
+                    })
+                    .truncate()
+                    .child(tag.clone()),
+            );
+        // `806`: hovering the pill lists every tag
+        if tags_tooltip(cx) {
+            pill.id(SharedString::from(format!("tags-{}", commit.sha)))
+                .ghd_tooltip(commit.tags.join("\n"))
+                .into_any_element()
+        } else {
+            pill.into_any_element()
+        }
+    });
     div()
         .size_full()
         .flex()
@@ -3126,100 +3236,22 @@ fn commit_row_contents_with(
                     )
                 }),
         )
-        // `890`: the first branch as an outlined pill, "+N" for more
-        .when(!branches.is_empty(), |d| {
-            let more = branches.len() - 1;
-            d.child(
-                div()
-                    .id(SharedString::from(format!("branches-{}", commit.sha)))
-                    .ghd_tooltip(
-                        branches_tooltip
-                            .cloned()
-                            .unwrap_or_else(|| branches.join("\n").into()),
-                    )
-                    .ml(SPACING())
-                    .h(zpx(16.))
-                    .max_w(gpui_kit::relative(0.5))
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(zpx(2.))
-                    .px(SPACING_HALF())
-                    .rounded(BORDER_RADIUS())
-                    .border_1()
-                    .border_color(badge_bg)
-                    .text_color(secondary)
-                    .text_size(FONT_SIZE_SM())
-                    .line_height(zpx(14.))
-                    .child(
-                        octicon(Octicon::GitBranch, secondary)
-                            .size(zpx(10.))
-                            .flex_none(),
-                    )
-                    .child(div().min_w_0().truncate().child(branches[0].clone()))
-                    .when(more > 0, |d| {
-                        d.child(div().flex_none().child(format!("+{more}")))
-                    }),
-            )
-        })
-        // `.commit-indicators .tag-indicator`: the first tag as a 16 px pill
-        // (5 px padding, 6 px radius, no icon); more tags peek out behind it
-        // as a 10 px tab (`.tag-indicator-more`), 5 px past the pill and cut
-        // off by the pill's 1 px `box-shadow` in the background colour. The
-        // tab is absolute: a negative margin pushed the whole pill past the
-        // row's end, where the list clipped it
-        .when(!commit.tags.is_empty(), |d| {
-            let more = commit.tags.len() > 1;
-            let pill = div()
-                .relative()
-                .ml(SPACING())
-                .h(zpx(16.))
-                .max_w(gpui_kit::relative(0.5))
-                .when(more, |d| d.pr(SPACING_HALF()))
-                .flex()
-                .flex_row()
-                .text_color(badge_text)
-                .text_size(FONT_SIZE())
-                .line_height(zpx(16.))
-                .when(more, |d| {
-                    d.child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .right_0()
-                            .w(SPACING())
-                            .h(zpx(16.))
-                            .rounded_r(BORDER_RADIUS())
-                            .bg(badge_bg),
-                    )
-                })
-                .child(
+        .map(|row| {
+            if stack_refs {
+                row.child(
                     div()
+                        .ml(SPACING())
                         .min_w_0()
-                        .px(SPACING_HALF())
-                        .h(zpx(16.))
-                        .rounded(BORDER_RADIUS())
-                        .bg(badge_bg)
-                        .when(more, |d| {
-                            d.shadow(vec![BoxShadow {
-                                color: t.background,
-                                offset: point(zpx(1.), zpx(0.)),
-                                blur_radius: zpx(0.),
-                                spread_radius: zpx(0.),
-                                inset: false,
-                            }])
-                        })
-                        .truncate()
-                        .child(commit.tags[0].clone()),
-                );
-            // `806`: hovering the pill lists every tag
-            if tags_tooltip(cx) {
-                d.child(
-                    pill.id(SharedString::from(format!("tags-{}", commit.sha)))
-                        .ghd_tooltip(commit.tags.join("\n")),
+                        .max_w(gpui_kit::relative(0.5))
+                        .flex()
+                        .flex_col()
+                        .items_end()
+                        .gap(zpx(3.))
+                        .children(tag_pill)
+                        .children(branch_pill),
                 )
             } else {
-                d.child(pill)
+                row.children(branch_pill).children(tag_pill)
             }
         })
         // `.commit-indicators .unpushed-indicator`: a 16 px arrow-up badge
