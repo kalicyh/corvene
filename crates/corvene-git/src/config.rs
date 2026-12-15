@@ -21,6 +21,124 @@ fn value_of(cmd: GitCommand) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+/// An identity selected by Git's conditional remote URL includes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IdentityRule {
+    pub name: String,
+    pub email: String,
+    pub pattern: String,
+    pub config: PathBuf,
+    pub host: String,
+    pub login: Option<String>,
+    pub avatar: Option<String>,
+}
+
+/// Read just the include paths and desktop account hints. Git returns the
+/// origin of each value so relative paths work for both XDG and ~/.gitconfig.
+pub fn global_identity_rules(git: Arc<GitBinary>) -> Result<Vec<IdentityRule>> {
+    let output = GitCommand::new(git.clone())
+        .args(["config", "--global", "--no-includes", "--show-origin", "-z", "--get-regexp",
+            r"^(includeif\.hasconfig:remote\.\*\.url:.*\.path|desktopaccount\..*\.(login|avatarurl)|desktopidentity\..*\.avatarurl)$"])
+        .allow_exit_code(1).run()?.stdout_string()?;
+    let mut fields = output.split_terminator('\0');
+    let mut hints = std::collections::HashMap::new();
+    let mut includes = Vec::new();
+    while let (Some(origin), Some(entry)) = (fields.next(), fields.next()) {
+        let Some((key, value)) = entry.split_once('\n') else {
+            continue;
+        };
+        let value = value.trim();
+        if value.is_empty() {
+            continue;
+        }
+        if let Some(pattern) = key
+            .strip_prefix("includeif.hasconfig:remote.*.url:")
+            .and_then(|s| s.strip_suffix(".path"))
+        {
+            let origin = Path::new(origin.strip_prefix("file:").unwrap_or(origin));
+            let path = if let Some(relative) = value.strip_prefix("~/") {
+                let Some(home) = std::env::home_dir() else {
+                    continue;
+                };
+                home.join(relative)
+            } else {
+                origin.parent().unwrap_or(Path::new("")).join(value)
+            };
+            includes.push((pattern.to_owned(), path));
+        } else {
+            hints.insert(key.to_lowercase(), value.to_owned());
+        }
+    }
+    let mut files = std::collections::HashMap::new();
+    let mut rules = Vec::new();
+    for (pattern, config) in includes {
+        let Some((name, email)) = files
+            .entry(config.clone())
+            .or_insert_with(|| {
+                if !config.is_file() {
+                    return None;
+                }
+                let values = GitCommand::new(git.clone())
+                    .args(["config", "--no-includes", "-z", "--file"])
+                    .arg(&config)
+                    .args(["--get-regexp", r"^user\.(name|email)$"])
+                    .run()
+                    .ok()?
+                    .stdout_string()
+                    .ok()?;
+                let mut name = None;
+                let mut email = None;
+                for entry in values.split_terminator('\0') {
+                    match entry.split_once('\n') {
+                        Some(("user.name", v)) => name = Some(v.trim().to_owned()),
+                        Some(("user.email", v)) => email = Some(v.trim().to_owned()),
+                        _ => {}
+                    }
+                }
+                Some((
+                    name.filter(|s| !s.is_empty())?,
+                    email.filter(|s| !s.is_empty())?,
+                ))
+            })
+            .clone()
+        else {
+            continue;
+        };
+        let authority = pattern
+            .split_once("://")
+            .map_or(pattern.as_str(), |(_, rest)| rest)
+            .split('/')
+            .next()
+            .unwrap_or_default();
+        let host = authority
+            .rsplit('@')
+            .next()
+            .unwrap_or_default()
+            .split(':')
+            .next()
+            .unwrap_or_default()
+            .to_lowercase();
+        let login = hints.get(&format!("desktopaccount.{host}.login")).cloned();
+        let avatar = hints
+            .get(&format!(
+                "desktopidentity.{}.avatarurl",
+                email.to_lowercase()
+            ))
+            .or_else(|| hints.get(&format!("desktopaccount.{host}.avatarurl")))
+            .cloned();
+        rules.push(IdentityRule {
+            name,
+            email,
+            pattern,
+            config,
+            host,
+            login,
+            avatar,
+        });
+    }
+    Ok(rules)
+}
+
 /// `git config --local --get <key>` inside `workdir`.
 pub fn local_config_value(git: Arc<GitBinary>, workdir: &Path, key: &str) -> Option<String> {
     value_of(
@@ -313,6 +431,47 @@ pub fn set_default_branch(git: Arc<GitBinary>, name: &str) -> Result<()> {
 mod tests {
     use super::*;
     use crate::detect::find_git;
+
+    #[test]
+    fn global_identity_rules_follow_relative_includes_and_email_precedence() {
+        let dir = tempfile::tempdir().unwrap();
+        let global = dir.path().join("gitconfig");
+        std::fs::write(
+            &global,
+            r#"
+[includeIf "hasconfig:remote.*.url:https://gitea.example.test/**"]
+    path = work identity
+[includeIf "hasconfig:remote.*.url:git@github.com:team/**"]
+    path = work identity
+[includeIf "hasconfig:remote.*.url:https://missing.example.test/**"]
+    path = missing
+[desktopAccount "gitea.example.test"]
+    login = me
+    avatarURL = https://gitea.example.test/old
+[desktopIdentity "work@example.test"]
+    avatarURL = file:///my%20image.png
+"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("work identity"),
+            "[user]\nname = Work Name\nemail = Work@Example.test\n",
+        )
+        .unwrap();
+        let git = Arc::new(crate::find_git().unwrap());
+        let rules =
+            crate::process::with_env(&[("GIT_CONFIG_GLOBAL", global.to_str().unwrap())], || {
+                global_identity_rules(git)
+            })
+            .unwrap();
+        assert_eq!(rules.len(), 2);
+        assert_eq!(rules[0].host, "gitea.example.test");
+        assert_eq!(rules[1].host, "github.com");
+        assert_eq!(rules[0].login.as_deref(), Some("me"));
+        assert_eq!(rules[0].name, "Work Name");
+        assert_eq!(rules[0].avatar.as_deref(), Some("file:///my%20image.png"));
+        assert_eq!(rules[1].avatar, rules[0].avatar);
+    }
 
     #[test]
     fn reads_the_suggested_safe_directory() {

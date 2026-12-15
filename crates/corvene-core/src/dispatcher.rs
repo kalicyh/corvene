@@ -252,6 +252,7 @@ impl Dispatcher {
             enterprise_oauth_apps,
             avatars: std::collections::HashMap::new(),
             markdown_images: std::collections::HashMap::new(),
+            identities: Default::default(),
             gh_repositories: Default::default(),
             api_repositories: std::collections::HashMap::new(),
             api_repositories_loading: std::collections::HashSet::new(),
@@ -302,6 +303,7 @@ impl Dispatcher {
         }
         Self::sync_repository_list_file(cx);
         Self::sync_launcher_actions(cx);
+        Self::load_identity_rules(cx);
         state
     }
 
@@ -496,6 +498,7 @@ impl Dispatcher {
                     }
                     cx.notify();
                 });
+                Self::load_identity_rules(cx);
                 if let Some(id) = state.read(cx).selected {
                     Self::refresh_repository(id, cx);
                 }
@@ -565,6 +568,7 @@ impl Dispatcher {
                     }
                     cx.notify();
                 });
+                Self::load_identity_rules(cx);
                 if let Some(id) = state.read(cx).selected {
                     Self::refresh_repository(id, cx);
                 }

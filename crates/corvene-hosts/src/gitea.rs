@@ -37,6 +37,12 @@ impl Gitea {
         }
     }
 
+    /// Public profile for an identity from a Git remote include.
+    pub fn profile_avatar(&self, login: &str) -> Result<Option<String>> {
+        let (user, _): (ApiUser, _) = self.http.get(&format!("users/{}", encode(login)))?;
+        Ok(user.avatar_url.filter(|url| url.starts_with("https://")))
+    }
+
     fn repo_path(repo: &GitHubRepository) -> String {
         format!("repos/{}/{}", encode(&repo.owner), encode(&repo.name))
     }

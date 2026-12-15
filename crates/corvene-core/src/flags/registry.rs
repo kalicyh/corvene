@@ -4199,6 +4199,32 @@ registry! {
         code: &["crates/corvene-core/src/front_door.rs", "crates/corvene-platform/src/front_door.rs", "crates/corvene-platform/src/proxy.rs", "crates/corvene-git/src/proxy.rs", "crates/corvene-ui/src/dialogs/proxy_authentication.rs"],
     },
 
+    GIT_IDENTITY_RULES = 531 "git-identity-rules" {
+        title: "Git identities in Accounts",
+        summary: "Show names and emails from Git includeIf rules for remote URLs in Settings › \
+                  Accounts. Identities with the same email share one entry.",
+        ghd_behaviour: "Only the current Git identity is shown.",
+        nature: Nature::Feature,
+        kind: Kind::Bool,
+        corvene: ON, ghd: OFF, familiar: OFF, max: ON,
+        restart: false, visible: true, availability: available,
+        upstream: &[],
+        code: &["crates/corvene-git/src/config.rs", "crates/corvene-ui/src/dialogs/preferences/feature_controls.rs"],
+    },
+
+    GIT_IDENTITY_AVATARS = 532 "git-identity-avatars" {
+        title: "Custom Git identity avatars",
+        summary: "Use a local picture or Gitea avatar for a commit email across repositories. Manage \
+                  avatars in Settings › Accounts.",
+        ghd_behaviour: "Commit author pictures come from GitHub or the signed-in account.",
+        nature: Nature::Feature,
+        kind: Kind::Bool,
+        corvene: ON, ghd: OFF, familiar: OFF, max: ON,
+        restart: false, visible: true, availability: available,
+        upstream: &[],
+        code: &["crates/corvene-core/src/avatars.rs", "crates/corvene-ui/src/dialogs/preferences/feature_controls.rs"],
+    },
+
     // ---- 600 Keyboard & accessibility ----
 
     /// ⌘9 / ⌘8 announce the width after the step.

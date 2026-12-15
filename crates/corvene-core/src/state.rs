@@ -2026,6 +2026,7 @@ pub struct AppState {
     pub markdown_images: crate::markdown_images::MarkdownImages,
     /// Clone dialog: `GET /user/repos` per account (`ApiRepositoriesStore`),
     /// keyed by `Account::key` (`endpoint|login`).
+    pub identities: crate::avatars::GitIdentities,
     pub gh_repositories: crate::gh_repositories::GhLists,
     pub api_repositories: HashMap<String, Vec<corvene_models::GitHubRepository>>,
     pub api_repositories_loading: std::collections::HashSet<String>,

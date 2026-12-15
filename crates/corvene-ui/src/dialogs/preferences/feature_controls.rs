@@ -1,7 +1,7 @@
 //! Settings shortcuts for flags. Values are staged with the rest of the
 //! dialog and saved through the same dispatcher as the Flags editor.
 use super::*;
-use crate::widgets::IconButtonA11y;
+use crate::widgets::{GhdTooltip, IconButtonA11y};
 use corvene_core::flags::{self, FlagId, Value, ids};
 
 impl PreferencesDialog {
@@ -141,5 +141,274 @@ impl PreferencesDialog {
             .child(self.flag_control(ids::GH_CLI_ACCOUNT, cx))
             .child(self.flag_control(ids::GH_CLONE_LIST, cx))
             .child(self.flag_control(ids::GH_REPOSITORY_AUTH, cx))
+    }
+
+    pub(super) fn git_identities_section(&self, cx: &Context<Self>) -> Div {
+        let state = self.state.read(cx);
+        let identities = &state.identities;
+        let avatars = self.flag_enabled(ids::GIT_IDENTITY_AVATARS, cx);
+        let active = state.flags.bool(ids::GIT_IDENTITY_RULES)
+            || state.flags.bool(ids::GIT_IDENTITY_AVATARS);
+        let show_rules = self.flag_enabled(ids::GIT_IDENTITY_RULES, cx);
+        div()
+            .flex()
+            .flex_col()
+            .mt(SPACING())
+            .child(section_heading(crate::tr("Git identities"), cx))
+            .child(self.flag_control(ids::GIT_IDENTITY_RULES, cx))
+            .child(self.flag_control(ids::GIT_IDENTITY_AVATARS, cx))
+            .when(show_rules && !active, |d| {
+                d.child(settings_description(cx).child(crate::tr(
+                    "Save settings to load identities from your Git configuration.",
+                )))
+            })
+            .when(show_rules && active, |d| {
+                d.when(identities.loading, |d| {
+                    d.child(crate::tr("Reading Git identities…"))
+                })
+                .when_some(identities.error.clone(), |d, error| d.child(error))
+                .when(
+                    !identities.loading
+                        && identities.groups.is_empty()
+                        && identities.error.is_none(),
+                    |d| {
+                        d.child(settings_description(cx).child(crate::tr(
+                            "No identities found in Git includeIf rules for remote URLs.",
+                        )))
+                    },
+                )
+                .children(identities.groups.iter().enumerate().map(|(ix, group)| {
+                    let key = group.email.trim().to_lowercase();
+                    let picture = self.draft.identity_avatars.get(&key);
+                    let changed = state.settings.identity_avatars.get(&key) != picture;
+                    let preview = picture
+                        .map(String::as_str)
+                        .or_else(|| identities.picture(&key));
+                    let avatar = if !avatars {
+                        crate::widgets::avatar_placeholder(zpx(36.), cx).into_any_element()
+                    } else if changed {
+                        let image = preview.and_then(|url| {
+                            corvene_core::avatars::local_picture(url)
+                                .or_else(|| crate::widgets::avatar_lookup_url(url, cx))
+                        });
+                        crate::widgets::avatar_image(image, zpx(36.), cx)
+                    } else {
+                        crate::widgets::author_avatar(&group.name, &group.email, zpx(36.), cx)
+                    };
+                    let hosts = group
+                        .rules
+                        .iter()
+                        .map(|r| r.host.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let details = group
+                        .rules
+                        .iter()
+                        .map(|r| format!("{} → {}", r.pattern, r.config.display()))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    let pending = self.picture_pending.as_ref() == Some(&key);
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(SPACING_HALF())
+                        .mb(SPACING())
+                        .child(
+                            div()
+                                .id(("prefs-identity", ix))
+                                .flex()
+                                .items_center()
+                                .gap(SPACING())
+                                .role(Role::Group)
+                                .aria_label(format!("{} · {} · {hosts}", group.name, group.email))
+                                .aria_description(details.clone())
+                                .ghd_tooltip(details)
+                                .child(avatar)
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .child(
+                                            div()
+                                                .truncate()
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .child(group.name.clone()),
+                                        )
+                                        .child(div().truncate().child(group.email.clone()))
+                                        .child(
+                                            div()
+                                                .truncate()
+                                                .text_color(cx.ghd().text_secondary)
+                                                .child(hosts),
+                                        ),
+                                ),
+                        )
+                        .when(pending, |d| d.child(crate::tr("Loading picture…")))
+                        .when(avatars && self.picture_pending.is_none(), |d| {
+                            d.child(
+                                div()
+                                    .flex()
+                                    .flex_wrap()
+                                    .gap(SPACING())
+                                    .child(
+                                        button(
+                                            ("prefs-identity-image", ix),
+                                            crate::tr("Choose Image…"),
+                                            cx,
+                                        )
+                                        .a11y_button(crate::tr_format!(
+                                            "Choose a picture for {}",
+                                            "为 {} 选择图片",
+                                            group.email
+                                        ))
+                                        .on_click(
+                                            cx.listener({
+                                                let key = key.clone();
+                                                move |this, _, _, cx| {
+                                                    this.choose_picture(key.clone(), cx)
+                                                }
+                                            }),
+                                        ),
+                                    )
+                                    .when_some(group.gitea(), |d, (host, login)| {
+                                        let (host, login, key) =
+                                            (host.to_owned(), login.to_owned(), key.clone());
+                                        d.child(
+                                            button(
+                                                ("prefs-identity-gitea", ix),
+                                                crate::tr("Use Gitea Avatar"),
+                                                cx,
+                                            )
+                                            .a11y_button(crate::tr_format!(
+                                                "Use Gitea avatar for {}",
+                                                "为 {} 使用 Gitea 头像",
+                                                group.email
+                                            ))
+                                            .on_click(
+                                                cx.listener(move |this, _, _, cx| {
+                                                    this.fetch_picture(
+                                                        key.clone(),
+                                                        host.clone(),
+                                                        login.clone(),
+                                                        cx,
+                                                    );
+                                                }),
+                                            ),
+                                        )
+                                    })
+                                    .when(picture.is_some(), |d| {
+                                        d.child(
+                                            link_button(
+                                                ("prefs-identity-reset", ix),
+                                                crate::tr("Reset"),
+                                                cx,
+                                            )
+                                            .aria_label(crate::tr_format!(
+                                                "Reset picture for {}",
+                                                "重置 {} 的头像",
+                                                group.email
+                                            ))
+                                            .on_click(
+                                                cx.listener(move |this, _, _, cx| {
+                                                    this.draft.identity_avatars.remove(&key);
+                                                    let url = this
+                                                        .state
+                                                        .read(cx)
+                                                        .identities
+                                                        .picture(&key)
+                                                        .filter(|s| !s.starts_with("file://"))
+                                                        .map(str::to_owned);
+                                                    if let Some(url) = url {
+                                                        Dispatcher::request_avatar_url(&url, cx);
+                                                    }
+                                                    this.picture_error = None;
+                                                    cx.notify();
+                                                }),
+                                            ),
+                                        )
+                                    }),
+                            )
+                        })
+                }))
+                .when_some(self.picture_error.clone(), |d, text| {
+                    d.child(
+                        div()
+                            .id("identity-picture-error")
+                            .role(Role::Alert)
+                            .aria_label(text.clone())
+                            .child(text),
+                    )
+                })
+            })
+    }
+
+    fn choose_picture(&mut self, key: String, cx: &mut Context<Self>) {
+        let receiver = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(crate::tr("Choose Image").into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let paths = match receiver.await {
+                Ok(Ok(Some(paths))) => paths,
+                Ok(Err(error)) => {
+                    let _ = this.update(cx, |this, cx| {
+                        this.picture_error = Some(error.to_string());
+                        cx.notify();
+                    });
+                    return;
+                }
+                _ => return,
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| {
+                this.picture_pending = Some(key.clone());
+                this.picture_error = None;
+                cx.notify();
+            });
+            let result = cx
+                .background_executor()
+                .spawn(async move { corvene_core::avatars::picture_uri(&path) })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.picture_pending = None;
+                this.picture_error = match result {
+                    Ok(uri) => {
+                        this.draft.identity_avatars.insert(key, uri);
+                        None
+                    }
+                    Err(message) => Some(message.to_owned()),
+                };
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn fetch_picture(&mut self, key: String, host: String, login: String, cx: &mut Context<Self>) {
+        self.picture_pending = Some(key.clone());
+        self.picture_error = None;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let url = cx
+                .background_executor()
+                .spawn(async move { corvene_core::avatars::gitea_picture(&host, &login) })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.picture_pending = None;
+                if let Some(url) = url {
+                    Dispatcher::request_avatar_url(&url, cx);
+                    this.draft.identity_avatars.insert(key, url);
+                } else {
+                    this.picture_error =
+                        Some(crate::tr("Could not load the Gitea profile picture.").to_owned());
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 }

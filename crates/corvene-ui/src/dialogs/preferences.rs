@@ -151,6 +151,8 @@ pub struct PreferencesDialog {
     /// Working copy of the settings; written back on Save.
     draft: Settings,
     flag_edits: std::collections::BTreeMap<corvene_core::flags::FlagId, corvene_core::flags::Value>,
+    picture_error: Option<String>,
+    picture_pending: Option<String>,
     name: Entity<InputState>,
     email: Entity<InputState>,
     default_branch: Entity<InputState>,
@@ -338,6 +340,8 @@ impl PreferencesDialog {
             git_tab: GitTab::Author,
             draft,
             flag_edits: Default::default(),
+            picture_error: None,
+            picture_pending: None,
             name,
             email,
             default_branch,
@@ -796,6 +800,7 @@ impl PreferencesDialog {
                     .into_any_element()
             })
             .child(self.github_cli_section(cx))
+            .child(self.git_identities_section(cx))
             .children(
                 corvene_core::HostKind::OTHERS
                     .into_iter()

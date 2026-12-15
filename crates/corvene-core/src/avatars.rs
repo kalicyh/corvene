@@ -8,16 +8,292 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use crate::host::Host;
+use crate::{AppState, HostEndpoint, HostKind, flags::ids};
+use corvene_git::config::IdentityRule;
 use tracing::debug;
 
 use crate::dispatcher::Dispatcher;
 use crate::remote::spawn_bg;
+
+const IDENTITY_CACHE: &str = "git-identity-avatar-cache";
+
+#[derive(Clone, Debug)]
+pub struct GitIdentity {
+    pub email: String,
+    pub name: String,
+    pub rules: Vec<IdentityRule>,
+}
+
+impl GitIdentity {
+    pub fn gitea(&self) -> Option<(&str, &str)> {
+        self.rules.iter().find_map(|r| {
+            let login = r.login.as_deref()?;
+            (r.host.starts_with("gitea.") && !login.is_empty()).then_some((r.host.as_str(), login))
+        })
+    }
+}
+
+#[derive(Default)]
+pub struct GitIdentities {
+    pub groups: Vec<GitIdentity>,
+    pub loading: bool,
+    pub error: Option<String>,
+    generation: u64,
+    urls: HashMap<String, String>,
+    pending: std::collections::HashSet<String>,
+}
+
+impl GitIdentities {
+    /// Picture supplied by the Git rule or its host, before local edits.
+    pub fn picture(&self, email: &str) -> Option<&str> {
+        self.urls.get(email).map(String::as_str)
+    }
+}
+
+fn grouped_rules(rules: Vec<IdentityRule>) -> Vec<GitIdentity> {
+    let mut groups: Vec<GitIdentity> = Vec::new();
+    let mut indices = HashMap::new();
+    for rule in rules {
+        let ix = indices
+            .entry(rule.email.trim().to_lowercase())
+            .or_insert_with(|| {
+                let ix = groups.len();
+                groups.push(GitIdentity {
+                    email: rule.email.clone(),
+                    name: rule.name.clone(),
+                    rules: Vec::new(),
+                });
+                ix
+            });
+        let group = &mut groups[*ix];
+        if rule.host.starts_with("gitea.")
+            && !group.rules.iter().any(|r| r.host.starts_with("gitea."))
+        {
+            group.name = rule.name.clone();
+            group.email = rule.email.clone();
+        }
+        group.rules.push(rule);
+    }
+    groups
+}
+
+pub fn picture_uri(path: &std::path::Path) -> Result<String, &'static str> {
+    let ext = path
+        .extension()
+        .and_then(|v| v.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "gif" | "webp")
+        || !path.is_file()
+        || imagesize::size(path).is_err()
+    {
+        return Err(crate::i18n::tr("Choose a PNG, JPEG, GIF or WebP image."));
+    }
+    Ok(corvene_platform::file_url::file_uri(path))
+}
+
+pub fn local_picture(url: &str) -> Option<PathBuf> {
+    let path = url.strip_prefix("file://")?;
+    let path = path
+        .strip_prefix("localhost/")
+        .map(|p| format!("/{p}"))
+        .unwrap_or_else(|| path.to_owned());
+    if !path.starts_with('/') {
+        return None;
+    }
+    let path = crate::app_url::percent_decode(&path, false);
+    #[cfg(windows)]
+    let path = path.trim_start_matches('/');
+    let path = PathBuf::from(path);
+    path.is_absolute().then_some(path)
+}
+
+/// Fetch the public Gitea profile using the existing host client and no app credentials.
+pub fn gitea_picture(host: &str, login: &str) -> Option<String> {
+    if !host.starts_with("gitea.") || login.is_empty() {
+        return None;
+    }
+    let endpoint = HostEndpoint::parse(HostKind::Gitea, host, false).ok()?;
+    corvene_hosts::gitea::Gitea::new(endpoint, "")
+        .profile_avatar(login)
+        .ok()
+        .flatten()
+}
+
+impl AppState {
+    pub fn identity_avatar(&self, key: &str) -> Option<&str> {
+        self.settings
+            .identity_avatars
+            .get(key)
+            .map(String::as_str)
+            .or_else(|| self.identities.picture(key))
+    }
+}
+
+impl Dispatcher {
+    /// Refresh on startup, when Accounts opens, and when the flags change.
+    pub fn load_identity_rules(cx: &mut dyn Host) {
+        let task = Self::state(cx).update(cx, |s, cx| {
+            s.identities.generation += 1;
+            s.identities.pending.clear();
+            s.identities.error = None;
+            let pictures = s.flags.bool(ids::GIT_IDENTITY_AVATARS);
+            if !pictures && !s.flags.bool(ids::GIT_IDENTITY_RULES) {
+                s.identities.groups.clear();
+                s.identities.urls.clear();
+                s.identities.loading = false;
+                cx.notify();
+                return None;
+            }
+            let Some(git) = s.git.clone() else {
+                s.identities.loading = false;
+                s.identities.error = Some(crate::i18n::tr("Git is not available").to_owned());
+                cx.notify();
+                return None;
+            };
+            s.identities.loading = true;
+            cx.notify();
+            Some((git, s.identities.generation, pictures))
+        });
+        let Some((git, generation, pictures)) = task else {
+            return;
+        };
+        spawn_bg(
+            cx,
+            move || corvene_git::config::global_identity_rules(git).map_err(|e| e.to_string()),
+            move |result, cx| {
+                let jobs = Self::state(cx).update(cx, |s, cx| {
+                    let mut jobs = Vec::new();
+                    if s.identities.generation != generation {
+                        return jobs;
+                    }
+                    s.identities.loading = false;
+                    cx.notify();
+                    let mut rules = match result {
+                        Ok(rules) => rules,
+                        Err(error) => {
+                            s.identities.error = Some(error);
+                            return jobs;
+                        }
+                    };
+                    // Existing signed-in host metadata can fill in missing Desktop hints.
+                    for rule in &mut rules {
+                        if let Some(account) = s.host_accounts().find(|a| {
+                            a.kind() == HostKind::Gitea
+                                && a.endpoint.host() == rule.host
+                                && a.emails.iter().any(|e| e.eq_ignore_ascii_case(&rule.email))
+                        }) {
+                            rule.login.get_or_insert_with(|| account.login.clone());
+                            if rule.avatar.is_none() {
+                                rule.avatar = account.avatar_url.clone();
+                            }
+                        }
+                    }
+                    let groups = grouped_rules(rules);
+                    let cached = s
+                        .store
+                        .get::<HashMap<String, String>>(IDENTITY_CACHE)
+                        .ok()
+                        .flatten()
+                        .unwrap_or_default();
+                    let mut urls = HashMap::new();
+                    for group in &groups {
+                        let key = group.email.to_lowercase();
+                        if let Some(url) = group.rules.iter().find_map(|r| r.avatar.as_ref()) {
+                            urls.insert(key, url.clone());
+                        } else if pictures && let Some((host, login)) = group.gitea() {
+                            let cache_key = format!("{key}|{host}|{login}");
+                            if let Some(url) = cached.get(&cache_key) {
+                                urls.insert(key, url.clone());
+                            } else if !s.settings.identity_avatars.contains_key(&key) {
+                                s.identities.pending.insert(key.clone());
+                                jobs.push((key, host.to_owned(), login.to_owned(), cache_key));
+                            }
+                        }
+                    }
+                    s.identities.groups = groups;
+                    s.identities.urls = urls;
+                    jobs
+                });
+                Self::sync_identity_avatars(cx);
+                if jobs.is_empty() {
+                    return;
+                }
+                spawn_bg(
+                    cx,
+                    move || {
+                        jobs.into_iter()
+                            .map(|(key, host, login, cache_key)| {
+                                (key, cache_key, gitea_picture(&host, &login))
+                            })
+                            .collect::<Vec<_>>()
+                    },
+                    move |results, cx| {
+                        Self::state(cx).update(cx, |s, cx| {
+                            if s.identities.generation != generation {
+                                return;
+                            }
+                            let mut cached = s
+                                .store
+                                .get::<HashMap<String, String>>(IDENTITY_CACHE)
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default();
+                            for (key, cache_key, url) in results {
+                                s.identities.pending.remove(&key);
+                                if let Some(url) = url {
+                                    cached.insert(cache_key, url.clone());
+                                    s.identities.urls.insert(key, url);
+                                }
+                            }
+                            if let Err(err) = s.store.set(IDENTITY_CACHE, &cached) {
+                                tracing::warn!(%err, "could not cache identity pictures");
+                            }
+                            cx.notify();
+                        });
+                        Self::sync_identity_avatars(cx);
+                    },
+                );
+            },
+        );
+    }
+
+    pub(crate) fn sync_identity_avatars(cx: &mut dyn Host) {
+        let emails = Self::state(cx).update(cx, |s, cx| {
+            let mut urls = HashMap::new();
+            if s.flags.bool(ids::GIT_IDENTITY_AVATARS) {
+                urls.clone_from(&s.identities.urls);
+                urls.extend(s.settings.identity_avatars.clone());
+            }
+            // Leave ordinary GitHub avatars alone unless a custom image took
+            // their place. A stale in-flight download cannot overwrite it.
+            s.avatars.retain(|email, entry| {
+                if email.starts_with("url:") {
+                    return true;
+                }
+                let selected = urls.get(email);
+                if entry.custom || selected.is_some() {
+                    return entry.custom && selected.is_some() && entry.source.as_ref() == selected;
+                }
+                true
+            });
+            cx.notify();
+            urls.into_keys().collect::<Vec<_>>()
+        });
+        for email in emails {
+            Self::request_avatar_for_email(&email, cx);
+        }
+    }
+}
 
 /// One cached (or in-flight) avatar, keyed by lower-case e-mail or `url:<url>`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AvatarEntry {
     pub path: Option<PathBuf>,
     pub loading: bool,
+    /// Reject late results from a previous identity picture.
+    source: Option<String>,
+    custom: bool,
 }
 
 pub type Avatars = HashMap<String, AvatarEntry>;
@@ -91,6 +367,9 @@ fn cache_file(url: &str) -> PathBuf {
 /// Download the first candidate that answers; cached files win.
 fn fetch(candidates: Vec<String>) -> Option<PathBuf> {
     for url in candidates {
+        if url.starts_with("file://") {
+            return local_picture(&url).filter(|path| path.is_file());
+        }
         let file = cache_file(&url);
         if file.is_file() {
             return Some(file);
@@ -113,6 +392,7 @@ fn fetch(candidates: Vec<String>) -> Option<PathBuf> {
 
 impl Dispatcher {
     fn request_avatar(key: String, candidates: Vec<String>, cx: &mut dyn Host) {
+        let source = candidates.first().cloned();
         let started = Self::state(cx).update(cx, |s, cx| {
             if s.avatars.contains_key(&key) {
                 return false;
@@ -122,6 +402,9 @@ impl Dispatcher {
                 AvatarEntry {
                     path: None,
                     loading: true,
+                    source: source.clone(),
+                    custom: s.flags.bool(ids::GIT_IDENTITY_AVATARS)
+                        && s.identity_avatar(&key).is_some(),
                 },
             );
             cx.notify();
@@ -135,13 +418,14 @@ impl Dispatcher {
             move || fetch(candidates),
             move |path, cx| {
                 Self::state(cx).update(cx, |s, cx| {
-                    s.avatars.insert(
-                        key,
-                        AvatarEntry {
-                            path,
-                            loading: false,
-                        },
-                    );
+                    let Some(entry) = s.avatars.get_mut(&key) else {
+                        return;
+                    };
+                    if entry.source != source {
+                        return;
+                    }
+                    entry.path = path;
+                    entry.loading = false;
                     cx.notify();
                 });
             },
@@ -158,6 +442,15 @@ impl Dispatcher {
             return;
         }
         let s = Self::state(cx).read(cx);
+        if s.flags.bool(ids::GIT_IDENTITY_AVATARS) {
+            if let Some(url) = s.identity_avatar(&email) {
+                // External pictures must not fall through to GitHub.
+                return Self::request_avatar(email, vec![url.to_owned()], cx);
+            }
+            if s.identities.loading || s.identities.pending.contains(&email) {
+                return;
+            }
+        }
         let api_base = s
             .selected_repository()
             .and_then(|r| r.github.as_ref())
@@ -233,6 +526,43 @@ pub fn avatar_for_url(avatars: &Avatars, url: &str) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn identity_rules_group_by_email_and_keep_all_matches() {
+        let rule = |host: &str, email: &str, name: &str| IdentityRule {
+            host: host.into(),
+            email: email.into(),
+            name: name.into(),
+            pattern: format!("https://{host}/**"),
+            config: "team".into(),
+            avatar: None,
+            login: Some("member".into()),
+        };
+        let groups = grouped_rules(vec![
+            rule("github.com", "First@EXAMPLE.test", "First"),
+            rule("gitea.example.test", "first@example.test", "Team"),
+            rule("github.com", "separate@example.test", "Second"),
+        ]);
+        assert_eq!(groups.len(), 2);
+        assert_eq!(groups[0].rules.len(), 2);
+        assert_eq!(groups[0].name, "Team");
+        assert_eq!(groups[0].gitea(), Some(("gitea.example.test", "member")));
+        assert_eq!(groups[1].gitea(), None);
+    }
+
+    #[test]
+    fn identity_picture_uses_the_exact_local_file_and_no_fallback() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("头像 + # %20.png");
+        std::fs::write(&path, b"not an image").unwrap();
+        assert!(picture_uri(&path).is_err());
+        let uri = corvene_platform::file_url::file_uri(&path);
+        assert_eq!(local_picture(&uri).as_deref(), Some(path.as_path()));
+        assert_eq!(fetch(vec![uri.clone()]), Some(path.clone()));
+        std::fs::remove_file(&path).unwrap();
+        assert!(fetch(vec![uri]).is_none());
+        assert!(local_picture("file://remote/path").is_none());
+    }
 
     #[test]
     fn author_initials() {

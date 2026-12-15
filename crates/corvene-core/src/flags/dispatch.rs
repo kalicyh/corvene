@@ -244,6 +244,12 @@ impl Dispatcher {
         if now.bool(ids::FRONT_DOOR_CREDENTIALS) != previous.bool(ids::FRONT_DOOR_CREDENTIALS) {
             Self::sync_front_door_credentials(cx);
         }
+        if now.bool(ids::GIT_IDENTITY_AVATARS) != previous.bool(ids::GIT_IDENTITY_AVATARS)
+            || now.bool(ids::GIT_IDENTITY_RULES) != previous.bool(ids::GIT_IDENTITY_RULES)
+        {
+            Self::sync_identity_avatars(cx);
+            Self::load_identity_rules(cx);
+        }
         if now.bool(ids::GH_CLONE_LIST) != previous.bool(ids::GH_CLONE_LIST)
             || now.bool(ids::GH_CLI_ACCOUNT) != previous.bool(ids::GH_CLI_ACCOUNT)
         {

@@ -1491,6 +1491,7 @@ impl Dispatcher {
             Self::refresh_packs_manifest(cx);
         }
         Self::load_global_git_config(cx);
+        Self::load_identity_rules(cx);
     }
 
     /// Reads the global git identity and default branch in the background
@@ -1617,7 +1618,15 @@ impl Dispatcher {
             let s = Self::state(cx).read(cx);
             (s.git.clone(), s.global_git.clone().unwrap_or_default())
         };
+        let avatars_changed =
+            Self::state(cx).read(cx).settings.identity_avatars != settings.identity_avatars;
         Self::update_settings(cx, |s| *s = settings);
+        if avatars_changed {
+            Self::sync_identity_avatars(cx);
+            // A reset can reveal a Gitea identity whose lookup was skipped
+            // while an explicit picture was set.
+            Self::load_identity_rules(cx);
+        }
         Self::close_popup(cx);
         Self::refresh_indicators(cx);
         Self::refresh_hook_env(cx);

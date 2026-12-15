@@ -71,7 +71,7 @@ pub enum UrlAction {
 
 /// `%XX` decoding (invalid escapes stay as they are); `plus` also turns
 /// `+` into a space, as `querystring.parse` does.
-fn percent_decode(s: &str, plus: bool) -> String {
+pub(crate) fn percent_decode(s: &str, plus: bool) -> String {
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
