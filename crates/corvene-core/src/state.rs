@@ -2210,7 +2210,10 @@ impl AppState {
 
     /// What `ui.workspaces` stores.
     pub fn saved_workspaces(&self) -> Vec<SavedWorkspace> {
-        self.workspaces.iter().map(WorkspaceState::saved).collect()
+        self.workspaces
+            .iter()
+            .map(|w| w.saved(&self.cloning))
+            .collect()
     }
 
     /// `429-multiple-windows` or `430-repository-tabs`: the workspace list
@@ -2506,6 +2509,19 @@ impl AppState {
 
     pub fn selected_repository(&self) -> Option<&Repository> {
         self.selected.and_then(|id| self.repository(id))
+    }
+
+    /// Without tabs the window follows its most recent clone.
+    pub fn selected_clone(&self) -> Option<&CloneState> {
+        if self.flags.bool(crate::flags::ids::REPOSITORY_TABS) {
+            self.active_clone.and_then(|id| self.cloning.get(id))
+        } else {
+            self.cloning
+                .repositories()
+                .iter()
+                .rev()
+                .find(|c| self.tabs.contains(&c.id))
+        }
     }
 
     pub fn selected_state(&self) -> Option<&RepositoryState> {

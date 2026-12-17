@@ -10,10 +10,8 @@
 //!
 //! Differences from GHD:
 //!
-//! - Clones are not rows of the repository list, so none is ever selected:
-//!   the content area shows the newest one ([`CloningRepositoriesStore::latest`])
-//!   where GHD shows the selected cloning repository (the one a new clone
-//!   selects).
+//! - Clones are temporary tabs, not rows of the repository list. Without
+//!   tabs the content area shows the newest clone.
 //! - GHD keeps the progress apart from the repository (`stateByID`, empty
 //!   for a repository put in the list without starting a clone); a
 //!   `CloneState` carries its own progress, so
@@ -44,8 +42,7 @@ impl CloningRepositoriesStore {
         &self.repositories
     }
 
-    /// The clone the content area shows: the one started last (GHD shows
-    /// the selected cloning repository, which a new clone selects).
+    /// The clone started last.
     pub fn latest(&self) -> Option<&CloneState> {
         self.repositories.last()
     }

@@ -125,6 +125,107 @@ fn only_the_tab_strip_picker_keeps_the_current_tab() {
     assert_eq!(host.state_ref().selected, Some(3));
 }
 
+fn clone_fixture(dir: &Path) -> (LocalHost, std::sync::mpsc::Receiver<Msg>, String, u64) {
+    use crate::persistence::StoreExt;
+    use corvene_models::Repository;
+
+    git(dir, &["init", "-q", "-b", "main", "source"]);
+    let source = dir.join("source");
+    git(
+        &source,
+        &["commit", "--allow-empty", "--no-gpg-sign", "-qm", "one"],
+    );
+    let url = source.to_string_lossy().into_owned();
+    let store = Arc::new(Store::open_in(dir.join("store")).unwrap());
+    let original = store.next_repository_id().unwrap();
+    store
+        .save_repositories(&[Repository::new(original, source)])
+        .unwrap();
+    let (mut host, rx) = LocalHost::bare();
+    let (flags, _) = crate::flags::env::parse("430-repository-tabs=on,232-clone-local-sources=on");
+    Dispatcher::init(
+        store,
+        Settings::default(),
+        Default::default(),
+        flags,
+        &mut host,
+    );
+    (host, rx, url, original)
+}
+
+#[test]
+fn clone_tabs_keep_the_original_repository_and_respect_tab_switches() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut host, rx, url, original) = clone_fixture(dir.path());
+    let wait_for_clone = |host: &mut LocalHost, count: usize| {
+        assert!(run_until(host, &rx, Duration::from_secs(20), |host| {
+            let s = host.state_ref();
+            s.cloning.repositories().is_empty() && s.repositories.len() == count
+        }));
+    };
+
+    Dispatcher::clone_repository(url.clone(), dir.path().join("background"), None, &mut host);
+    let s = host.state_ref();
+    let pending = s.selected_clone().unwrap().id;
+    assert_eq!(s.selected, None);
+    assert_eq!(s.tabs, [original, pending]);
+    let saved = s.saved_workspaces();
+    assert_eq!(saved[0].tabs, [original]);
+    assert_eq!(saved[0].selected, Some(original));
+
+    // The foreground loop has not yet applied the result, even for a fast local clone.
+    Dispatcher::step_tab(false, &mut host);
+    assert!(host.state_ref().selected_clone().is_none());
+    assert_eq!(host.state_ref().selected, Some(original));
+    wait_for_clone(&mut host, 2);
+    let s = host.state_ref();
+    let background = s.repositories[1].id;
+    assert_eq!(s.tabs, [original, background]);
+    assert_eq!(s.selected, Some(original));
+
+    Dispatcher::clone_repository(url, dir.path().join("foreground"), None, &mut host);
+    wait_for_clone(&mut host, 3);
+    let s = host.state_ref();
+    let foreground = s.repositories[2].id;
+    assert_eq!(s.tabs, [original, foreground, background]);
+    assert_eq!(s.selected, Some(foreground));
+
+    let missing = dir.path().join("missing").to_string_lossy().into_owned();
+    Dispatcher::clone_repository(missing, dir.path().join("failed"), None, &mut host);
+    assert!(host.state_ref().selected_clone().is_some());
+    wait_for_clone(&mut host, 3);
+    let s = host.state_ref();
+    assert_eq!(s.tabs, [original, foreground, background]);
+    assert_eq!(s.selected, Some(foreground));
+    assert!(s.selected_clone().is_none());
+}
+
+#[test]
+fn switching_away_from_a_clone_keeps_the_rest_of_its_queue_in_the_background() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut host, rx, url, original) = clone_fixture(dir.path());
+    let items = ["one", "two"].map(|name| (url.clone(), dir.path().join(name)));
+    Dispatcher::clone_repositories(items.into(), false, Default::default(), &mut host);
+
+    // Deliver just the lookup result, before even a fast local clone can finish.
+    let (send, one) = std::sync::mpsc::channel();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while host.state_ref().selected_clone().is_none() {
+        let message = rx
+            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            .unwrap();
+        send.send(message).unwrap();
+        run_until_idle(&mut host, &one, Duration::ZERO);
+    }
+    Dispatcher::step_tab(false, &mut host);
+    assert!(run_until(&mut host, &rx, Duration::from_secs(20), |host| {
+        let s = host.state_ref();
+        s.repositories.len() == 3 && s.cloning.repositories().is_empty()
+    }));
+    assert_eq!(host.state_ref().selected, Some(original));
+    assert_eq!(host.state_ref().tabs.len(), 3);
+}
+
 #[test]
 fn a_banner_timer_clears_on_the_loop() {
     let dir = tempfile::tempdir().unwrap();

@@ -1660,7 +1660,7 @@ impl Render for Workspace {
                     // `430-repository-tabs`
                     state.flags.bool(corvene_core::flags::ids::REPOSITORY_TABS),
                 ),
-                state.cloning.latest().cloned(),
+                state.selected_clone().cloned(),
                 state.banner.clone(),
                 worktree_button_visible(state),
                 state.show_ci_status_popover

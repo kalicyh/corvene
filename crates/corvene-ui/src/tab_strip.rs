@@ -37,15 +37,23 @@ fn leading_inset() -> Pixels {
 /// bar it sits in.
 pub fn tab_strip(state: &AppState, cx: &App) -> impl IntoElement {
     let t = cx.ghd();
-    let selected = state.selected;
+    let selected = state.active_tab();
     let multiple_windows = state.flags.bool(corvene_core::flags::ids::MULTIPLE_WINDOWS);
-    let tabs: Vec<(u64, String, String)> = state
+    let tabs: Vec<_> = state
         .tabs
         .iter()
-        .filter_map(|id| state.repository(*id))
-        .map(|r| (r.id, r.name(), r.path.to_string_lossy().into_owned()))
+        .filter_map(|&id| {
+            let (name, path, cloning) = if let Some(clone) = state.cloning.get(id) {
+                (clone.name(), &clone.path, true)
+            } else {
+                let repo = state.repository(id)?;
+                (repo.name(), &repo.path, false)
+            };
+            Some((id, name, path.to_string_lossy().into_owned(), cloning))
+        })
         .collect();
     let count = tabs.len();
+    let other_repositories = tabs.iter().filter(|t| !t.3).count() > 1;
     div()
         .id("tab-strip")
         .flex_1()
@@ -56,7 +64,7 @@ pub fn tab_strip(state: &AppState, cx: &App) -> impl IntoElement {
         .items_end()
         .pl(leading_inset())
         .gap(zpx(2.))
-        .children(tabs.into_iter().map(|(id, name, path)| {
+        .children(tabs.into_iter().map(|(id, name, path, cloning)| {
             let is_selected = selected == Some(id);
             let (bg, text) = if is_selected {
                 (t.toolbar_background, t.toolbar_text)
@@ -65,7 +73,7 @@ pub fn tab_strip(state: &AppState, cx: &App) -> impl IntoElement {
             };
             let hover_bg = t.toolbar_button_hover_background;
             let close_hover = t.toolbar_button_active_background;
-            div()
+            let tab = div()
                 .id(("tab", id as usize))
                 .group("tab")
                 .relative()
@@ -85,31 +93,14 @@ pub fn tab_strip(state: &AppState, cx: &App) -> impl IntoElement {
                 .when(!is_selected, |d| d.hover(|d| d.bg(hover_bg)))
                 .cursor_default()
                 .tooltip(tooltip(path))
-                .on_click(move |event, window, cx| {
+                .on_click(move |event, _, cx| {
                     // the title bar's double click (zoom) must not reach here
                     cx.stop_propagation();
                     if event.click_count() == 1 {
-                        Dispatcher::select_repository(id, cx);
-                        let _ = window;
+                        Dispatcher::select_tab(id, cx);
                     }
                 })
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_mouse_down(MouseButton::Middle, move |_, _, cx| {
-                    cx.stop_propagation();
-                    Dispatcher::close_tab(Some(id), cx);
-                })
-                .on_mouse_down(
-                    MouseButton::Right,
-                    move |ev: &MouseDownEvent, window, cx| {
-                        cx.stop_propagation();
-                        crate::native_menu::show_context_menu(
-                            tab_menu_items(id, count, multiple_windows),
-                            ev.position,
-                            window,
-                            cx,
-                        );
-                    },
-                )
                 .child(
                     div()
                         .flex_1()
@@ -118,28 +109,47 @@ pub fn tab_strip(state: &AppState, cx: &App) -> impl IntoElement {
                         .text_ellipsis()
                         .whitespace_nowrap()
                         .child(name),
-                )
-                .child(
-                    div()
-                        .id(("tab-close", id as usize))
-                        .flex_none()
-                        .size(zpx(16.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(zpx(3.))
-                        .when(!is_selected, |d| {
-                            d.invisible().group_hover("tab", |d| d.visible())
-                        })
-                        .hover(|d| d.bg(close_hover))
-                        .cursor_default()
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(move |_, _, cx| {
-                            cx.stop_propagation();
-                            Dispatcher::close_tab(Some(id), cx);
-                        })
-                        .child(octicon(Octicon::X, text).size(zpx(12.))),
-                )
+                );
+            if cloning {
+                return tab.child(octicon(Octicon::DesktopDownload, text).size(zpx(14.)));
+            }
+            tab.on_mouse_down(MouseButton::Middle, move |_, _, cx| {
+                cx.stop_propagation();
+                Dispatcher::close_tab(Some(id), cx);
+            })
+            .on_mouse_down(
+                MouseButton::Right,
+                move |ev: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    crate::native_menu::show_context_menu(
+                        tab_menu_items(id, count, other_repositories, multiple_windows),
+                        ev.position,
+                        window,
+                        cx,
+                    );
+                },
+            )
+            .child(
+                div()
+                    .id(("tab-close", id as usize))
+                    .flex_none()
+                    .size(zpx(16.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(zpx(3.))
+                    .when(!is_selected, |d| {
+                        d.invisible().group_hover("tab", |d| d.visible())
+                    })
+                    .hover(|d| d.bg(close_hover))
+                    .cursor_default()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        Dispatcher::close_tab(Some(id), cx);
+                    })
+                    .child(octicon(Octicon::X, text).size(zpx(12.))),
+            )
         }))
         .child(
             div()
@@ -168,7 +178,12 @@ pub fn tab_strip(state: &AppState, cx: &App) -> impl IntoElement {
 }
 
 /// A tab's context menu.
-fn tab_menu_items(id: u64, count: usize, multiple_windows: bool) -> Vec<MenuItem> {
+fn tab_menu_items(
+    id: u64,
+    count: usize,
+    other_repositories: bool,
+    multiple_windows: bool,
+) -> Vec<MenuItem> {
     let mut items = vec![
         MenuItem::new(mac_or("Close Tab", "Close tab"), move |_, cx| {
             Dispatcher::close_tab(Some(id), cx);
@@ -190,7 +205,7 @@ fn tab_menu_items(id: u64, count: usize, multiple_windows: bool) -> Vec<MenuItem
                 }
             },
         )
-        .enabled(count > 1),
+        .enabled(other_repositories),
     ];
     if multiple_windows {
         items.extend([

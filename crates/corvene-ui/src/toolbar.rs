@@ -323,6 +323,26 @@ pub fn toolbar_models(
         load_push_size: false,
     };
 
+    if let Some(clone) = state.selected_clone() {
+        return vec![ToolbarButtonModel {
+            icon: crate::icons::icon_for_repository(crate::icons::RepositoryOrCloning::Cloning(
+                clone,
+            )),
+            description: crate::tr(if clone.cancel.is_cancelled() {
+                "Cancelling…"
+            } else {
+                "Cloning…"
+            })
+            .into(),
+            title: clone.name().into(),
+            title_italic: false,
+            tooltip: (state.foldout != Some(Foldout::Repository))
+                .then(|| clone.path.to_string_lossy().into_owned().into()),
+            drag: None,
+            ..repository
+        }];
+    }
+
     // `currentPullRequest`: the icon becomes the PR icon and the badge shows
     let current_pr = repo.and_then(|r| state.current_pull_request(r.id));
     let pr_badge = current_pr

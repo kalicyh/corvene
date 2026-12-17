@@ -348,6 +348,7 @@ impl Dispatcher {
             .read(cx)
             .flags
             .bool(crate::flags::ids::CLONE_LOCAL_SOURCES);
+        let workspace = Self::state(cx).read(cx).current;
         spawn_bg(
             cx,
             move || {
@@ -374,7 +375,13 @@ impl Dispatcher {
                     info
                 })
             },
-            then,
+            move |result, cx| {
+                if Self::state(cx).read(cx).workspace(workspace).is_some() {
+                    Self::enter_workspace(workspace, cx);
+                    then(result, cx);
+                    Self::leave_workspace(cx);
+                }
+            },
         );
     }
 }

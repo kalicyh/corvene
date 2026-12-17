@@ -89,13 +89,16 @@ pub fn cloning_view(clone: &CloneState, cancellable: bool, cx: &App) -> impl Int
                         .child(clone.description.clone()),
                 )
                 .when(cancellable, |d| {
+                    let clone_id = clone.id;
                     let cancelling = clone.cancel.is_cancelled();
                     d.child(
                         div().mt(SPACING_DOUBLE()).flex().justify_end().child(
                             crate::widgets::button("cancel-clone", crate::tr("Cancel"), cx)
                                 .when(cancelling, |b| b.opacity(0.6))
                                 .when(!cancelling, |b| {
-                                    b.on_click(|_, _, cx| Dispatcher::cancel_clone(cx))
+                                    b.on_click(move |_, _, cx| {
+                                        Dispatcher::cancel_clone_by_id(clone_id, cx)
+                                    })
                                 }),
                         ),
                     )

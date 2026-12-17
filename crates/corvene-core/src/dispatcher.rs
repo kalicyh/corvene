@@ -1086,6 +1086,15 @@ impl Dispatcher {
         cx: &mut dyn Host,
         then: impl FnOnce(u64, &mut dyn Host) + 'static,
     ) {
+        Self::add_repository_to_tab(path, None, cx, then);
+    }
+
+    fn add_repository_to_tab(
+        path: PathBuf,
+        clone_tab: Option<u64>,
+        cx: &mut dyn Host,
+        then: impl FnOnce(u64, &mut dyn Host) + 'static,
+    ) {
         // GHD stores `Path.resolve(path)`: absolute, `.`/`..` folded lexically
         let path = resolve_path(&path);
         let state = Self::state(cx);
@@ -1093,7 +1102,15 @@ impl Dispatcher {
         let alias = Self::take_pending_alias(&path, cx);
         // `527-multiple-accounts`
         let account = Self::take_pending_account(&path, cx);
-        let then = move |id: u64, cx: &mut dyn Host| {
+        let then = move |id: u64, added: bool, cx: &mut dyn Host| {
+            if let Some(clone_id) = clone_tab {
+                Self::finish_clone_tab(clone_id, Some(id), cx);
+            } else {
+                Self::select_repository(id, cx);
+            }
+            if added {
+                Self::apply_account_commit_email(id, cx);
+            }
             if let Some(alias) = alias {
                 Self::change_repository_alias(id, Some(alias), cx);
             }
@@ -1106,9 +1123,7 @@ impl Dispatcher {
             .iter()
             .find(|r| same_path(&r.path, &path))
         {
-            let id = existing.id;
-            Self::select_repository(id, cx);
-            then(id, cx);
+            then(existing.id, false, cx);
             return;
         }
         let git = state.read(cx).git.clone();
@@ -1163,9 +1178,11 @@ impl Dispatcher {
                     }
                 })
         });
+        let workspace = state.read(cx).current;
         cx.spawn(async move |cx: &mut AsyncCtx| {
             let result = probe.await;
-            cx.update(|cx| match result {
+            let failed = result.is_err();
+            let complete = move |cx: &mut dyn Host| match result {
                 Ok((path, info)) => {
                     let state = Self::state(cx);
                     let (id, added) = state.update(cx, |s, cx| {
@@ -1189,11 +1206,7 @@ impl Dispatcher {
                         cx.notify();
                         (id, true)
                     });
-                    Self::select_repository(id, cx);
-                    if added {
-                        Self::apply_account_commit_email(id, cx);
-                    }
-                    then(id, cx);
+                    then(id, added, cx);
                 }
                 Err(GitError::NotARepository(path)) => Self::show_error(
                     crate::i18n::tr("Not a git repository"),
@@ -1205,6 +1218,18 @@ impl Dispatcher {
                     cx,
                 ),
                 Err(err) => Self::show_error(crate::i18n::tr("Could not add repository"), &err, cx),
+            };
+            cx.update(|cx| {
+                if let Some(clone_id) = clone_tab {
+                    Self::enter_workspace(workspace, cx);
+                    if failed {
+                        Self::finish_clone_tab(clone_id, None, cx);
+                    }
+                    complete(cx);
+                    Self::leave_workspace(cx);
+                } else {
+                    complete(cx);
+                }
             });
         })
         .detach();
@@ -6305,8 +6330,9 @@ impl Dispatcher {
             default_branch,
             options,
             None,
+            true,
             allow_sensitive_path,
-            move |outcome, cx| match outcome {
+            move |outcome, _, cx| match outcome {
                 CloneOutcome::Added | CloneOutcome::Cancelled => {}
                 CloneOutcome::SubmodulesFailed(err) => Self::show_error(
                     crate::i18n::tr("Some submodules could not be cloned"),
@@ -6395,6 +6421,7 @@ impl Dispatcher {
         Self::clone_queue_step(
             std::rc::Rc::new(items),
             0,
+            true,
             prefer_ssh,
             options,
             Vec::new(),
@@ -6405,6 +6432,7 @@ impl Dispatcher {
     fn clone_queue_step(
         items: std::rc::Rc<Vec<(String, PathBuf)>>,
         ix: usize,
+        foreground: bool,
         prefer_ssh: bool,
         options: crate::gh_repositories::ClonePreferences,
         mut failures: Vec<String>,
@@ -6436,6 +6464,7 @@ impl Dispatcher {
                         return Self::clone_queue_step(
                             items,
                             ix + 1,
+                            foreground,
                             prefer_ssh,
                             options,
                             failures,
@@ -6457,8 +6486,9 @@ impl Dispatcher {
                     info.default_branch,
                     options,
                     Some((ix + 1, total)),
+                    foreground,
                     false,
-                    move |outcome, cx| {
+                    move |outcome, still_selected, cx| {
                         match outcome {
                             CloneOutcome::Added => {}
                             // the rest of the queue stops too
@@ -6487,7 +6517,15 @@ impl Dispatcher {
                                 failures.push(format!("{name}: {err}"))
                             }
                         }
-                        Self::clone_queue_step(items, ix + 1, prefer_ssh, options, failures, cx);
+                        Self::clone_queue_step(
+                            items,
+                            ix + 1,
+                            still_selected,
+                            prefer_ssh,
+                            options,
+                            failures,
+                            cx,
+                        );
                     },
                     cx,
                 );
@@ -6498,7 +6536,7 @@ impl Dispatcher {
 
     /// Run one clone: progress into `AppState::cloning` (`queue`: its place
     /// in a `293-clone-multiple` queue), the repository added when it is
-    /// done, then `then` with the outcome.
+    /// done, then `then` with the outcome and whether to follow the queue.
     #[allow(clippy::too_many_arguments)]
     fn start_clone(
         url: String,
@@ -6506,8 +6544,9 @@ impl Dispatcher {
         default_branch: Option<String>,
         options: crate::gh_repositories::ClonePreferences,
         queue: Option<(usize, usize)>,
+        foreground: bool,
         allow_sensitive_path: bool,
-        then: impl FnOnce(CloneOutcome, &mut dyn Host) + 'static,
+        then: impl FnOnce(CloneOutcome, bool, &mut dyn Host) + 'static,
         cx: &mut dyn Host,
     ) {
         let state = Self::state(cx);
@@ -6525,8 +6564,16 @@ impl Dispatcher {
         clone.queue = queue;
         let clone_id = clone.id;
         let cancel = clone.cancel.clone();
+        let workspace = state.read(cx).current;
         state.update(cx, |s, cx| {
             s.cloning.push(clone);
+            // Tabs can be enabled while git is running. Track the operation
+            // from the start and only keep its tab if the strip is enabled.
+            s.add_tab(clone_id);
+            if foreground {
+                s.record_navigation();
+                s.select_clone_tab(clone_id);
+            }
             cx.notify();
         });
 
@@ -6613,10 +6660,8 @@ impl Dispatcher {
         cx.spawn(async move |cx: &mut AsyncCtx| {
             let (result, kept) = task.await;
             cx.update(|cx| {
-                Self::state(cx).update(cx, |s, cx| {
-                    s.cloning.remove_id(clone_id);
-                    cx.notify();
-                });
+                Self::enter_workspace(workspace, cx);
+                let still_selected = Self::state(cx).read(cx).active_clone == Some(clone_id);
                 // Corvene (`285-clone-keeps-repo-on-submodule-failure`): the
                 // repository was cloned and only a submodule failed; GHD
                 // drops it
@@ -6625,6 +6670,11 @@ impl Dispatcher {
                         .read(cx)
                         .flags
                         .bool(crate::flags::ids::CLONE_KEEPS_REPO_ON_SUBMODULE_FAILURE);
+                // Keep the tab until the asynchronous repository probe can
+                // replace it, even if another tab is selected in the meantime.
+                if result.is_err() && !keep {
+                    Self::finish_clone_tab(clone_id, None, cx);
+                }
                 let added = move |id, cx: &mut dyn Host| {
                     if use_gh {
                         Self::set_repository_gh(id, true, cx);
@@ -6633,12 +6683,12 @@ impl Dispatcher {
                 };
                 let outcome = match result {
                     Err(err) if keep => {
-                        Self::add_repository_then(path, cx, added);
+                        Self::add_repository_to_tab(path, Some(clone_id), cx, added);
                         CloneOutcome::SubmodulesFailed(err)
                     }
                     // an `openRepo` URL waiting for this clone continues
                     Ok(()) => {
-                        Self::add_repository_then(path, cx, added);
+                        Self::add_repository_to_tab(path, Some(clone_id), cx, added);
                         CloneOutcome::Added
                     }
                     // git removed what it created
@@ -6654,16 +6704,47 @@ impl Dispatcher {
                         CloneOutcome::Failed(err)
                     }
                 };
-                then(outcome, cx);
+                then(outcome, still_selected, cx);
+                Self::leave_workspace(cx);
             });
         })
         .detach();
+    }
+
+    fn finish_clone_tab(clone_id: u64, repository: Option<u64>, cx: &mut dyn Host) {
+        let next = Self::state(cx).update(cx, |s, cx| {
+            s.cloning.remove_id(clone_id);
+            let tabs = s.flags.bool(crate::flags::ids::REPOSITORY_TABS);
+            let next = s.finish_clone_tab(clone_id, repository.filter(|_| tabs));
+            cx.notify();
+            if !tabs {
+                return repository.or(next);
+            }
+            if repository.is_some() && next.is_none() {
+                crate::workspace::persist_workspaces(s);
+            }
+            next
+        });
+        if let Some(id) = next {
+            Self::select_tab(id, cx);
+        } else if let Some(id) = repository {
+            // A background "Clone Again" may have restored a missing repository.
+            Self::refresh_repository(id, cx);
+        }
     }
 
     /// Stop the running clone (`234-clone-cancel`; GHD cannot: removing the
     /// cloning repository leaves `git clone` running). git removes the
     /// directory it created; the view says "Cancelling…" until it exits.
     pub fn cancel_clone(cx: &mut dyn Host) {
+        if let Some(clone) = Self::state(cx).read(cx).cloning.latest() {
+            Self::cancel_clone_by_id(clone.id, cx);
+        }
+    }
+
+    /// The button belongs to the clone that was rendered, even if another
+    /// clone starts or finishes before the click is dispatched.
+    pub fn cancel_clone_by_id(id: u64, cx: &mut dyn Host) {
         if !Self::state(cx)
             .read(cx)
             .flags
@@ -6672,10 +6753,7 @@ impl Dispatcher {
             return;
         }
         Self::state(cx).update(cx, |s, cx| {
-            // the clone the content area shows
-            if let Some(id) = s.cloning.latest().map(|c| c.id)
-                && s.cloning.cancel(id)
-            {
+            if s.cloning.cancel(id) {
                 cx.notify();
             }
         });

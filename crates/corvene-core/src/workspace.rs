@@ -55,9 +55,11 @@ impl std::fmt::Display for WorkspaceId {
 pub struct WorkspaceState {
     pub id: WorkspaceId,
     pub selected: Option<u64>,
-    /// `430-repository-tabs`: the repositories open as tabs, in strip
-    /// order; `selected` is one of them while the flag is on.
+    /// `430-repository-tabs`: repository and in-flight clone ids in strip order.
     pub tabs: Vec<u64>,
+    /// A clone is a tab, but never a target for repository commands.
+    pub(crate) active_clone: Option<u64>,
+    previous_repository: Option<u64>,
     pub foldout: Option<Foldout>,
     /// The open popups (GHD `PopupManager`); `AppState::popup` is the one
     /// shown.
@@ -83,6 +85,8 @@ impl WorkspaceState {
             id,
             selected,
             tabs: selected.into_iter().collect(),
+            active_clone: None,
+            previous_repository: None,
             foldout: None,
             popups: PopupManager::new(),
             banner: None,
@@ -95,12 +99,55 @@ impl WorkspaceState {
         }
     }
 
-    /// What `ui.workspaces` keeps of this workspace.
-    pub fn saved(&self) -> SavedWorkspace {
+    pub fn active_tab(&self) -> Option<u64> {
+        self.active_clone.or(self.selected)
+    }
+
+    fn saved_selection(&self) -> Option<u64> {
+        self.selected.or(self.previous_repository)
+    }
+
+    /// A clone can neither be restored nor receive repository commands.
+    pub fn saved(
+        &self,
+        cloning: &crate::cloning_repositories_store::CloningRepositoriesStore,
+    ) -> SavedWorkspace {
         SavedWorkspace {
-            selected: self.selected,
-            tabs: self.tabs.clone(),
+            selected: self.saved_selection(),
+            tabs: self
+                .tabs
+                .iter()
+                .copied()
+                .filter(|id| cloning.get(*id).is_none())
+                .collect(),
         }
+    }
+
+    pub(crate) fn select_clone_tab(&mut self, id: u64) {
+        self.previous_repository = self.saved_selection();
+        self.selected = None;
+        self.active_clone = Some(id);
+        self.foldout = None;
+        self.show_ci_status_popover = false;
+    }
+
+    /// Replace the temporary tab in place. Only move the selection if the
+    /// user is still looking at this clone when the repository is ready.
+    pub(crate) fn finish_clone_tab(&mut self, id: u64, repository: Option<u64>) -> Option<u64> {
+        let index = self.tabs.iter().position(|t| *t == id)?;
+        self.tabs.remove(index);
+        if let Some(repo) = repository
+            && !self.tabs.contains(&repo)
+        {
+            self.tabs.insert(index, repo);
+        }
+        if self.active_clone != Some(id) {
+            return None;
+        }
+        self.active_clone = None;
+        repository
+            .or(self.previous_repository.take())
+            .or_else(|| self.tabs.get(index).or(self.tabs.last()).copied())
     }
 
     /// `430-repository-tabs`: make `repo` the selected tab. A repository
@@ -108,6 +155,8 @@ impl WorkspaceState {
     /// of the tab that was selected (GHD's switch inside the one view), or
     /// is appended when there is none.
     pub fn select_tab(&mut self, repo: u64) {
+        self.active_clone = None;
+        self.previous_repository = None;
         if !self.tabs.contains(&repo) {
             match self
                 .selected
@@ -127,7 +176,7 @@ impl WorkspaceState {
             return;
         }
         let at = self
-            .selected
+            .active_tab()
             .and_then(|current| self.tabs.iter().position(|t| *t == current))
             .map_or(self.tabs.len(), |index| index + 1);
         self.tabs.insert(at, repo);
@@ -139,6 +188,9 @@ impl WorkspaceState {
     pub fn close_tab(&mut self, repo: u64) -> Option<Option<u64>> {
         let index = self.tabs.iter().position(|t| *t == repo)?;
         self.tabs.remove(index);
+        if self.previous_repository == Some(repo) {
+            self.previous_repository = None;
+        }
         if self.selected != Some(repo) {
             return None;
         }
@@ -155,7 +207,7 @@ impl WorkspaceState {
             return None;
         }
         let current = self
-            .selected
+            .active_tab()
             .and_then(|current| self.tabs.iter().position(|t| *t == current))?;
         let next = (current as isize + steps).rem_euclid(len as isize) as usize;
         self.tabs.get(next).copied()
@@ -164,6 +216,9 @@ impl WorkspaceState {
     /// Drop every trace of a removed repository.
     pub fn forget_repository(&mut self, repo: u64) {
         self.tabs.retain(|t| *t != repo);
+        if self.previous_repository == Some(repo) {
+            self.previous_repository = None;
+        }
         self.navigation.forget(repo);
     }
 }
@@ -241,7 +296,9 @@ pub(crate) fn restored_workspaces(
 /// `ui.workspaces` the whole list while a flag keeps it.
 pub(crate) fn persist_workspaces(s: &crate::AppState) {
     use crate::persistence::StoreExt;
-    let _ = s.store.save_selected_repository(s.workspaces[0].selected);
+    let _ = s
+        .store
+        .save_selected_repository(s.workspaces[0].saved_selection());
     if s.persists_workspaces() {
         let _ = s.store.save_workspaces(&s.saved_workspaces());
     }
@@ -361,19 +418,45 @@ impl Dispatcher {
         }
     }
 
+    /// Clicking a tab and keyboard navigation use the same selection.
+    pub fn select_tab(id: u64, cx: &mut dyn Host) {
+        if Self::state(cx).read(cx).cloning.get(id).is_some() {
+            Self::state(cx).update(cx, |s, cx| {
+                if s.tabs.contains(&id) {
+                    s.select_clone_tab(id);
+                    cx.notify();
+                }
+            });
+        } else {
+            Self::select_repository(id, cx);
+        }
+    }
+
     /// `430-repository-tabs`: close the tab of `repo` (the selected one
     /// when `None`); the neighbour takes over. False when the workspace has
     /// no other tab (the caller closes the window instead).
     pub fn close_tab(repo: Option<u64>, cx: &mut dyn Host) -> bool {
         let next = Self::state(cx).update(cx, |s, cx| {
-            let repo = repo.or(s.selected)?;
+            let repo = repo.or(s.active_tab())?;
             if s.tabs.len() < 2 {
                 return None;
             }
-            let moved = s.close_tab(repo);
+            // Closing other tabs must not cancel a transfer or hide its
+            // Cancel button. The progress view owns cancellation.
+            if s.cloning.get(repo).is_some() {
+                return Some(None);
+            }
+            let mut next = s.close_tab(repo).flatten();
+            if let Some(id) = next
+                && s.cloning.get(id).is_some()
+            {
+                s.selected = None;
+                s.select_clone_tab(id);
+                next = None;
+            }
             persist_workspaces(s);
             cx.notify();
-            Some(moved.flatten())
+            Some(next)
         });
         match next {
             None => false,
@@ -394,7 +477,7 @@ impl Dispatcher {
             .read(cx)
             .stepped_tab(if forward { 1 } else { -1 });
         if let Some(next) = next {
-            Self::select_repository(next, cx);
+            Self::select_tab(next, cx);
         }
     }
 
