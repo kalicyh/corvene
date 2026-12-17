@@ -2,6 +2,7 @@
 //! counterpart): committing on the repository's default branch asks first.
 //! Laid out like `unknown_authors.rs`.
 
+use corvene_core::commit_checks::CommitChecks;
 use corvene_core::{Dispatcher, Popup};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -14,6 +15,7 @@ pub struct ConfirmCommitToDefaultBranchDialog {
     summary: String,
     description: String,
     unknown_co_authors: Vec<String>,
+    checks: CommitChecks,
 }
 
 impl ConfirmCommitToDefaultBranchDialog {
@@ -23,6 +25,7 @@ impl ConfirmCommitToDefaultBranchDialog {
         summary: String,
         description: String,
         unknown_co_authors: Vec<String>,
+        checks: CommitChecks,
     ) -> Self {
         Self {
             repo,
@@ -30,6 +33,7 @@ impl ConfirmCommitToDefaultBranchDialog {
             summary,
             description,
             unknown_co_authors,
+            checks,
         }
     }
 }
@@ -49,6 +53,7 @@ impl Render for ConfirmCommitToDefaultBranchDialog {
             self.description.clone(),
             self.unknown_co_authors.clone(),
         );
+        let checks = self.checks.clone();
         dialog_with_kind(
             "confirm-commit-to-default-branch",
             DialogKind::Warning,
@@ -70,7 +75,13 @@ impl Render for ConfirmCommitToDefaultBranchDialog {
                         Dispatcher::close_popup(cx);
                         // the unknown co-authors prompt still follows
                         if unknown.is_empty() {
-                            Dispatcher::commit(repo, summary.clone(), description.clone(), cx);
+                            Dispatcher::commit_with(
+                                repo,
+                                summary.clone(),
+                                description.clone(),
+                                checks.clone(),
+                                cx,
+                            );
                         } else {
                             Dispatcher::show_popup(
                                 Popup::UnknownAuthors {
@@ -78,6 +89,7 @@ impl Render for ConfirmCommitToDefaultBranchDialog {
                                     usernames: unknown.clone(),
                                     summary: summary.clone(),
                                     description: description.clone(),
+                                    checks: checks.clone(),
                                 },
                                 cx,
                             );

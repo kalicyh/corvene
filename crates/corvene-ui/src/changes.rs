@@ -245,10 +245,8 @@ pub struct ChangesSidebar {
     co_authors: Entity<TextareaState>,
     state: Entity<AppState>,
     seen_commit_nonce: u64,
-    /// `737-commit-tag-field`: the optional tag field, and the tag to create
-    /// once the repository's commit (nonce past the stored one) lands.
+    /// `737-commit-tag-field`: the optional tag field.
     tag: Entity<InputState>,
-    pending_tag: Option<(u64, u64, String)>,
     /// Repository and newest commit last seen
     /// (`738-clear-message-after-outside-commit`).
     seen_head: (Option<u64>, Option<String>),
@@ -919,21 +917,6 @@ impl ChangesSidebar {
                 .selected_state()
                 .map(|rs| rs.commit_nonce)
                 .unwrap_or(0);
-            // `737-commit-tag-field`: tag the commit that just landed
-            if let Some((repo, before, _)) = &this.pending_tag {
-                let landed = state
-                    .read(cx)
-                    .repo_states
-                    .get(repo)
-                    .filter(|rs| rs.commit_nonce > *before)
-                    .and_then(|rs| rs.last_commit.as_ref())
-                    .map(|c| c.sha.clone());
-                if let Some(sha) = landed
-                    && let Some((repo, _, name)) = this.pending_tag.take()
-                {
-                    Dispatcher::create_tag(repo, name, sha, String::new(), cx);
-                }
-            }
             // Corvene (`766-persist-commit-drafts`): each repository keeps its
             // own message; another repository's commits never clear it
             let selected = state.read(cx).selected;
@@ -1184,7 +1167,6 @@ impl ChangesSidebar {
             seen_commit_nonce: 0,
             seen_head: (None, None),
             tag,
-            pending_tag: None,
             seen_amend_nonce: 0,
             seen_commit_message: (None, 0),
             seen_template: (None, None),
@@ -4743,9 +4725,8 @@ impl ChangesSidebar {
         self.open_menu(items, position, window, cx);
     }
 
-    /// `737-commit-tag-field`: the repository's commit nonce and the trimmed
-    /// tag name, when the field is shown and filled in with a valid length.
-    fn tag_to_create(&self, cx: &App) -> Option<(u64, String)> {
+    /// `737-commit-tag-field`: the trimmed tag name from the commit form.
+    fn tag_to_create(&self, cx: &App) -> Option<String> {
         let s = self.state.read(cx);
         if !s.flags.bool(corvene_core::flags::ids::COMMIT_TAG_FIELD) {
             return None;
@@ -4755,7 +4736,7 @@ impl ChangesSidebar {
             return None;
         }
         let name = self.tag.read(cx).value().trim().to_string();
-        (!name.is_empty() && name.len() <= MAX_TAG_NAME_LENGTH).then_some((rs.commit_nonce, name))
+        (!name.is_empty() && name.len() <= MAX_TAG_NAME_LENGTH).then_some(name)
     }
 
     fn do_commit(&mut self, cx: &mut Context<Self>) {
@@ -4767,10 +4748,10 @@ impl ChangesSidebar {
         let summary = self.summary_or_placeholder(cx);
         let description = self.description.read(cx).value().to_string();
         let unknown = self.unknown_co_authors(cx);
-        // `737-commit-tag-field`
-        self.pending_tag = self
-            .tag_to_create(cx)
-            .map(|(nonce, name)| (id, nonce, name));
+        let checks = corvene_core::commit_checks::CommitChecks {
+            tag: self.tag_to_create(cx),
+            ..Default::default()
+        };
         // `732-confirm-commit-to-default-branch` (not when amending)
         let default_branch = {
             let s = self.state.read(cx);
@@ -4793,6 +4774,7 @@ impl ChangesSidebar {
                     summary,
                     description,
                     unknown_co_authors: unknown,
+                    checks,
                 },
                 cx,
             );
@@ -4805,12 +4787,13 @@ impl ChangesSidebar {
                     usernames: unknown,
                     summary,
                     description,
+                    checks,
                 },
                 cx,
             );
             return;
         }
-        Dispatcher::commit(id, summary, description, cx);
+        Dispatcher::commit_with(id, summary, description, checks, cx);
     }
 
     /// `.filtered-changes-list .header`: filter row + check-all row.

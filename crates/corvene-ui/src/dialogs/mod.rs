@@ -380,6 +380,7 @@ impl DialogHost {
                 usernames,
                 summary,
                 description,
+                checks,
             } => cx
                 .new(|_| {
                     UnknownAuthorsDialog::new(
@@ -387,6 +388,7 @@ impl DialogHost {
                         usernames.clone(),
                         summary.clone(),
                         description.clone(),
+                        checks.clone(),
                     )
                 })
                 .into(),
@@ -449,6 +451,7 @@ impl DialogHost {
                 summary,
                 description,
                 unknown_co_authors,
+                checks,
             } => cx
                 .new(|_| {
                     ConfirmCommitToDefaultBranchDialog::new(
@@ -457,6 +460,7 @@ impl DialogHost {
                         summary.clone(),
                         description.clone(),
                         unknown_co_authors.clone(),
+                        checks.clone(),
                     )
                 })
                 .into(),

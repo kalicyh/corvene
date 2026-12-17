@@ -87,6 +87,107 @@ fn init_adds_a_repository_and_loads_its_status() {
 }
 
 #[test]
+fn commit_and_push_waits_for_the_tag_on_the_new_commit() {
+    use crate::commit_checks::CommitChecks;
+    use corvene_test_support::exec_ok;
+
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path().join("repo");
+    let remote = dir.path().join("remote.git");
+    git(dir.path(), &["init", "-q", "-b", "main", "repo"]);
+    git(dir.path(), &["init", "-q", "--bare", "remote.git"]);
+    git(&repo, &["config", "user.name", "Test"]);
+    git(&repo, &["config", "user.email", "test@example.com"]);
+    git(&repo, &["config", "commit.gpgsign", "false"]);
+    git(&repo, &["config", "tag.gpgsign", "false"]);
+    git(&repo, &["commit", "--allow-empty", "-qm", "initial"]);
+    git(
+        &repo,
+        &["remote", "add", "origin", remote.to_str().unwrap()],
+    );
+    git(&repo, &["push", "-qu", "origin", "main"]);
+    std::fs::write(repo.join("README.md"), "release\n").unwrap();
+
+    let store = Arc::new(Store::open_in(dir.path().join("store")).unwrap());
+    let (mut host, rx) = LocalHost::bare();
+    let (flags, _) = crate::flags::env::parse("736-commit-and-push=on");
+    Dispatcher::init(
+        store,
+        Settings::default(),
+        Default::default(),
+        flags,
+        &mut host,
+    );
+    Dispatcher::add_repository(repo.clone(), &mut host);
+    assert!(run_until(&mut host, &rx, Duration::from_secs(20), |host| {
+        host.state_ref().selected_state().is_some_and(|rs| {
+            rs.status
+                .as_ref()
+                .is_some_and(|status| !status.files.is_empty())
+        })
+    }));
+    let id = host.state_ref().selected.unwrap();
+    Dispatcher::update_commit_options(id, |opts| opts.push_after_commit = true, &mut host);
+    Dispatcher::commit_with(
+        id,
+        "release".into(),
+        String::new(),
+        CommitChecks {
+            tag: Some("v1".into()),
+            ..Default::default()
+        },
+        &mut host,
+    );
+    assert!(run_until(&mut host, &rx, Duration::from_secs(20), |host| {
+        host.state_ref()
+            .repo_states
+            .get(&id)
+            .is_some_and(|rs| rs.commit_nonce == 1 && !rs.push_pull_in_progress)
+    }));
+    let head = exec_ok(["rev-parse", "HEAD"], &repo).stdout;
+    assert_eq!(
+        exec_ok(["rev-parse", "refs/heads/main"], &remote).stdout,
+        head
+    );
+    assert_eq!(
+        exec_ok(["rev-parse", "refs/tags/v1^{commit}"], &remote).stdout,
+        head
+    );
+    assert!(
+        host.state_ref()
+            .repository(id)
+            .unwrap()
+            .tags_to_push
+            .is_empty()
+    );
+
+    Dispatcher::update_commit_options(id, |opts| opts.allow_empty_commit = true, &mut host);
+    Dispatcher::commit_with(
+        id,
+        "duplicate tag".into(),
+        String::new(),
+        CommitChecks {
+            tag: Some("v1".into()),
+            ..Default::default()
+        },
+        &mut host,
+    );
+    assert!(run_until(&mut host, &rx, Duration::from_secs(20), |host| {
+        host.state_ref().repo_states[&id].commit_nonce == 2
+    }));
+    assert!(matches!(
+        host.state_ref().popup(),
+        Some(crate::state::Popup::Error { title, .. })
+            if title == crate::i18n::tr("Could not create tag")
+    ));
+    assert_ne!(exec_ok(["rev-parse", "HEAD"], &repo).stdout, head);
+    assert_eq!(
+        exec_ok(["rev-parse", "refs/heads/main"], &remote).stdout,
+        head
+    );
+}
+
+#[test]
 fn only_the_tab_strip_picker_keeps_the_current_tab() {
     use crate::persistence::StoreExt;
     use crate::state::Foldout;

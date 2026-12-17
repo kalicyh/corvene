@@ -332,6 +332,7 @@ pub fn popup(s: &AppState) -> Option<PopupVm> {
             usernames,
             summary,
             description,
+            ..
         } => {
             repo = Some(*r);
             f.put("summary", summary)
@@ -381,6 +382,7 @@ pub fn popup(s: &AppState) -> Option<PopupVm> {
             summary,
             description,
             unknown_co_authors,
+            ..
         } => {
             repo = Some(*r);
             f.put("branch", branch)

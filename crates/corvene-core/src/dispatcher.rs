@@ -7011,6 +7011,7 @@ impl Dispatcher {
             Some((_, target)) => format!("{}{target}", corvene_git::rebase_ops::FIXUP_PREFIX),
             None => summary.trim().to_string(),
         };
+        let tag = checks.tag.filter(|_| !amend && fixup.is_none());
         let fixup_sha = fixup.as_ref().map(|(sha, _)| sha.clone());
         // Corvene (`781-keep-staged-mode-changes`): executable bits staged
         // with `update-index --chmod` while `core.fileMode` is false
@@ -7119,7 +7120,12 @@ impl Dispatcher {
             })?;
             // `commit` returns git's abbreviated sha (GHD `parseCommitSHA`);
             // the undo bar and the force-push list keep the full one
-            corvene_git::head_sha(git, &workdir).map(|sha| (sha, rewrites_pushed))
+            let sha = corvene_git::head_sha(git.clone(), &workdir)?;
+            // A failed tag does not undo the commit. Keep its result separate
+            // and register a successful tag before the automatic push.
+            let tag = tag
+                .map(|name| corvene_git::create_tag(git, &workdir, &name, &sha, "").map(|()| name));
+            Ok::<_, corvene_git::GitError>((sha, rewrites_pushed, tag))
         });
         cx.spawn(async move |cx: &mut AsyncCtx| {
             let result = task.await;
@@ -7133,7 +7139,7 @@ impl Dispatcher {
                     rs.hook_progress = None;
                     rs.commit_output = None;
                     rs.commit_progress = None;
-                    if let Ok((sha, rewrites_pushed)) = &result {
+                    if let Ok((sha, rewrites_pushed, _)) = &result {
                         // GHD `_addBranchToForcePushList`: an amended tip
                         // makes "Force push" the recommended action.
                         if amend && *rewrites_pushed {
@@ -7167,6 +7173,16 @@ impl Dispatcher {
                     cx.notify();
                 });
                 let committed = result.is_ok();
+                let mut tag_failed = false;
+                if let Ok((sha, _, Some(tag))) = &result {
+                    match tag {
+                        Ok(name) => Self::local_tag_changed(id, name.clone(), Some(sha), cx),
+                        Err(err) => {
+                            tag_failed = true;
+                            Self::show_error(crate::i18n::tr("Could not create tag"), err, cx);
+                        }
+                    }
+                }
                 // `1313-changelists`: committed files leave their lists
                 if committed {
                     Self::forget_changelist_paths(id, &committed_paths, cx);
@@ -7209,6 +7225,9 @@ impl Dispatcher {
                     Self::show_error(crate::i18n::tr("Could not commit"), message, cx);
                 }
                 Self::refresh_repository(id, cx);
+                if !committed || tag_failed {
+                    return;
+                }
                 let branch = Self::state(cx)
                     .read(cx)
                     .repo_states
@@ -7216,12 +7235,9 @@ impl Dispatcher {
                     .and_then(|rs| rs.info.as_ref())
                     .and_then(|i| i.current_branch())
                     .map(|b| b.name.clone());
-                if committed
-                    && publish
-                    && let Some(branch) = branch
-                {
+                if publish && let Some(branch) = branch {
                     Self::publish_and_open_pull_request(id, branch, cx);
-                } else if committed && push_after {
+                } else if push_after {
                     Self::push(id, false, None, cx);
                 }
             });

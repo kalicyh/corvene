@@ -412,6 +412,7 @@ pub enum Popup {
         usernames: Vec<String>,
         summary: String,
         description: String,
+        checks: crate::commit_checks::CommitChecks,
     },
     /// `OversizedFiles`: included files over 100 MiB that Git LFS does not
     /// track; "Commit Anyway" commits them. `lfs_patterns`: what Corvene's
@@ -464,6 +465,7 @@ pub enum Popup {
         summary: String,
         description: String,
         unknown_co_authors: Vec<String>,
+        checks: crate::commit_checks::CommitChecks,
     },
     /// `ConfirmDiscardSelection`: lines picked from the diff gutter menu.
     ConfirmDiscardSelection {

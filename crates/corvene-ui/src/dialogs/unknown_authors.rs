@@ -2,6 +2,7 @@
 //! that could not be resolved before committing.
 
 use corvene_core::Dispatcher;
+use corvene_core::commit_checks::CommitChecks;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
@@ -17,15 +18,23 @@ pub struct UnknownAuthorsDialog {
     usernames: Vec<String>,
     summary: String,
     description: String,
+    checks: CommitChecks,
 }
 
 impl UnknownAuthorsDialog {
-    pub fn new(repo: u64, usernames: Vec<String>, summary: String, description: String) -> Self {
+    pub fn new(
+        repo: u64,
+        usernames: Vec<String>,
+        summary: String,
+        description: String,
+        checks: CommitChecks,
+    ) -> Self {
         Self {
             repo,
             usernames,
             summary,
             description,
+            checks,
         }
     }
 }
@@ -60,6 +69,7 @@ impl Render for UnknownAuthorsDialog {
         };
         let (repo, summary, description) =
             (self.repo, self.summary.clone(), self.description.clone());
+        let checks = self.checks.clone();
         dialog_with_kind(
             "unknown-authors",
             DialogKind::Warning,
@@ -79,7 +89,13 @@ impl Render for UnknownAuthorsDialog {
                     disabled: false,
                     on_click: Box::new(move |_, cx| {
                         Dispatcher::close_popup(cx);
-                        Dispatcher::commit(repo, summary.clone(), description.clone(), cx);
+                        Dispatcher::commit_with(
+                            repo,
+                            summary.clone(),
+                            description.clone(),
+                            checks.clone(),
+                            cx,
+                        );
                     }),
                 },
             }

@@ -41,6 +41,8 @@ pub struct CommitChecks {
     /// Corvene `799-fixup-commits`: commit as `--fixup` of this commit (the
     /// summary and description are not used).
     pub fixup: Option<String>,
+    /// Tag to create on the resulting commit before any automatic push.
+    pub tag: Option<String>,
 }
 
 /// What the background check found.
