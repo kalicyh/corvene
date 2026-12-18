@@ -63,7 +63,7 @@ jobs:
       variants: ${{ steps.version.outputs.variants }}
       packs: ${{ steps.packs.outputs.packs }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: version
         id: version
         env:
@@ -149,7 +149,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       # Xcode 26: metal for the precompiled shaders
       - name: select Xcode 26
         run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
@@ -185,7 +185,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       # Xcode 26: actool for the Liquid Glass icon (crashes on a macOS 15 host,
       # hence macos-26)
       - name: select Xcode 26
@@ -262,7 +262,7 @@ jobs:
     continue-on-error: ${{ matrix.target != '' }}
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: system packages
         if: ${{ !matrix.target }}
         run: |
@@ -343,7 +343,7 @@ jobs:
   flatpak:
     name: Flatpak (${{ matrix.arch }}, ${{ matrix.variant }})
     needs: [plan, linux]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.variants != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -358,7 +358,7 @@ jobs:
     continue-on-error: true
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
         with:
           name: assets-linux-${{ matrix.arch }}-${{ matrix.variant }}
@@ -386,7 +386,7 @@ jobs:
   snap:
     name: snap (${{ matrix.arch }}, ${{ matrix.variant }})
     needs: [plan, linux]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.variants != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -401,7 +401,7 @@ jobs:
     continue-on-error: true
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
         with:
           name: assets-linux-${{ matrix.arch }}-${{ matrix.variant }}
@@ -458,7 +458,7 @@ jobs:
     timeout-minutes: 120
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -531,7 +531,7 @@ jobs:
     env:
       NDK_VERSION: 27.3.13750724
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
@@ -636,7 +636,7 @@ jobs:
     env:
       NDK_VERSION: 27.3.13750724
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
@@ -767,7 +767,7 @@ jobs:
     env:
       NDK_VERSION: 27.3.13750724
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: clang
         if: startsWith(matrix.name, 'linux')
         run: |
@@ -824,7 +824,7 @@ jobs:
       group: packs-release
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
         with:
           pattern: packs-*
@@ -886,7 +886,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
         with:
           pattern: assets-*
