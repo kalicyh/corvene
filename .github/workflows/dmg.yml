@@ -30,7 +30,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RELEASE: ${{ inputs.release }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: download the zips
         run: gh release download "$RELEASE" --pattern '*-macos-*.zip' --dir zips
       - name: build the disk images
@@ -56,11 +56,11 @@ jobs:
             screencapture -x "shots/dmg-$([[ $mode == true ]] && echo dark || echo light).png"
             hdiutil detach -quiet /Volumes/Corvene || true
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dmg-screenshots
           path: shots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dmgs
           path: dmgs

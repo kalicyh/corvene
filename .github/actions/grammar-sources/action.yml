@@ -34,7 +34,7 @@ runs:
         echo "$RUNNER_TEMP/ts-cli/bin" >> "$GITHUB_PATH"
     - name: cache grammar sources
       id: grammar-src
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: target/grammar-src
         key: grammar-src-${{ hashFiles('tools/ts-queries/languages.toml', 'tools/ts-queries/sources.lock.json') }}
