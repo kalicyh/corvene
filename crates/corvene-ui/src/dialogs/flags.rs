@@ -846,7 +846,7 @@ impl FlagsDialog {
                 let labels: Vec<SharedString> = options
                     .iter()
                     .map(|o| {
-                        if Value::text(o.value) == def.corvene {
+                        if &Value::text(o.value) == def.value_for(Preset::default()) {
                             crate::tr_format!("{} (default)", "{}（默认）", crate::tr(o.label))
                                 .into()
                         } else {

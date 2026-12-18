@@ -287,7 +287,7 @@ pub struct Settings {
     /// as a column at the window's left edge.
     #[serde(default)]
     pub repository_sidebar: bool,
-    pub favorites_sidebar: bool,
+    pub favorites_sidebar: Option<bool>,
     /// A local file URI or Gitea picture chosen for a normalized email.
     pub identity_avatars: HashMap<String, String>,
     /// Reusable author details, independent of login and remote credentials.
@@ -425,6 +425,13 @@ impl CustomIntegration {
 }
 
 impl Settings {
+    pub(crate) fn favorites_sidebar_visible(&self, flags: &crate::flags::Flags) -> bool {
+        flags.bool(crate::flags::ids::FAVORITES_SIDEBAR)
+            && self
+                .favorites_sidebar
+                .unwrap_or(flags.preset() == crate::flags::Preset::Max && !self.repository_sidebar)
+    }
+
     /// Corvene (`523-custom-editor-list`): every custom editor, GHD's
     /// `custom_editor` first.
     pub fn custom_editors(&self) -> Vec<CustomIntegration> {
@@ -792,7 +799,7 @@ impl Default for Settings {
             signing_diff_view: InspectDiffView::Read,
             file_list_tree: false,
             repository_sidebar: false,
-            favorites_sidebar: false,
+            favorites_sidebar: None,
             identity_avatars: HashMap::new(),
             commit_authors: Vec::new(),
             favorite_repository_groups: BTreeSet::new(),
@@ -1422,6 +1429,32 @@ impl StoreExt for Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn favorites_sidebar_follows_max_until_explicitly_set() {
+        use crate::flags::{EnvFlags, FlagOverrides, Flags, Preset};
+        let settings = settings_from_value(serde_json::json!({}));
+        assert_eq!(Flags::default().preset(), Preset::Max);
+        for preset in Preset::ALL {
+            let flags = Flags::resolve(
+                &FlagOverrides {
+                    preset,
+                    ..Default::default()
+                },
+                &EnvFlags::default(),
+            );
+            assert_eq!(
+                settings.favorites_sidebar_visible(&flags),
+                preset == Preset::Max
+            );
+        }
+        for visible in [false, true] {
+            let saved = settings_from_value(serde_json::json!({"favorites_sidebar": visible}));
+            assert_eq!(saved.favorites_sidebar_visible(&Flags::default()), visible);
+        }
+        let repos = settings_from_value(serde_json::json!({"repository_sidebar": true}));
+        assert!(!repos.favorites_sidebar_visible(&Flags::default()));
+    }
 
     #[test]
     fn custom_editor_list_keeps_ghds_entry_first() {

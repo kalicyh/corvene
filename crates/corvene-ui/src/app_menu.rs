@@ -320,7 +320,7 @@ impl MenuLabelsEvent {
             extras.file_list_tree = Some(s.settings.file_list_tree);
         }
         if extras.favorites_sidebar.is_some() {
-            extras.favorites_sidebar = Some(s.settings.favorites_sidebar);
+            extras.favorites_sidebar = Some(s.favorites_sidebar_visible());
         }
         if extras.repository_sidebar.is_some() {
             extras.repository_sidebar =

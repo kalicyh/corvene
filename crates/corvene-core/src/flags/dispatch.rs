@@ -471,9 +471,10 @@ mod tests {
             for id in enabled {
                 assert_eq!(flags.bool(id), corvene, "{}", def(id).ident());
             }
-            for id in [ids::GH_CLONE_LIST, ids::ACCESSIBLE_LIST_TOOLTIPS] {
-                assert!(!flags.bool(id));
+            for id in [ids::GH_CLONE_LIST, ids::CLEAR_LOST_GITHUB_ASSOCIATION] {
+                assert_eq!(flags.bool(id), preset == Preset::Max);
             }
+            assert!(!flags.bool(ids::ACCESSIBLE_LIST_TOOLTIPS));
             let edits = enabled
                 .into_iter()
                 .chain([ids::GH_CLONE_LIST, ids::ACCESSIBLE_LIST_TOOLTIPS])

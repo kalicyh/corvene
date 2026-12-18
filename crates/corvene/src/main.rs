@@ -711,13 +711,11 @@ pub(crate) fn main() {
         });
         // `431-repository-sidebar`
         on_menu_action(cx, |_: &ToggleRepositorySidebar, cx| {
-            let favorites = corvene_core::AppState::global(cx)
-                .read(cx)
-                .flags
-                .bool(corvene_core::flags::ids::FAVORITES_SIDEBAR);
+            let state = corvene_core::AppState::global(cx);
+            let favorites = state.read(cx).favorites_sidebar_visible();
             Dispatcher::update_settings(cx, |s| {
-                if favorites && s.favorites_sidebar {
-                    s.favorites_sidebar = false;
+                if favorites {
+                    s.favorites_sidebar = Some(false);
                     s.repository_sidebar = true;
                 } else {
                     s.repository_sidebar = !s.repository_sidebar;
@@ -725,7 +723,9 @@ pub(crate) fn main() {
             });
         });
         on_menu_action(cx, |_: &ToggleFavoritesSidebar, cx| {
-            Dispatcher::update_settings(cx, |s| s.favorites_sidebar = !s.favorites_sidebar);
+            let state = corvene_core::AppState::global(cx);
+            let showing = state.read(cx).favorites_sidebar_visible();
+            Dispatcher::update_settings(cx, |s| s.favorites_sidebar = Some(!showing));
         });
         // `432-history-file-list`
         on_menu_action(cx, |_: &HistoryFileListBeside, cx| {

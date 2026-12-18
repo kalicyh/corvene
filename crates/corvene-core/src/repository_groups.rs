@@ -13,6 +13,12 @@ pub enum GroupEdit {
     Delete(String),
 }
 
+impl AppState {
+    pub fn favorites_sidebar_visible(&self) -> bool {
+        self.settings.favorites_sidebar_visible(&self.flags)
+    }
+}
+
 pub fn managed(state: &AppState) -> bool {
     state.flags.bool(ids::CUSTOM_REPOSITORY_GROUPS)
         && state.flags.bool(ids::MANAGE_REPOSITORY_GROUPS)
@@ -212,8 +218,8 @@ impl Dispatcher {
             repo.favorite = favorite;
             true
         });
-        if favorite && !ids.is_empty() && !Self::state(cx).read(cx).settings.favorites_sidebar {
-            Self::update_settings(cx, |s| s.favorites_sidebar = true);
+        if favorite && !ids.is_empty() && !Self::state(cx).read(cx).favorites_sidebar_visible() {
+            Self::update_settings(cx, |s| s.favorites_sidebar = Some(true));
         }
     }
 
@@ -221,7 +227,7 @@ impl Dispatcher {
         Self::update_settings(cx, |s| {
             if favorite {
                 s.favorite_repository_groups.insert(key);
-                s.favorites_sidebar = true;
+                s.favorites_sidebar = Some(true);
             } else {
                 s.favorite_repository_groups.remove(&key);
             }

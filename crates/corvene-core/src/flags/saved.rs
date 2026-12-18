@@ -232,7 +232,10 @@ mod tests {
 
     #[test]
     fn a_saved_preset_is_a_stable_reset_target_even_after_restart() {
-        let mut stored = FlagOverrides::default();
+        let mut stored = FlagOverrides {
+            preset: Preset::Corvene,
+            ..Default::default()
+        };
         stored
             .overrides
             .insert("app-language".into(), Value::text("zh-CN"));

@@ -1296,8 +1296,7 @@ impl Workspace {
         } else {
             view
         };
-        let favorites = s.flags.bool(corvene_core::flags::ids::FAVORITES_SIDEBAR)
-            && s.settings.favorites_sidebar;
+        let favorites = s.favorites_sidebar_visible();
         if !(favorites
             || (s.flags.bool(corvene_core::flags::ids::REPOSITORY_SIDEBAR)
                 && s.settings.repository_sidebar))

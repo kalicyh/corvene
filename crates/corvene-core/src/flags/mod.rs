@@ -414,7 +414,7 @@ pub struct FlagDef {
     pub ghd_behaviour: &'static str,
     pub nature: Nature,
     pub kind: Kind,
-    /// Today's behaviour: the Corvene preset and the "(default)" marker.
+    /// The Corvene preset's value.
     pub corvene: Value,
     /// GHD-exact behaviour: the GitHub Desktop preset.
     pub ghd: Value,

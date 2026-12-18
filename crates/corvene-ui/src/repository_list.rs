@@ -1834,7 +1834,7 @@ fn add_menu_items(
         ));
     }
     if state.flags.bool(ids::FAVORITES_SIDEBAR) {
-        let showing = state.settings.favorites_sidebar;
+        let showing = state.favorites_sidebar_visible();
         items.push(MenuItem::new(
             if showing {
                 crate::tr("Hide Favorites Sidebar")
@@ -1842,7 +1842,7 @@ fn add_menu_items(
                 crate::tr("Show Favorites Sidebar")
             },
             move |_, cx| {
-                Dispatcher::update_settings(cx, |s| s.favorites_sidebar = !showing);
+                Dispatcher::update_settings(cx, |s| s.favorites_sidebar = Some(!showing));
             },
         ));
     }
@@ -1912,7 +1912,9 @@ impl Render for RepositoryFoldout {
                         .child(
                             crate::widgets::link_button("hide-favorites", crate::tr("Hide"), cx)
                                 .on_click(|_, _, cx| {
-                                    Dispatcher::update_settings(cx, |s| s.favorites_sidebar = false)
+                                    Dispatcher::update_settings(cx, |s| {
+                                        s.favorites_sidebar = Some(false)
+                                    })
                                 }),
                         ),
                 )

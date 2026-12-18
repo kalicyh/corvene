@@ -15,10 +15,10 @@ pub enum Preset {
     /// commit templates, fork-before-push…).
     Familiar,
     /// Today's Corvene: every built deviation on.
-    #[default]
     Corvene,
     /// Corvene plus every broadly useful extra. Extras that suit only some
     /// tastes or workflows stay at the Corvene preset's value.
+    #[default]
     #[serde(alias = "everything")]
     Max,
 }
@@ -64,7 +64,7 @@ impl Preset {
         match self {
             Preset::GitHubDesktop => "Behaves exactly like GitHub Desktop 3.6.6.",
             Preset::Familiar => "Looks like GitHub Desktop, keeps the improvements you can't see.",
-            Preset::Corvene => "Corvene as shipped: every built deviation on.",
+            Preset::Corvene => "Enables common improvements and bug fixes.",
             Preset::Max => "Corvene plus every extra most people would want.",
         }
     }
@@ -84,12 +84,12 @@ impl Preset {
                  templates and the like) are on. Nothing moves and nothing new appears."
             }
             Preset::Corvene => {
-                "The default. Every deviation that is finished and broadly useful is on, bug \
+                "Every deviation that is finished and broadly useful is on, bug \
                  fixes included. Extras that change GitHub Desktop's look or workflow more \
                  strongly, or that few people want, stay off until you switch them on."
             }
             Preset::Max => {
-                "Corvene plus the extras it leaves off that most people would want: more \
+                "The default. Corvene plus the extras it leaves off that most people would want: more \
                  buttons, menu items, shortcuts and background work. Extras that are a matter \
                  of taste or suit only some workflows (colour-blind diff colours, compact \
                  History rows, a different list order, extra confirmations, skipping the \
