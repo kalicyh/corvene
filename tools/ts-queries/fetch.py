@@ -23,7 +23,9 @@ import os
 import re
 import sys
 import tarfile
+import time
 import tomllib
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -71,14 +73,28 @@ def wanted(member: str, location: str, everything: bool = False) -> str | None:
     return None
 
 
+def download(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "corvene-grammars"})
+    for delay in (1, 2, 4, None):
+        try:
+            with urllib.request.urlopen(req, timeout=120) as response:
+                return response.read()
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as err:
+            if delay is None or (
+                isinstance(err, urllib.error.HTTPError)
+                and err.code not in (408, 429, 500, 502, 503, 504)
+            ):
+                raise
+            print(f"{url}: {err}, retrying in {delay}s", file=sys.stderr)
+            time.sleep(delay)
+
+
 def fetch(name: str, lang: dict, pins: dict, update: bool) -> dict:
     url = tarball_url(lang["url"], lang["revision"])
     cache = DEST / "_downloads" / f"{name}-{lang['revision'][:12]}.tar.gz"
     cache.parent.mkdir(parents=True, exist_ok=True)
     if not cache.exists():
-        req = urllib.request.Request(url, headers={"User-Agent": "corvene-grammars"})
-        data = urllib.request.urlopen(req, timeout=120).read()
-        cache.write_bytes(data)
+        cache.write_bytes(download(url))
     data = cache.read_bytes()
     sha = hashlib.sha256(data).hexdigest()
     pin = pins.get(name, {})
