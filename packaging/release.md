@@ -1,9 +1,8 @@
 # Releasing Corvene
 
-This fork’s Release workflow builds three Full packages. A version tag prepares a draft
-with an Apple Silicon DMG, a Windows x64 Setup EXE and a signed Android Compose ARM64
-FOSS APK. A manual run only uploads workflow artifacts. There is no macOS ZIP for
-the built-in updater or Homebrew cask. Install macOS updates from the DMG.
+This fork’s Release workflow builds two Full packages. A version tag prepares a draft
+with a Windows x64 Setup EXE and a signed Android Compose ARM64 FOSS APK.
+A manual run only uploads workflow artifacts.
 
 The remaining sections describe the upstream packaging tools and optional formats.
 

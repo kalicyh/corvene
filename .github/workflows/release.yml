@@ -35,51 +35,6 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-  macos:
-    name: macOS Apple Silicon · DMG
-    needs: plan
-    runs-on: macos-26
-    timeout-minutes: 120
-    env:
-      MACOSX_DEPLOYMENT_TARGET: '10.15'
-    steps:
-      - uses: actions/checkout@v6
-      # Xcode 26: metal for the precompiled shaders
-      - name: select Xcode 26
-        run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: release-aarch64-apple-darwin
-      - uses: ./.github/actions/grammar-sources
-      - name: Build
-        env:
-          CORVENE_GITHUB_CLIENT_SECRET: ${{ secrets.CORVENE_GITHUB_CLIENT_SECRET }}
-        run: |
-          [[ -n "$CORVENE_GITHUB_CLIENT_SECRET" ]] || unset CORVENE_GITHUB_CLIENT_SECRET
-          cargo build --locked --release -p corvene --no-default-features --features full --target aarch64-apple-darwin
-      - name: Code-signing certificate
-        env:
-          MACOS_SIGNING_P12: ${{ secrets.MACOS_SIGNING_P12 }}
-          MACOS_SIGNING_P12_PASSWORD: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
-        run: |
-          if [[ -n "$MACOS_SIGNING_P12" ]]; then
-            packaging/signing-cert.sh ci
-          else
-            echo "::warning::No macOS certificate configured. Using ad-hoc signing."
-            echo "ALLOW_ADHOC=1" >> "$GITHUB_ENV"
-          fi
-      - name: Package DMG
-        run: ARCH=arm64 FULL=1 SKIP_BUILD=1 DMG_ONLY=1 packaging/release.sh
-      - uses: actions/upload-artifact@v7
-        with:
-          name: assets-macos-arm64
-          path: target/release-assets/Corvene-Full-*-macos-arm64.dmg
-          if-no-files-found: error
-          compression-level: 0
-
   windows:
     name: Windows x64 · Setup
     needs: plan
@@ -151,6 +106,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
+          cache: false
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: true
@@ -211,7 +167,7 @@ jobs:
   publish:
     name: Draft release
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [plan, macos, windows, android-compose]
+    needs: [plan, windows, android-compose]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -227,8 +183,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
-          files=("assets/Corvene-Full-$VERSION-macos-arm64.dmg"
-                 "assets/Corvene-Full-$VERSION-x86_64-setup.exe"
+          files=("assets/Corvene-Full-$VERSION-x86_64-setup.exe"
                  "assets/Corvene-Full-$VERSION-android-foss-arm64.apk")
           for file in "${files[@]}"; do test -s "$file"; done
           if gh release view "$GITHUB_REF_NAME" --json tagName > /dev/null 2>&1; then
