@@ -5,6 +5,7 @@
 #   FULL=1 packaging/release.sh          # the "full" variant (packs compiled in)
 #   SKIP_BUILD=1 packaging/release.sh    # reuse target/release/corvene
 #   ARCH=arm64 packaging/release.sh      # one architecture of a `--target` build (arm64 | x86_64 | universal)
+#   DMG_ONLY=1 packaging/release.sh      # skip the ZIP and its cask hash
 #   UPDATE_CASK=1 packaging/release.sh   # also stamp packaging/homebrew/Casks/corvene.rb (macOS half)
 #   WITH_PACKS=1 packaging/release.sh    # also the pack archives (packs.sh) → target/release-assets/packs/
 #   ALLOW_ADHOC=1 packaging/release.sh   # without the code-signing certificate (testing)
@@ -79,7 +80,12 @@ mkdir -p "$OUT"
 BASE="$VARIANT-$VERSION-macos-$ARCH_TAG"
 ZIP="$OUT/$BASE.zip"
 DMG="$OUT/$BASE.dmg"
-rm -f "$ZIP" "$DMG"
+rm -f "$DMG"
+if [[ "${DMG_ONLY:-0}" == "1" ]]; then
+  "$ROOT/packaging/dmg.sh" "$APP" "$DMG"
+  exit 0
+fi
+rm -f "$ZIP"
 (cd "$(dirname "$APP")" && ditto -c -k --sequesterRsrc --keepParent "$(basename "$APP")" "$ZIP")
 "$ROOT/packaging/dmg.sh" "$APP" "$DMG"
 echo "zip: $ZIP ($(stat -f%z "$ZIP") bytes)"

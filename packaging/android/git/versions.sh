@@ -2,7 +2,7 @@
 # against the SHA-256 here; bump a version and its hash together. A URL may
 # be a space-separated list of mirrors, tried in order.
 GIT_VERSION=2.56.0
-GIT_URL="https://mirrors.edge.kernel.org/pub/software/scm/git/git-$GIT_VERSION.tar.xz"
+GIT_URL="https://www.kernel.org/pub/software/scm/git/git-$GIT_VERSION.tar.xz https://mirrors.edge.kernel.org/pub/software/scm/git/git-$GIT_VERSION.tar.xz"
 GIT_SHA256=26c56c296b38c0695b26fa95f475f1d01704d2d38e73465ca30b0b2f5dc789d3
 
 OPENSSL_VERSION=3.5.9

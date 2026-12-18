@@ -1,9 +1,11 @@
 # Releasing Corvene
 
-How a tagged commit becomes the artefacts the self-updater and the Homebrew
-cask consume (Linux: see [Linux](#linux)). Nothing here needs an Apple Developer ID: the
-bundle is signed with a self-signed certificate, and the self-updater checks
-a download against the sha256 GitHub lists for the asset.
+This fork’s Release workflow builds three Full packages. A version tag prepares a draft
+with an Apple Silicon DMG, a Windows x64 Setup EXE and a signed Android Compose ARM64
+FOSS APK. A manual run only uploads workflow artifacts. There is no macOS ZIP for
+the built-in updater or Homebrew cask. Install macOS updates from the DMG.
+
+The remaining sections describe the upstream packaging tools and optional formats.
 
 ## Code-signing certificate (one-time, maintainer's machine)
 
